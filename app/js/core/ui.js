@@ -516,6 +516,15 @@
     });
   }
 
+  // A field's error goes away as soon as the user changes that field (typing, a chip, a photo) (S04).
+  function clearOwnError(e) {
+    const f = e.target.closest && e.target.closest('.field.has-error[data-field]');
+    if (f && f.parentElement) setFieldError(f.parentElement, f.dataset.field, '');
+  }
+  document.addEventListener('input', clearOwnError, true);
+  document.addEventListener('change', clearOwnError, true);
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.chip-opt')) clearOwnError(e); }, true);
+
   global.UI = {
     esc, attrs, icon, dayLabel, fullDate, time, duration, km, kg, initials,
     bell, appHeader, homeHeader, tabBar, CURVE_SMALL, CURVE_BIG,

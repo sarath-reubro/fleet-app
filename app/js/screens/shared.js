@@ -9,7 +9,7 @@
   const V = () => global.ValidationService;
   const esc = (v) => global.UI.esc(v);
 
-  const APP_VERSION = 'Prototype S03 · 04 Dec 2026';
+  const APP_VERSION = 'Prototype S04 · 04 Dec 2026';
 
   function greeting() {
     const m = S().getNowMinutes();
@@ -385,6 +385,7 @@
       // Employees have a Requests tab; production managers request from their Requests tab (S05).
       if (F().can('request_vehicle', u.id) && !['Employee', 'Production Manager'].includes(u.role)) items.push({ icon: 'car-front', title: 'Request a vehicle', sub: 'Your requests and their status', href: '#/requests' });
       if (u.role === 'Driver' && global.App.canOpen('#/driver/hours')) items.push({ icon: 'clock-history', title: 'My hours', sub: 'Driving and production hours', href: '#/driver/hours' });
+      if (u.role === 'Driver' && global.App.canOpen('#/driver/sheet')) items.push({ icon: 'file-earmark-text', title: 'Daily trip sheet', sub: 'Your day on one page: print or share', href: '#/driver/sheet' });
       items.push({ icon: 'key', title: 'Change password', href: '#/change-password' });
       items.push({ icon: 'question-circle', title: 'Help', sub: 'Call or WhatsApp the administrator', attrs: { 'data-help': true } });
       return `<div class="screen-pad">
@@ -401,7 +402,8 @@
       const help = root.querySelector('[data-help]');
       if (help) help.addEventListener('click', openHelp);
       root.querySelector('[data-logout]').addEventListener('click', async () => {
-        const ok = await U().confirmSheet({ title: 'Log out?', message: 'You will need your email and password to log in again.', confirmLabel: 'Log out', icon: 'box-arrow-right' });
+        const waiting = global.AppOffline ? global.AppOffline.pending().length : 0;
+        const ok = await U().confirmSheet({ title: 'Log out?', message: `You will need your email and password to log in again.${waiting ? ` ${waiting} update${waiting === 1 ? ' is' : 's are'} still waiting to send: ${waiting === 1 ? 'it is' : 'they are'} sent when the phone is back online.` : ''}`, confirmLabel: 'Log out', icon: 'box-arrow-right' });
         if (!ok) return;
         global.AppSession.logout();
         global.App.go('#/login');

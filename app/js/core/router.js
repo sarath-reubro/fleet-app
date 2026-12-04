@@ -166,6 +166,7 @@
     global.UI.closeAllSheets();
     els.app.classList.toggle('white', !!r.white);
     els.header.innerHTML = renderHeader(r, ctx);
+    if (global.AppOffline) global.AppOffline.renderBar();
     let html = '';
     try { html = r.render(ctx) || ''; } catch (e) { console.error('Screen failed to render', e); html = global.UI.emptyState({ icon: 'exclamation-triangle', text: 'This screen could not be shown. Go back and try again.' }); }
     // A fresh root per render, so screens can attach listeners in mount() without piling them up.
@@ -206,6 +207,7 @@
     const bellEl = els.header.querySelector('[data-bell]');
     if (bellEl) bellEl.outerHTML = global.UI.bell(bellCount(ctx.user));
     els.tabBar.innerHTML = renderTabs(current.route, ctx);
+    if (global.AppOffline) global.AppOffline.renderBar();
     if (global.Presenter) global.Presenter.refresh();
   }
 

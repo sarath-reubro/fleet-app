@@ -73,8 +73,28 @@
     return sv && cv !== sv;
   }
 
+  // Mobile app offline mode (Mobile app, Dec 2026, S04). While a shadow is set, writes stay in this tab's memory and are never
+  // saved to localStorage; every fresh load (after another tab's write) re-applies the phone's queued actions through
+  // shadow.replay(). The admin panel never sets a shadow, so it behaves exactly as before.
+  let shadow = null;
+  function setShadow(opts) {
+    shadow = opts && typeof opts.replay === 'function' ? { replay: opts.replay, busy: false } : null;
+    cache = null;
+    version++;
+  }
+  function isShadow() { return !!shadow; }
+
   function loadDb() {
     if (cache) return cache;
+    loadDbFromStorage();
+    if (shadow && !shadow.busy) {
+      shadow.busy = true;
+      try { shadow.replay(); } catch (e) { console.error('Offline replay failed', e); } finally { if (shadow) shadow.busy = false; }
+    }
+    return cache;
+  }
+
+  function loadDbFromStorage() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       try {
@@ -94,6 +114,7 @@
 
   function flush() {
     if (!cache) return;
+    if (shadow) { dirty = false; return; }
     localStorage.setItem(STORAGE_KEY, JSON.stringify(cache));
     dirty = false;
   }
@@ -470,6 +491,8 @@
     getUserFullName, getDriverWithUser, getDriverName, getAllDriversWithUsers, isPartTime,
     getLocationName, getVehicleLabel, getVehicleFullLabel, getTripTypeName, getGroupName,
     daysBetween, getDocumentType, getDocumentExpiryInfo, getBlockingExpiredDocs, getOpenVehicleIssues, getVehicleMotorability, getVehicleEligibility,
-    hasDriverLeaveOnDate, isoWeekday, isDriverWeeklyOff, getDriverEligibility, getDriverLiveStatus, getVehicleLiveStatus, getUserGroup, getSites, roleCan
+    hasDriverLeaveOnDate, isoWeekday, isDriverWeeklyOff, getDriverEligibility, getDriverLiveStatus, getVehicleLiveStatus, getUserGroup, getSites, roleCan,
+    // Mobile app (Dec 2026, S04): offline shadow
+    setShadow, isShadow
   };
 })(window);

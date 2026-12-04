@@ -2,7 +2,8 @@
   'use strict';
 
   // Driver screens (bible S03): D01 Today, D02 Trips, D03 Run, D04 Trip, and the sheets D05 Delay, D06 Proof of delivery,
-  // D07 Flag a problem. D08 (the emergency alert) is js/core/push.js. D09 Vehicle and the rest arrive in S04.
+  // D07 Flag a problem. D08 (the emergency alert) is js/core/push.js. S04: the odometer before the first Start of the day on a
+  // vehicle (vehicle.js), the on-call card and the trip sheet link on Today (driver-day.js), "Waiting to send" chips (offline).
   // Every write goes through FieldService (startRun, reachStop, startTrip, ...), which mirrors the admin's own writes.
   const S = () => global.StorageService;
   const F = () => global.FieldService;
@@ -17,6 +18,9 @@
   const STATUS_TONE = { driving: 'info', due: 'info', late: 'danger', free: 'success', production: 'neutral', on_call: 'warning', off_duty: 'neutral', leave: 'warning', weekly_off: 'neutral', unavailable: 'danger' };
   const NEXT_ICON = { start: 'play-fill', reach: 'geo-alt-fill', task: 'check2-circle', phase: 'hourglass-split', finish: 'flag-fill', wait: 'clock' };
 
+  // Offline (S04): taps saved on the phone and not sent yet.
+  const waitChip = (kind, id) => (global.AppOffline && global.AppOffline.pendingFor(kind, id).length ? global.AppOffline.chip() : '');
+
   function delayChip(d) {
     return d.delay && ['Assigned', 'On Trip'].includes(d.status) ? U().chip(`Delayed ~${d.delay.estimated_minutes} min`, { tone: 'warning' }) : '';
   }
@@ -24,7 +28,7 @@
   // Time first (drivers think in times), a type icon, the title, and one chip under the route (the title keeps the full width).
   function dutyRow(d) {
     // Lists stay calm: no chip for the usual "Assigned"; Emergency, delay, On Trip, Completed and the rest keep theirs.
-    const chip = d.emergency && d.status !== 'Completed' ? U().chip('Emergency', { tone: 'danger' }) : (delayChip(d) || (d.status === 'Assigned' ? '' : U().chip(d.status, { live: d.status === 'On Trip' })));
+    const chip = (d.emergency && d.status !== 'Completed' ? U().chip('Emergency', { tone: 'danger' }) : (delayChip(d) || (d.status === 'Assigned' ? '' : U().chip(d.status, { live: d.status === 'On Trip' })))) + waitChip(d.kind, d.id);
     return `<a class="list-row duty-row${d.status === 'Completed' ? ' is-done' : ''}" href="${esc(d.href)}">
       <div class="lr-time">${esc(d.startText)}<small>${d.start < 0 ? 'Yesterday' : (d.endText ? 'to ' + esc(d.endText) : '')}</small></div>
       <div class="lr-icon${d.emergency ? ' danger' : ''}">${U().icon(d.icon)}</div>
@@ -202,6 +206,8 @@
     if (!nx || nx.disabled) return;
     if (nx.key === 'start') {
       const first = nx.stop;
+      // The first Start of the day on a vehicle asks for the odometer first (S04 D11); that sheet is the confirm.
+      if (startWithOdometer('run', runId, earlyText(v.run.planned_start), 'Save and start run', () => F().startRun(runId))) return;
       const ok = await U().confirmSheet({
         title: 'Start the run?', icon: 'play-fill', confirmLabel: 'Start run',
         message: earlyText(v.run.planned_start) || `${first ? first.name : 'The first stop'} is marked as reached at ${S().getNowTime()}. The office sees the run on the road.`
@@ -236,6 +242,7 @@
     if (!nx || nx.disabled) return;
     const tno = v.job.trip_number;
     if (nx.key === 'start') {
+      if (startWithOdometer('trip', jobId, earlyText((v.job.planned_start || '').slice(11, 16)), 'Save and start trip', () => F().startTrip(jobId))) return;
       const ok = await U().confirmSheet({
         title: `Start ${tno}?`, icon: 'play-fill', confirmLabel: 'Start trip',
         message: earlyText((v.job.planned_start || '').slice(11, 16)) || `From ${v.start.name}. The office sees you on the road${v.requester ? ` and ${v.requester.name} is told` : ''}.`
@@ -280,6 +287,18 @@
       return;
     }
     if (nx.key === 'finish') finishFlow(v);
+  }
+
+  // Start of day on a vehicle without a reading from this driver today: the odometer sheet, then Start.
+  function startWithOdometer(kind, id, early, label, start) {
+    const need = F().startReadingFor(kind, id);
+    if (!need || !global.Vehicle) return false;
+    const intro = `${early ? esc(early) + ' ' : ''}First start today with ${esc(need.vehicle.registration_number)}: enter the km on the dashboard.`;
+    global.Vehicle.openOdometer({
+      vehicleId: need.vehicle.id, which: 'start', intro, confirmLabel: label,
+      onDone: () => { const res = start(); finish(res, res.ok ? `Started at ${res.time}` : ''); }
+    });
+    return true;
   }
 
   async function finishFlow(v) {
@@ -334,7 +353,7 @@
     const phase = d.phase ? `<div class="nc-next">${U().icon(d.phase === 'Waiting' ? 'hourglass-split' : 'arrow-return-left')}<span>${d.phase === 'Waiting' ? 'Waiting at the destination' : 'Returning'}</span></div>` : '';
     return `${U().sectionTitle(label)}
       <a class="card now-card${d.emergency ? ' emergency' : ''}" href="${esc(d.href)}" data-now="${esc(d.id)}">
-        <div class="nc-top"><span class="nc-kind">${U().icon(d.icon)}<span>${esc(kind)} · ${esc(d.ref)}</span></span><span class="nc-chips">${d.emergency ? U().chip('Emergency', { tone: 'danger' }) : ''}${U().chip(d.status)}</span></div>
+        <div class="nc-top"><span class="nc-kind">${U().icon(d.icon)}<span>${esc(kind)} · ${esc(d.ref)}</span></span><span class="nc-chips">${waitChip(d.kind, d.id)}${d.emergency ? U().chip('Emergency', { tone: 'danger' }) : ''}${U().chip(d.status)}</span></div>
         <div class="nc-time num">${esc(d.startText)}<span class="nc-end">${d.endText ? '–' + esc(d.endText) : ''}${d.revised ? ' (new end)' : ''}</span>${d.start < 0 ? '<span class="nc-end"> · yesterday</span>' : ''}</div>
         <div class="nc-title">${esc(d.title)}</div>
         <div class="nc-route">${esc(d.sub)}</div>
@@ -366,6 +385,7 @@
     if (!t) return `<div class="screen-pad">${U().emptyState({ icon: 'person-x', text: 'Your driver profile was not found. Ask your administrator.' })}</div>`;
     const any = t.now || t.overdue.length || t.upNext.length || t.done.length;
     let html = dutyCard(t);
+    if (global.DriverDay) html += global.DriverDay.onCallCards(ctx);
     if (t.now) html += nowCard(t.now);
     if (t.overdue.length) html += `${U().sectionTitle('Not started yet')}${note('warning', 'exclamation-triangle-fill', 'These were planned earlier today. Start them, or flag a problem so the office knows.')}<div class="card flush">${t.overdue.map(dutyRow).join('')}</div>`;
     if (t.upNext.length) html += `${U().sectionTitle('Up next')}<div class="card flush">${t.upNext.map(dutyRow).join('')}</div>`;
@@ -377,6 +397,7 @@
       </details>`;
     }
     html += tomorrowRow(t);
+    html += `<div class="card flush" style="margin-top:12px">${U().listRow({ icon: 'file-earmark-text', title: 'Daily trip sheet', sub: 'Your day on one page: print or share', href: '#/driver/sheet' })}</div>`;
     const big = t.now ? bigFor(t.now.next) : '';
     return `<div class="screen-pad home-pad">${html}</div>${big}`;
   }
@@ -392,7 +413,7 @@
     ...DRV, title: 'Today', screen: 'D01', tab: 'today', header: 'home',
     homeHeader: (ctx) => SC().homeHeaderFor(ctx),
     render: (ctx) => todayBody(ctx),
-    mount: (root, ctx) => wireNow(ctx)
+    mount: (root, ctx) => { wireNow(ctx); if (global.DriverDay) global.DriverDay.wireOnCall(root); }
   });
 
   // ------------------------------------------------------------------ D02 Trips
@@ -429,6 +450,7 @@
       <div class="sp-body">
         <div class="sp-head"><span class="sp-name">${esc(s.name)}</span><span class="sp-time num">${esc(s.planned_time)}</span></div>
         <div class="sp-meta">${esc(s.activity || '')}${counts ? ' · ' + esc(counts) : ''}${s.actual_time ? ` · <span class="sp-actual${late ? ' late' : ''}">Reached ${esc(s.actual_time)}</span>` : ''}</div>
+        ${global.AppOffline && global.AppOffline.pendingStop(s.id) ? `<div class="sp-wait">${global.AppOffline.chip()}</div>` : ''}
         ${s.remarks ? `<div class="sp-remarks">${esc(s.remarks)}</div>` : ''}
         ${people}${mapsLink(s.maps)}
       </div>
@@ -455,7 +477,7 @@
     const actual = run.actual_start ? `Started ${run.actual_start}${run.actual_end ? ` · finished ${run.actual_end}` : ''}` : '';
     return `<div class="screen-pad">
       <div class="card ds-card">
-        <div class="ds-top"><span class="nc-kind">${U().icon('bus-front')}<span>Staff run · ${esc(run.run_number)}</span></span><span class="nc-chips">${delayToday && open ? U().chip(`Delayed ~${delayToday.estimated_minutes} min`, { tone: 'warning' }) : ''}${U().chip(run.status === 'Unassigned' ? 'Needs driver' : run.status)}</span></div>
+        <div class="ds-top"><span class="nc-kind">${U().icon('bus-front')}<span>Staff run · ${esc(run.run_number)}</span></span><span class="nc-chips">${waitChip('run', run.id)}${delayToday && open ? U().chip(`Delayed ~${delayToday.estimated_minutes} min`, { tone: 'warning' }) : ''}${U().chip(run.status === 'Unassigned' ? 'Needs driver' : run.status)}</span></div>
         <div class="ds-title">${esc(run.name)}</div>
         <div class="ds-when num">${esc(U().dayLabel(run.date))} · ${esc(run.planned_start)}–${esc(run.planned_end)}${actual ? ` · ${esc(actual)}` : ''}</div>
         <div class="ds-facts"><span>${U().icon('people-fill')}${v.passengers} passenger${v.passengers === 1 ? '' : 's'}</span><span>${U().icon('geo-alt')}${v.stops.length} stops</span>${run.status === 'On Trip' ? `<span>${U().icon('check2-circle')}${v.reached} reached</span>` : ''}</div>
@@ -491,6 +513,7 @@
       <div class="sp-body">
         <div class="sp-head"><span class="sp-name">${esc(p.label)}</span><span class="sp-time num">${esc(p.planned_time || '')}</span></div>
         <div class="sp-meta">${esc(p.kind === 'task' ? 'Job' : 'Pick-up')} · ${esc(p.name)}${when ? ` · <span class="sp-actual">${esc(when)}</span>` : ''}</div>
+        ${global.AppOffline && global.AppOffline.pendingPoint(p.id) ? `<div class="sp-wait">${global.AppOffline.chip()}</div>` : ''}
         ${mapsLink(p.maps)}
         ${canTap ? `<div class="sp-act">${U().btnSecondary(p.kind === 'task' ? 'Job Done' : 'Reached', { block: false, icon: p.kind === 'task' ? 'check2-circle' : 'geo-alt', attrs: { 'data-point': p.id } })}</div>` : ''}
       </div>
@@ -550,7 +573,7 @@
     return `<div class="screen-pad">
       ${j.priority === 'Emergency' && j.status !== 'Completed' ? `<div class="em-banner">${U().icon('exclamation-triangle-fill')}<div><b>Emergency trip</b><span>Go now. If you cannot, call the office at once.</span></div></div>` : ''}
       <div class="card ds-card">
-        <div class="ds-top"><span class="nc-kind">${U().icon(v.icon)}<span>Trip · ${esc(j.trip_number)}</span></span><span class="nc-chips">${phaseChip}${U().chip(j.status)}</span></div>
+        <div class="ds-top"><span class="nc-kind">${U().icon(v.icon)}<span>Trip · ${esc(j.trip_number)}</span></span><span class="nc-chips">${waitChip('trip', j.id)}${phaseChip}${U().chip(j.status)}</span></div>
         <div class="ds-title">${esc(v.cat ? v.cat.name : 'Trip')}</div>
         <div class="ds-when num">${esc(U().dayLabel(j.date))} · ${esc((j.planned_start || '').slice(11, 16))}–${esc(v.endTime)}${j.revised_end ? ' (new end)' : ''}${j.actual_start ? ` · started ${esc(j.actual_start.slice(11, 16))}` : ''}${j.actual_end ? ` · done ${esc(j.actual_end.slice(11, 16))}` : ''}</div>
         <div class="ds-route">${esc(v.start.name)} → ${esc(v.dest.name)}</div>
@@ -588,11 +611,5 @@
     }
   });
 
-  // ------------------------------------------------------------------ D09 Vehicle (S04)
-  global.App.route('/driver/vehicle', {
-    ...DRV, title: 'Vehicle', screen: 'D09', tab: 'vehicle', header: 'tab',
-    render: () => SC().placeholder({ code: 'D09', title: 'My vehicle', session: 'S04', items: ['Today\'s vehicle, documents and service due', 'Odometer at the start and end of the day', 'Report a vehicle issue with a photo'] })
-  });
-
-  global.Driver = { runAction, tripAction, openDelay, openFlag, openPod, dutyRow };
+  global.Driver = { runAction, tripAction, openDelay, openFlag, openPod, dutyRow, startWithOdometer };
 })(window);

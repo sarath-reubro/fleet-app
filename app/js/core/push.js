@@ -68,6 +68,8 @@
   function check() {
     const user = global.AppSession.user();
     if (!user) return;
+    // An offline phone gets no pushes (S04); the messages arrive when it is back online.
+    if (global.AppOffline && global.AppOffline.isOffline()) return;
     const inbox = F().inbox(user.id);
     const seen = load();
     if (!seen || seen.user !== user.id) { save({ user: user.id, ids: inbox.map(d => d.id) }); return; }

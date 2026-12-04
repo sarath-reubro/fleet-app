@@ -77,7 +77,7 @@
             <a class="pp-btn block" href="#/catalog" data-pp="catalog"><i class="bi bi-palette"></i>Component catalog</a>
             <button type="button" class="pp-btn danger block" data-pp="reset"><i class="bi bi-arrow-counterclockwise"></i><span>Reset to the sample data</span></button>
           </div>
-          <div class="pp-toggle disabled" title="Arrives in S04"><span><i class="bi bi-wifi-off"></i> Offline <span class="t-caption">(S04)</span></span><span class="pp-switch" aria-disabled="true"></span></div>
+          <button type="button" class="pp-toggle" data-pp="offline" role="switch" aria-checked="false" title="Take this phone off the network: taps wait in an outbox"><span><i class="bi bi-airplane"></i> Offline <span class="t-caption" data-pp-outbox></span></span><span class="pp-switch"></span></button>
           <div class="pp-toggle disabled" title="Arrives in S06"><span><i class="bi bi-phone-flip"></i> Foldable <span class="t-caption">(S06)</span></span><span class="pp-switch" aria-disabled="true"></span></div>
           <div class="pp-push-note" data-pp-push hidden></div>
         </div>
@@ -119,10 +119,20 @@
     el.querySelector('[data-pp-clock]').textContent = `${U().fullDate(S().getRefDate())} · ${S().getNowTime()}${mode}`;
   }
 
+  function renderOffline() {
+    const b = el.querySelector('[data-pp="offline"]');
+    if (!b || !global.AppOffline) return;
+    const on = global.AppOffline.isOffline();
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+    const n = global.AppOffline.pending().length;
+    b.querySelector('[data-pp-outbox]').textContent = on ? (n ? `· ${n} waiting` : '· on') : '';
+  }
+
   function refresh() {
     if (!el) return;
     const user = global.AppSession.user();
-    renderWho(user); renderPersonas(user); renderAll(user); renderClock();
+    renderWho(user); renderPersonas(user); renderAll(user); renderClock(); renderOffline();
   }
 
   function loginAs(id) {
@@ -146,6 +156,7 @@
       return;
     }
     clearTimeout(armedReset); disarmReset();
+    if (global.AppOffline) global.AppOffline.discard();
     S().resetDemoData();
     global.AppAuth.clearAll();
     Object.keys(global.sessionStorage).filter(k => k.startsWith('fdms_app_seen:') || k.startsWith('fdms_app_otp:')).forEach(k => global.sessionStorage.removeItem(k));
@@ -193,6 +204,7 @@
       else if (act === 'reset') onReset(a);
       else if (act === 'logout') { global.AppSession.logout(); global.App.go('#/login'); close(); }
       else if (act === 'catalog') close();
+      else if (act === 'offline' && global.AppOffline) { global.AppOffline.toggle(); renderOffline(); }
     });
     el.querySelector('[data-pp-search]').addEventListener('input', () => renderAll(global.AppSession.user()));
     if (fabEl) fabEl.addEventListener('click', open);

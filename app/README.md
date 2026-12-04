@@ -4,7 +4,7 @@ A clickable HTML prototype of the MSPV Transport mobile app, for the client demo
 
 It has no backend. It reads and writes the **same browser data as the admin panel** (`localStorage['fdms_prototype_db_v2']`), so a tap on the phone shows in the admin panel within about a second, and the reverse.
 
-Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status: S03: the main loop works.** The Employee app is complete (S02: login, alerts and push, Me, My transport, not travelling, Request a vehicle). The driver runs the day (S03: Today, Trips, staff runs and trip sheets with Start / Reached / Job Done / Waiting / Returning / Finish, proof of delivery, delays, flag a problem, the emergency alert). The driver's Vehicle tab, production-manager and management screens are placeholders that say which session builds them.
+Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status: S04: the driver app is complete.** The Employee app is complete (S02: login, alerts and push, Me, My transport, not travelling, Request a vehicle). The driver runs the day (S03: Today, Trips, staff runs and trip sheets with Start / Reached / Job Done / Waiting / Returning / Finish, proof of delivery, delays, flag a problem, the emergency alert) and has the rest of the day (S04: the Vehicle tab, report an issue, the odometer, on-call availability, the daily trip sheet with print and share, My hours, offline). Production-manager and management screens are placeholders that say which session builds them.
 
 ## Open it
 - From the file manager: open `app/index.html` in Chrome (the admin panel is `index.html` one folder up).
@@ -21,7 +21,8 @@ Open both side by side to see live sync.
 - **Demo clock:** read-only here. Change it in the admin panel → Prototype tools.
 - **Open admin panel**, **Component catalog** (`#/catalog`).
 - **Reset to the sample data** (tap twice): restores the seed, logs every phone out and clears the offline outbox.
-- **Offline** (arrives in S04) and **Foldable** (arrives in S06) are shown disabled.
+- **Offline** (S04): this phone goes offline (airplane in the status bar, a grey bar). Driver taps are saved on the phone with their time and marked "Waiting to send"; the admin sees nothing until the switch goes off, then everything arrives with the original times. Tap the grey bar to see what is waiting.
+- **Foldable** (arrives in S06) is shown disabled.
 
 ## Logging in
 - **Email + password** on the login screen. Every app user's password is `Demo@123` until they change it in the app (Me → Change password, or Forgot password). Examples: `vinod.thomas@mspv.example`, `sudheesh.das@mspv.example`.
@@ -53,7 +54,7 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | Production manager | Home · Trips · Requests (`approve_requests` or `request_vehicle`) · Fleet (`view_fleet_board`) · Me | `#/pm/home` |
 | Management | Home · Fleet (`view_fleet_board`) · Reports (`view_reports`) · Me | `#/mgmt/home` |
 
-## Routes (S03)
+## Routes (S04)
 | Route | Screen | Status |
 |---|---|---|
 | `#/login` | A01 Login | done |
@@ -71,15 +72,27 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | `#/driver/run/:id` | D03 Run: stops with planned/actual times and the names at each stop, hand-over note, Start → Reached each stop in order, delay, flag | done |
 | `#/driver/trip/:id` | D04 Trip: category, emergency banner, passengers or goods, contact and requester (call), flight, instructions, the route with pick-ups and jobs, Waiting / Returning, proof of delivery, Finish, delay, flag | done |
 | (sheets) | D05 Delay, D06 Proof of delivery, D07 Flag a problem; D08 the emergency alert (`js/core/push.js`) | done |
-| `#/driver/vehicle` | D09 | placeholder until S04 |
+| `#/driver/vehicle` (`?v=VEH-…`) | D09 Vehicle: today's vehicles (and the assigned ones), photo, plate, class, seats / load, motorable, today's duties on it, Report an issue, the odometer today, open issues, service due, documents and the driving licence with expiry | done |
+| `#/issue/new` (`?vehicle=VEH-…`) | D10 Report an issue (driver and production manager): kind, what is wrong, can it be driven, how serious, details, up to 3 photos, odometer; Not motorable asks "Take DXB 10002 off the road?" | done |
+| (sheet) | D11 Odometer: start of day (asked before the first Start of the day on a vehicle) and end of day (Vehicle tab), optional dashboard photo, 600 km check | done |
+| (card on Today + sheet) | D12 On-call: "On call tonight 18:00–06:00 · Available", I am not available (reason) / I am available again | done |
+| `#/driver/sheet` (`?date=`) | D13 Daily trip sheet: the admin's columns, a week back to tomorrow, Print / PDF (A4), Share | done |
+| `#/driver/hours` | D14 My hours (under Me): today and this week, driving, production (part-time) or free in duty hours, overtime | done |
 | `#/pm/home`, `#/pm/trips`, `#/pm/requests` | P01, P02, P05 | placeholders until S05 |
 | `#/fleet/vehicles` | P07 / M02 | placeholder until S05 / S06 |
 | `#/mgmt/home`, `#/reports` | M01, M03 | placeholders until S06 |
 | `#/catalog` | X02 Component catalog | done (presenter only) |
 
+## Demo: try these (S04)
+1. **Vehicle off the road.** **Joshy** → Vehicle → DXB 10002 → **Report an issue** → Breakdown, "No, it can't be driven", Major, a photo → **Take it off the road**. Admin → Issues & Service lists ISS-005; its detail lists the HiAce evening run under "These runs and trips need another vehicle" with **Plan replacement**; the dashboard's Needs attention shows it; the inbox has "Urgent: Vehicle Not Motorable".
+2. **Odometer.** Set the time to **18:25**, **Joshy** → RUN-0040 → **Start run**: first the km on the dashboard (a lower number than 97,099 is refused), then the run starts. Later, Vehicle → **End of day** reading. Admin → Vehicles → DXB 10002 → Odometer log.
+3. **On call.** **Mansoor** (night on-call) → Today: "On call tonight 18:00–06:00 · Available" → **I am not available** → I am not well. Admin inbox: "On-call driver not available"; a production manager's phone gets an alert.
+4. **Offline.** At 18:25, **Joshy** on RUN-0040: presenter → **Offline** on. Start the run, then move the clock (admin) and tap **Reached** at two stops: each shows "Waiting to send"; the admin's Staff runs still say Assigned. Offline off: "3 updates sent" (4 with the odometer), and the admin shows the stops at the times they were tapped.
+5. **Trip sheet and hours.** **Sreejith P.C.** → Today → **Daily trip sheet** → Print / PDF (an A4 page with the admin's columns) or Share. Me → **My hours**; for a part-time driver (Sreejith K.V.) the line "Production = duty hours − driving".
+
 ## Demo: try these (S03, the main loop)
 Keep the admin panel open next to the phone: every tap shows there within about a second.
-1. **Staff run.** Admin → Prototype tools: set the time to **18:25**. Log in as **Joshy** → Today shows the HiAce evening run (RUN-0040, 18:35) → **Start run** → **Reached …** at each stop, in order. Watch admin → Daily Transport → Staff runs (the actual times), the Fleet Board (Joshy "Driving") and the dashboard.
+1. **Staff run.** Admin → Prototype tools: set the time to **18:25**. Log in as **Joshy** → Today shows the HiAce evening run (RUN-0040, 18:35) → **Start run** (since S04 it first asks for the odometer) → **Reached …** at each stop, in order. Watch admin → Daily Transport → Staff runs (the actual times), the Fleet Board (Joshy "Driving") and the dashboard.
 2. **Trip with a delay.** At 10:30 (Reset), **Sreejith P.C.** is on the road with TRP-1021 (airport pick-up). Open it → Report a delay (Heavy traffic, 10 min) → **Job Done** (hotel drop) → **Returning to …** → **Finish trip**. The admin trip detail logs each "Driver tapped …" line.
 3. **Goods with proof of delivery.** **Joshy**, TRP-1022 (Steel Collection, 11:00) → Start → Finish trip asks for a photo of the delivery note or "Received by".
 4. **A passenger is told.** At 18:25, log in as Joshy and start RUN-0040, then Report a delay. In a second tab (`app/?slot=b`), log in as a passenger of that run (presenter → All users… → **Thomas Mendoza**, who boards at LV-2): a banner "HiAce evening running ~10 min late" and "Delayed" on My transport.
@@ -95,11 +108,12 @@ Keep the admin panel open next to the phone: every tap shows there within about 
 - `css/app.css`: design tokens and every component (bible Part 3).
 - `js/core/auth-shim.js`: the app session (`sessionStorage['fdms_app_session:<slot>']`, slot from `?slot=`, default `main`) and an `AuthService` stand-in so logs name the app user.
 - `js/core/session.js`: `AppSession.user()`, `loginAs()` (presenter), `loginWithPassword()` (form), `logout()`.
+- `js/core/offline.js` (S04): the Offline switch, the outbox (`localStorage['fdms_app_outbox:<slot>']`), "Waiting to send", sending in order when back online.
 - `js/core/push.js`: simulated push. A new delivery for the logged-in user shows a banner (emergency: full-screen alert); a tap opens the related screen.
 - `js/core/router.js`: `App.route(pattern, {title, tab, roles, perm, header, screen, render, mount})`, the role guard, tabs per role, back stack, scroll restore, re-render on data change, and the "Updated, tap to refresh" pill.
 - `js/core/ui.js`: the component kit (`UI.*`).
 - `js/core/presenter.js`, `js/core/boot.js`.
-- `js/screens/`: `shared.js` (login, forgot/change password, alerts, Me), `employee.js` (home), `transport.js` (My transport, not travelling), `requests.js` (request a vehicle, my requests, detail), `driver.js` (D01–D07), `pm.js`, `management.js`, `catalog.js`.
+- `js/screens/`: `shared.js` (login, forgot/change password, alerts, Me), `employee.js` (home), `transport.js` (My transport, not travelling), `requests.js` (request a vehicle, my requests, detail), `driver.js` (D01–D07), `vehicle.js` (D09–D11), `driver-day.js` (D12–D14), `pm.js`, `management.js`, `catalog.js`.
 - `../services/field-service.js`: every app action that writes data goes through `FieldService` (see `DATA_CONTRACT.md`).
 - `assets/fonts/`: Inter 400–800 (SIL OFL, `OFL.txt`). `assets/img/login-truck.png`: the designer's illustration.
 
@@ -124,6 +138,11 @@ node Deliverables/.app-verify/flows/s03-f-emergency.mjs       # admin emergency 
 node Deliverables/.app-verify/flows/s03-g-requester.mjs       # a trip from a request tells the requester (started, delay, completed)
 node Deliverables/.app-verify/flows/s03-h-pickup-shapes.mjs   # Reached at a pick-up; every record type vs the seed's fields
 node Deliverables/.app-verify/flows/s03-trp1024.mjs           # TRP-1024 (three jobs, any order, two PODs) on 04 Dec
+node Deliverables/.app-verify/flows/s04-a-issue.mjs           # HiAce Not motorable → admin Issues, detail, replacement planner, dashboard, PMs
+node Deliverables/.app-verify/flows/s04-b-odometer.mjs        # odometer before Start, end of day, 600 km check → admin Odometer log
+node Deliverables/.app-verify/flows/s04-c-oncall.mjs          # on-call not available / available again → admin inbox, PM phone
+node Deliverables/.app-verify/flows/s04-d-offline.mjs         # offline: odometer + Start + 2 stops queued, admin unchanged, online → original times
+node Deliverables/.app-verify/flows/s04-e-sheet-hours.mjs     # trip sheet = admin trip sheet, print media + PDF, My hours, driver's own transport
 ```
-(Use `--session S03` on the two `verify.mjs` lines for this session's shots.) Flows that move the demo clock reset the data at the end.
+(Use `--session S04` on the two `verify.mjs` lines for this session's shots.) Flows that move the demo clock reset the data at the end.
 Screenshots go to `Internal/mobile-shots/Sxx/`.

@@ -9,8 +9,10 @@
     refreshStatusBar() {
       const sb = this.els && this.els.statusBar;
       if (!sb) return;
+      // Offline (S04): an airplane instead of the signal and Wi-Fi icons.
+      const off = global.AppOffline && global.AppOffline.isOffline();
       sb.innerHTML = `<span class="num" data-sb-time>${S().getNowTime()}</span><span class="sb-camera" aria-hidden="true"></span>
-        <span class="sb-icons" aria-hidden="true"><i class="bi bi-reception-4"></i><i class="bi bi-wifi"></i><i class="bi bi-battery-full" style="font-size:20px"></i></span>`;
+        <span class="sb-icons" aria-hidden="true">${off ? '<i class="bi bi-airplane-fill" data-sb-offline></i>' : '<i class="bi bi-reception-4"></i><i class="bi bi-wifi"></i>'}<i class="bi bi-battery-full" style="font-size:20px"></i></span>`;
     },
     // Fit the 876 px tall frame into short desktop windows.
     fitFrame() {
@@ -35,6 +37,7 @@
     if (params.get('presenter') === '1') document.body.classList.add('presenter-allowed');
 
     S().init();
+    if (global.AppOffline) global.AppOffline.install();
     global.UI.install(els.app, els.screenWrap);
     global.Presenter.install($('presenter'), $('presenterFab'));
     global.App.install(els);

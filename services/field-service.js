@@ -5,7 +5,7 @@
   // Every app action that writes data goes through this file, so DATA_CONTRACT.md has one place to follow.
   // S01: session-independent helpers. S02: account (login, passwords), not travelling, vehicle requests, my transport.
   // S03: the driver's day, runs and trip sheets (start, reached, job done, POD, waiting/returning, finish, delays, flags).
-  // Vehicle, odometer and on-call (S04) and PM actions (S05) arrive in later sessions.
+  // S04: vehicle, odometer, vehicle issues, on-call availability, the daily trip sheet and hours. PM actions (S05) arrive later.
   // The admin panel does not load this file.
 
   const S = () => global.StorageService;
@@ -1089,6 +1089,332 @@
     return { ok: true, flag };
   }
 
+// ================================================================== S04 Driver II: vehicle, issues, odometer, on-call, trip sheet, hours
+  // "DXB 10002 HiAce": what a driver reads on the plate and the badge.
+  function plateLabel(vehicleId) { const v = S().getById('vehicles', vehicleId); return v ? `${v.registration_number} ${v.model}` : '—'; }
+  // Record shapes mirror the seed and the admin's own writes: vehicleOdometerLogs as seed ODO-002 (one record per driver,
+  // vehicle and date), vehicleIssues as seed ISS-002 and pages/vehicle-issues/vehicle-issues.js (the admin's report form).
+  // On-call availability is new: driverAvailabilityLogs (a collection StorageService already keeps, empty in the seed).
+  const ISSUE_TYPES = ['Service Required', 'Damage', 'Breakdown', 'Other'];
+  const SEVERITIES = ['Minor', 'Major'];
+  const MOTORABILITIES = ['Motorable', 'Not Motorable'];
+  const ODO_WARN_KM = 600;
+  const fmtKm = (n) => `${Number(n || 0).toLocaleString('en-GB')} km`;
+  const vehLabel = (v) => (v ? `${v.registration_number} (${v.make} ${v.model})` : '');
+
+  // ---------------------------------------------------------------- Vehicles (D09)
+  // The driver's vehicles: those of today's runs and trips (in time order) and today's on-call slot, then the rest of
+  // driverProfiles.assigned_vehicle_ids.
+  function myVehicles(userId) {
+    const d = myDriver(userId);
+    if (!d) return { today: [], others: [], current: null };
+    const ref = S().getRefDate();
+    const today = [];
+    const add = (id) => { if (id && !today.includes(id) && S().getById('vehicles', id)) today.push(id); };
+    const duties = O().getDriverDuties(d.id, ref).filter(x => x.status !== 'Cancelled');
+    duties.forEach(x => add(x.vehicle_id));
+    onCallSlots(userId).forEach(sl => add(sl.roster.vehicle_id));
+    const others = (d.assigned_vehicle_ids || []).filter(id => !today.includes(id) && S().getById('vehicles', id));
+    // The one to show first: the vehicle on the road now, else the next open duty's, else the first of the day.
+    const now = S().getNowMinutes();
+    const cur = duties.find(x => x.status === 'On Trip') || duties.find(x => ACTIVE(x.status) && x.end > now) || null;
+    const current = cur && today.includes(cur.vehicle_id) ? cur.vehicle_id : (today[0] || others[0] || null);
+    return { today, others, current };
+  }
+
+  // Readings on a vehicle: a new start can't be lower than the highest reading known for it (the logs and the vehicle record).
+  function lastReading(vehicleId) {
+    const v = S().getById('vehicles', vehicleId);
+    let km = v ? Number(v.current_odometer) || 0 : 0;
+    S().peek('vehicleOdometerLogs').filter(o => o.vehicle_id === vehicleId).forEach(o => {
+      [o.start_km, o.end_km].forEach(n => { if (n !== null && n !== undefined && Number(n) > km) km = Number(n); });
+    });
+    return km;
+  }
+
+  function myOdoLog(driverId, vehicleId, date) {
+    return S().peek('vehicleOdometerLogs').find(o => o.driver_id === driverId && o.vehicle_id === vehicleId && o.date === date) || null;
+  }
+
+  // needsStart: no reading by this driver on this vehicle today; needsEnd: started, no end yet.
+  function odometerState(vehicleId, userId) {
+    const d = myDriver(userId);
+    const ref = S().getRefDate();
+    const log = d ? myOdoLog(d.id, vehicleId, ref) : null;
+    return { log: log ? { ...log } : null, lastKm: lastReading(vehicleId), needsStart: !!d && !log, needsEnd: !!(log && (log.end_km === null || log.end_km === undefined)), date: ref };
+  }
+
+  // Before the first Start of the day on a vehicle (bible S04 D11): the run or trip's vehicle and whether a start reading is due.
+  function startReadingFor(kind, id) {
+    const d = myDriver();
+    if (!d) return null;
+    const rec = kind === 'run' ? findRun(id) : S().getById('jobs', id);
+    if (!rec || !rec.vehicle_id) return null;
+    const v = S().getById('vehicles', rec.vehicle_id);
+    if (!v) return null;
+    const st = odometerState(v.id);
+    return st.needsStart ? { vehicle: v, lastKm: st.lastKm } : null;
+  }
+
+  function serviceInfo(v) {
+    const st = S().peekSettings();
+    const ref = S().getRefDate();
+    const kmLeft = v.next_service_km ? v.next_service_km - (v.current_odometer || 0) : null;
+    const daysLeft = v.next_service_date ? S().daysBetween(ref, v.next_service_date) : null;
+    const dueKm = kmLeft !== null && kmLeft <= (st.service_due_km || 500);
+    const dueDate = daysLeft !== null && daysLeft <= (st.service_due_days || 14);
+    const overdue = (kmLeft !== null && kmLeft < 0) || (daysLeft !== null && daysLeft < 0);
+    const workshop = S().peek('vehicleServices').filter(x => x.vehicle_id === v.id && x.status !== 'Completed').sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || null;
+    const maintenance = v.status === 'Under Maintenance';
+    return { nextKm: v.next_service_km || null, nextDate: v.next_service_date || null, kmLeft, daysLeft, due: !maintenance && (dueKm || dueDate), overdue: !maintenance && overdue, maintenance, until: v.maintenance_until || (workshop && workshop.expected_back) || null, reason: v.other_reason || (workshop && workshop.description) || '', workshop };
+  }
+
+  function vehicleView(vehicleId, userId) {
+    const v = S().getById('vehicles', vehicleId);
+    if (!v) return null;
+    const d = myDriver(userId);
+    const ref = S().getRefDate();
+    const mot = S().getVehicleMotorability(v.id);
+    const elig = S().getVehicleEligibility(v.id, ref);
+    const docs = S().peek('vehicleDocuments').filter(x => x.owner_type === 'Vehicle' && x.owner_id === v.id && x.is_current)
+      .map(x => ({ ...x, info: S().getDocumentExpiryInfo(x) })).sort((a, b) => String(a.expiry_date || '9').localeCompare(String(b.expiry_date || '9')));
+    const issues = S().peek('vehicleIssues').filter(i => i.vehicle_id === v.id && i.status !== 'Closed')
+      .sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at))).map(i => ({ ...i }));
+    const duties = d ? O().getDriverDuties(d.id, ref).filter(x => x.vehicle_id === v.id && x.status !== 'Cancelled' && x.date === ref).map(x => ({ kind: x.kind, id: x.id, ref: x.ref, title: x.kind === 'run' ? shortRunName(x.run) : x.title, start: hhmm(x.start), status: x.status })) : [];
+    const oncall = onCallSlots(userId).filter(sl => sl.roster.vehicle_id === v.id);
+    const capacity = v.vehicle_class === 'Goods'
+      ? [v.load_capacity_kg ? `${Number(v.load_capacity_kg).toLocaleString('en-GB')} kg load` : '', v.passenger_capacity ? `${v.passenger_capacity} seats` : ''].filter(Boolean).join(' · ')
+      : `${v.passenger_capacity || 0} seats`;
+    return { vehicle: v, capacity, motorable: mot.motorable, blocking: mot.blockingIssues, eligible: elig.eligible, reasons: elig.reasons, docs, issues, service: serviceInfo(v), odometer: odometerState(v.id, userId), duties, oncall, mine: !!(d && ((d.assigned_vehicle_ids || []).includes(v.id) || duties.length || oncall.length)) };
+  }
+
+  // The driver's licence, for the Vehicle tab's documents (same expiry rule as the vehicle documents).
+  function licenceInfo(userId) {
+    const d = myDriver(userId);
+    if (!d || !d.licence_expiry_date) return null;
+    const info = S().getDocumentExpiryInfo({ expiry_date: d.licence_expiry_date, document_type: 'Driving Licence', owner_type: 'Driver' });
+    return { number: d.licence_number, categories: d.licence_categories || [], expiry_date: d.licence_expiry_date, info };
+  }
+
+  // ---------------------------------------------------------------- Odometer (D11)
+  // input: {km, photo, confirmHigh}. Start: one record per driver, vehicle and date (seed ODO shape), at least the last reading.
+  // End: at least the start; more than 600 km in a day needs confirmHigh. The vehicle's current_odometer follows (as the admin's form).
+  function logOdometer(vehicleId, which, input, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const v = S().getById('vehicles', vehicleId);
+    if (!v) return fail('This vehicle was not found.', 'form');
+    const at = atOf(opts);
+    const raw = String(input && input.km !== undefined && input.km !== null ? input.km : '').replace(/[\s,]/g, '');
+    if (!raw) return fail('Enter the reading in km.', 'km');
+    if (!/^\d{1,7}$/.test(raw)) return fail('Enter the reading as a whole number of km.', 'km');
+    const km = Number(raw);
+    const photo = norm(input && input.photo);
+    if (photo && !/^data:image\//.test(photo) && !/^https?:/.test(photo)) return fail('This file is not a photo.', 'photo');
+    if (photo.length > 600000) return fail('The photo is too large. Take it again.', 'photo');
+    const log = myOdoLog(c.d.id, v.id, at.date);
+    let rec = null;
+    if (which === 'start') {
+      if (log) return fail(`You already entered the start reading for ${v.registration_number} today: ${fmtKm(log.start_km)} at ${log.start_time || '—'}.`, 'km');
+      const min = lastReading(v.id);
+      if (km < min) return fail(`The last reading on ${v.registration_number} was ${fmtKm(min)}. Enter that or more.`, 'km');
+      if (km - min > ODO_WARN_KM && !(input && input.confirmHigh)) return { ...fail(`That is ${fmtKm(km - min)} more than the last reading (${fmtKm(min)}). Check the number.`, 'km'), warn: true };
+      S().batch(() => {
+        rec = S().create('vehicleOdometerLogs', { vehicle_id: v.id, driver_id: c.d.id, date: at.date, start_km: km, start_time: at.time, end_km: null, end_time: null, photo: photo || null, notes: '' }, 'ODO');
+        if (km > (v.current_odometer || 0)) S().update('vehicles', v.id, { current_odometer: km });
+        LOG('Vehicles', 'Odometer', `${v.registration_number}: start reading ${km} km entered by the driver ${c.name}`, 'vehicle', v.id, []);
+      });
+      return { ok: true, log: rec, km, time: at.time };
+    }
+    if (which !== 'end') return fail('Choose start or end.', 'form');
+    if (!log) return fail(`Enter the start reading for ${v.registration_number} first.`, 'km');
+    if (log.end_km !== null && log.end_km !== undefined) return fail(`You already entered the end reading for ${v.registration_number} today: ${fmtKm(log.end_km)}.`, 'km');
+    if (km < Number(log.start_km)) return fail(`The end reading can't be lower than the start (${fmtKm(log.start_km)}).`, 'km');
+    const dist = km - Number(log.start_km);
+    if (dist > ODO_WARN_KM && !(input && input.confirmHigh)) return { ...fail(`That is ${fmtKm(dist)} in one day. Check the number.`, 'km'), warn: true };
+    S().batch(() => {
+      const patch = { end_km: km, end_time: at.time };
+      if (photo) patch.end_photo = photo;
+      rec = S().update('vehicleOdometerLogs', log.id, patch);
+      if (km > (S().getById('vehicles', v.id).current_odometer || 0)) S().update('vehicles', v.id, { current_odometer: km });
+      LOG('Vehicles', 'Odometer', `${v.registration_number}: end reading ${km} km entered by the driver ${c.name} (${dist} km today)`, 'vehicle', v.id, []);
+    });
+    return { ok: true, log: rec, km, distance: dist, time: at.time };
+  }
+
+  // ---------------------------------------------------------------- Report an issue (D10)
+  // The admin's report form, from the phone: same fields and wording, reported_by = the driver (or the user for a PM).
+  // New field photo_urls (the photos; `photos` keeps file names, as the seed and the admin's detail page show them).
+  // Checks a report without writing (the form shows errors before the confirm sheet). Returns the clean values.
+  function validateIssue(vehicleId, form) {
+    const u = me();
+    if (!u || u.status !== 'Active') return fail('Log in again.', 'form');
+    if (!can('report_issues', u.id)) return fail('Reporting vehicle issues is switched off for your role. Ask your administrator.', 'form');
+    const v = S().getById('vehicles', vehicleId);
+    if (!v) return fail('Choose the vehicle.', 'vehicle');
+    const f = form || {};
+    const type = norm(f.issue_type);
+    const other = norm(f.other_type_desc);
+    const title = noDot(norm(f.title));
+    const desc = norm(f.description);
+    const sev = norm(f.severity);
+    const mot = norm(f.motorability);
+    if (!ISSUE_TYPES.includes(type)) return fail('Choose what kind of problem it is.', 'issue_type');
+    if (type === 'Other' && other.length < 3) return fail('Say what kind of problem it is.', 'other_type_desc');
+    if (title.length < 3) return fail('Say what is wrong, in a few words.', 'title');
+    if (title.length > 80) return fail('Keep it under 80 characters.', 'title');
+    if (desc.length > 300) return fail('Keep it under 300 characters.', 'description');
+    if (!MOTORABILITIES.includes(mot)) return fail('Can the vehicle be driven? Choose one.', 'motorability');
+    if (!SEVERITIES.includes(sev)) return fail('Choose how serious it is.', 'severity');
+    const odoRaw = String(f.odometer_km === undefined || f.odometer_km === null ? '' : f.odometer_km).replace(/[\s,]/g, '');
+    if (odoRaw && !/^\d{1,7}$/.test(odoRaw)) return fail('Enter the reading as a whole number of km.', 'odometer_km');
+    const photos = (Array.isArray(f.photos) ? f.photos : []).map(norm).filter(Boolean);
+    if (photos.length > 3) return fail('Add up to 3 photos.', 'photos');
+    if (photos.some(p => !/^data:image\//.test(p) && !/^https?:/.test(p))) return fail('This file is not a photo.', 'photos');
+    if (photos.some(p => p.length > 600000)) return fail('A photo is too large. Take it again.', 'photos');
+    return { ok: true, u, v, type, other, title, desc, sev, mot, odoRaw, photos };
+  }
+
+  function reportIssue(vehicleId, form, opts) {
+    const vi = validateIssue(vehicleId, form);
+    if (!vi.ok) return vi;
+    const { u, v, type, other, title, desc, sev, mot, odoRaw, photos } = vi;
+    const at = atOf(opts);
+    const d = myDriver(u.id);
+    const name = d ? S().getDriverName(d.id) : nameOf(u);
+    // The duty on the road with this vehicle, if any (the seed's related_type is 'Run' / 'Trip').
+    const onRoad = d ? O().getDriverDuties(d.id, at.date).find(x => x.vehicle_id === v.id && x.status === 'On Trip') : null;
+    const issNum = S().nextId('vehicleIssues', 'ISS');
+    const vehLbl = S().getVehicleFullLabel(v.id);
+    let rec = null;
+    S().batch(() => {
+      rec = S().create('vehicleIssues', {
+        issue_number: issNum, vehicle_id: v.id, issue_type: type, other_type_desc: type === 'Other' ? other : '', title, description: desc || title,
+        severity: sev, motorability: mot, reported_by_id: d ? d.id : u.id, reported_by_name: name, reported_at: at.stamp,
+        odometer_km: odoRaw ? Number(odoRaw) : null, photos: photos.map((p, i) => `${issNum}-photo-${i + 1}.jpg`),
+        related_type: onRoad ? (onRoad.kind === 'run' ? 'Run' : 'Trip') : null, related_id: onRoad ? onRoad.id : null,
+        status: 'Open', corrective_notes: [], assessment_history: [], resolution: null, photo_urls: photos
+      }, 'ISS');
+      const urgent = mot === 'Not Motorable';
+      const n = global.NotificationService.notify(urgent ? 'Urgent: Vehicle Not Motorable' : 'Vehicle Issue Reported',
+        `${issNum} reported on ${vehLbl} (${sev}, ${mot}): ${title}. Reported from the app by ${name}${urgent ? '. Plan a replacement for its runs and trips' : ''}.`, 'vehicleIssue', rec.id);
+      if (n && urgent) S().update('notifications', n.id, { severity: 'critical' });
+      S().peek('users').filter(x => x.status === 'Active' && x.role === 'Production Manager' && x.id !== u.id).map(x => x.id)
+        .forEach(pm => O().notifyEvent('issue_reported', { user_id: pm }, urgent ? `${v.registration_number} cannot be driven` : `Issue on ${v.registration_number}`,
+          `${issNum}: ${title} (${sev}, ${mot}). Reported by ${noDot(name)}.`, { type: 'vehicleIssue', id: rec.id }));
+      LOG('Vehicle Issues', 'Create', `Reported ${issNum} on ${vehLbl} (${sev}, ${mot})`, 'vehicleIssue', rec.id, []);
+    });
+    return { ok: true, issue: rec, urgent: mot === 'Not Motorable' };
+  }
+
+  // ---------------------------------------------------------------- On-call availability (D12)
+  // The driver's on-call slots that are not over: today's day and night slots, and last night's slot while it runs.
+  function onCallSlots(userId) {
+    const d = myDriver(userId);
+    if (!d) return [];
+    const ref = S().getRefDate();
+    const prev = V().addDaysToDate(ref, -1);
+    const now = S().getNowMinutes();
+    const logs = S().peek('driverAvailabilityLogs');
+    return S().peek('emergencyOnCallRosters').filter(o => o.driver_id === d.id && o.status === 'Active' && (o.date === ref || o.date === prev)).map(o => {
+      const w = O().shiftWindow(o.shift);
+      if (!w) return null;
+      const off = o.date === prev ? -1440 : 0;
+      const start = w.start + off; const end = w.end + off;
+      if (end <= now) return null;
+      const last = logs.filter(l => l.roster_id === o.id).sort((a, b) => String(b.at).localeCompare(String(a.at)) || (b._created_seq || 0) - (a._created_seq || 0))[0] || null;
+      const active = start <= now;
+      const label = active ? 'On call now' : (o.shift === 'Night' ? 'On call tonight' : 'On call today');
+      return { roster: { ...o }, start, end, active, label, window: `${hhmm(w.start)}–${hhmm(w.end % 1440)}`, available: last ? last.available !== false : true, log: last ? { ...last } : null, vehicle: o.vehicle_id ? S().getById('vehicles', o.vehicle_id) : null };
+    }).filter(Boolean).sort((a, b) => a.start - b.start);
+  }
+
+  function setOnCallAvailability(rosterId, available, reason, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const o = S().getById('emergencyOnCallRosters', rosterId);
+    if (!o || o.driver_id !== c.d.id || o.status !== 'Active') return fail('This on-call slot is not yours.', 'form');
+    const slot = onCallSlots(c.u.id).find(sl => sl.roster.id === o.id);
+    if (!slot) return fail('This on-call slot is already over.', 'form');
+    const why = noDot(norm(reason));
+    const avail = available !== false;
+    if (!avail && why.length < 3) return fail('Say why you are not available.', 'reason');
+    if (why.length > 200) return fail('Keep it under 200 characters.', 'reason');
+    if (slot.available === avail) return { ok: true, already: true, available: avail };
+    const at = atOf(opts);
+    const when = `${o.shift.toLowerCase()} on-call ${V().formatDayShort(o.date)} ${slot.window}`;
+    const veh = slot.vehicle ? ` with ${plateLabel(slot.vehicle.id)}` : '';
+    let rec = null;
+    S().batch(() => {
+      rec = S().create('driverAvailabilityLogs', { driver_id: c.d.id, roster_id: o.id, date: o.date, shift: o.shift, available: avail, reason: avail ? (why || '') : why, at: at.stamp, created_by: `${c.name} (app)` }, 'DAV');
+      if (!avail) {
+        const n = global.NotificationService.notify('On-call driver not available', `${c.name} is not available for the ${when}${veh}: ${why}. Find another on-call driver.`, 'onCall', o.id);
+        if (n) S().update('notifications', n.id, { severity: 'critical' });
+      } else {
+        global.NotificationService.notify('On-call driver available again', `${c.name} is available again for the ${when}${veh}.`, 'onCall', o.id);
+      }
+      S().peek('users').filter(x => x.status === 'Active' && x.role === 'Production Manager').map(x => x.id)
+        .forEach(pm => O().notifyEvent(avail ? 'oncall_available' : 'oncall_unavailable', { user_id: pm },
+          avail ? `${c.name} is on call again` : `${c.name} can't take the ${o.shift.toLowerCase()} on-call`,
+          avail ? `${dot(`Available again for the ${when}${veh}`)}` : `${why}. ${dot(`${o.shift} on-call ${V().formatDayShort(o.date)} ${slot.window}${veh}`)} The office finds another driver.`, { type: 'onCall', id: o.id }));
+      LOG('On-call', 'Update', `${o.shift} on-call ${o.date}: ${c.name} ${avail ? 'available again' : `not available (${why})`}, from the app`, 'onCall', o.id, []);
+    });
+    return { ok: true, log: rec, available: avail };
+  }
+
+  // ---------------------------------------------------------------- Daily trip sheet (D13)
+  // The admin's printable sheet (pages/drivers/drivers.js "trip-sheet"): runs and trips of the day with time, vehicle, route and
+  // tasks, actual times and remarks; on-call rows; odometer readings; driving / production / overtime hours.
+  function driverSheet(date, userId) {
+    const d = myDriver(userId);
+    if (!d) return null;
+    const drv = S().getDriverWithUser(d.id);
+    const duties = O().getDriverDuties(d.id, date).filter(x => x.status !== 'Cancelled' && x.date === date);
+    const odo = S().peek('vehicleOdometerLogs').filter(o => o.date === date && (o.driver_id === d.id || duties.some(x => x.vehicle_id === o.vehicle_id)))
+      .map(o => ({ ...o, vehicle: plateLabel(o.vehicle_id), km: o.end_km !== null && o.end_km !== undefined ? o.end_km - o.start_km : null, mine: o.driver_id === d.id }));
+    const oc = S().peek('emergencyOnCallRosters').filter(o => o.driver_id === d.id && o.date === date && o.status === 'Active')
+      .map(o => ({ ...o, vehicle: S().getVehicleFullLabel(o.vehicle_id), unavailable: (() => { const l = S().peek('driverAvailabilityLogs').filter(x => x.roster_id === o.id).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; return l && l.available === false ? l : null; })() }));
+    const rows = duties.map(x => {
+      let route = '';
+      const remarks = [];
+      if (x.kind === 'run') {
+        const st = x.is_projected ? E().ttStops(x.timetable_id) : runStops(x.id);
+        route = st.map(s => `${s.planned_time} ${S().getLocationName(s.location_id)}`).join(' → ');
+        if (!x.is_projected) {
+          const dl = S().peek('dailyTransportRunDelays').filter(q => q.run_id === x.id && String(q.reported_at || '').slice(0, 10) === date);
+          dl.forEach(q => remarks.push(`Delay ~${q.estimated_minutes} min: ${q.reason}`));
+          const late = st.filter(s => s.actual_time && tmin(s.actual_time) - tmin(s.planned_time) > 5).length;
+          if (late) remarks.push(`${late} stop${late === 1 ? '' : 's'} late`);
+        }
+        if (x.run.driver_flag) remarks.push(`Flagged: ${x.run.driver_flag.reason}`);
+      } else {
+        const j = x.job;
+        const pts = tripPoints(j);
+        route = [S().getLocationName(j.start_location_id), ...pts.map(p => `${p.name}${p.description ? ' (' + p.description + ')' : ''}`), S().getLocationName(j.end_location_id)].join(' → ');
+        if (j.priority === 'Emergency') remarks.push('Emergency');
+        S().peek('jobDelays').filter(q => q.job_id === j.id).forEach(q => remarks.push(`Delay ~${q.estimated_minutes} min: ${q.reason}`));
+        (j.pods || (j.pod ? [j.pod] : [])).forEach(pd => remarks.push(pd.received_by ? `POD: received by ${pd.received_by}` : 'POD: photo'));
+        if (j.status === 'Completed') { const left = pts.filter(p => !p.done).length; if (left) remarks.push(`${left} stop${left === 1 ? '' : 's'} not tapped`); }
+        if (j.driver_flag) remarks.push(`Flagged: ${j.driver_flag.reason}`);
+      }
+      return { kind: x.kind, id: x.id, ref: x.ref, title: x.kind === 'run' ? x.run.name : x.title, time: `${hhmm(x.start)}–${hhmm(((x.end % 1440) + 1440) % 1440)}`, start: x.start,
+        vehicle: S().getVehicleFullLabel(x.vehicle_id), vehicleShort: plateLabel(x.vehicle_id), route, status: x.status,
+        actual: x.actual_start ? `${x.actual_start}–${x.actual_end || '…'}` : '', remarks };
+    });
+    const company = (S().peekSettings().company || {}).name || '';
+    return { driver: drv, date, company, rows, oncall: oc, odometer: odo, summary: O().getDriverDaySummary(d.id, date), partTime: S().isPartTime(d), leave: S().hasDriverLeaveOnDate(d.id, date), weeklyOff: S().isDriverWeeklyOff(d.id, date) };
+  }
+
+  // ---------------------------------------------------------------- My hours (D14)
+  // Today and this week (Monday to today), from OpsService: driving, overtime (driving outside duty hours) and, for part-time
+  // drivers, production hours = duty hours − driving (permanent drivers: free time in duty hours).
+  function driverHours(userId) {
+    const d = myDriver(userId);
+    if (!d) return null;
+    const ref = S().getRefDate();
+    const dow = S().isoWeekday(ref);
+    const monday = V().addDaysToDate(ref, 1 - dow);
+    return { driver: S().getDriverWithUser(d.id), partTime: S().isPartTime(d), window: `${d.duty_start}–${d.duty_end}`, today: O().getDriverDaySummary(d.id, ref), week: O().getDriverRangeSummary(d.id, monday, ref), from: monday, to: ref };
+  }
+
   global.FieldService = {
     me, myDriver, can, inbox, unreadCount, markRead, markAllRead, now, onDataChange,
     // S02
@@ -1098,6 +1424,9 @@
     myRequests, validateRequest, submitRequest, cancelRequest, nextRequestNumber, approversFor,
     // S03
     driverToday, driverTrips, runView, tripView, categoryIcon, isPlaceholderPod, isDeliveryTask,
-    startRun, reachStop, reportRunDelay, startTrip, reachPoint, completeTask, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem
+    startRun, reachStop, reportRunDelay, startTrip, reachPoint, completeTask, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem,
+    // S04
+    ISSUE_TYPES, SEVERITIES, MOTORABILITIES, ODO_WARN_KM, myVehicles, vehicleView, licenceInfo, odometerState, startReadingFor, lastReading,
+    logOdometer, validateIssue, reportIssue, onCallSlots, setOnCallAvailability, driverSheet, driverHours
   };
 })(window);
