@@ -1,0 +1,807 @@
+[
+  {
+    "id": "EGM-001",
+    "group_id": "GRP-01",
+    "user_id": "USR-001",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-002",
+    "group_id": "GRP-01",
+    "user_id": "USR-002",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-003",
+    "group_id": "GRP-01",
+    "user_id": "USR-003",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-004",
+    "group_id": "GRP-01",
+    "user_id": "USR-004",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-005",
+    "group_id": "GRP-01",
+    "user_id": "USR-005",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-006",
+    "group_id": "GRP-01",
+    "user_id": "USR-006",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-007",
+    "group_id": "GRP-01",
+    "user_id": "USR-007",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-008",
+    "group_id": "GRP-01",
+    "user_id": "USR-008",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-009",
+    "group_id": "GRP-01",
+    "user_id": "USR-009",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-010",
+    "group_id": "GRP-01",
+    "user_id": "USR-010",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-011",
+    "group_id": "GRP-01",
+    "user_id": "USR-011",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-012",
+    "group_id": "GRP-01",
+    "user_id": "USR-012",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-013",
+    "group_id": "GRP-01",
+    "user_id": "USR-013",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-014",
+    "group_id": "GRP-01",
+    "user_id": "USR-014",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-015",
+    "group_id": "GRP-01",
+    "user_id": "USR-015",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-016",
+    "group_id": "GRP-01",
+    "user_id": "USR-016",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-017",
+    "group_id": "GRP-01",
+    "user_id": "USR-017",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-018",
+    "group_id": "GRP-01",
+    "user_id": "USR-018",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-019",
+    "group_id": "GRP-01",
+    "user_id": "USR-019",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-020",
+    "group_id": "GRP-01",
+    "user_id": "USR-020",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-021",
+    "group_id": "GRP-01",
+    "user_id": "USR-021",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-022",
+    "group_id": "GRP-01",
+    "user_id": "USR-022",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-023",
+    "group_id": "GRP-02",
+    "user_id": "USR-023",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-024",
+    "group_id": "GRP-02",
+    "user_id": "USR-024",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-025",
+    "group_id": "GRP-02",
+    "user_id": "USR-025",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-026",
+    "group_id": "GRP-02",
+    "user_id": "USR-026",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-027",
+    "group_id": "GRP-02",
+    "user_id": "USR-027",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-028",
+    "group_id": "GRP-02",
+    "user_id": "USR-028",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-029",
+    "group_id": "GRP-02",
+    "user_id": "USR-029",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-030",
+    "group_id": "GRP-02",
+    "user_id": "USR-030",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-031",
+    "group_id": "GRP-02",
+    "user_id": "USR-031",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-032",
+    "group_id": "GRP-02",
+    "user_id": "USR-032",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-033",
+    "group_id": "GRP-02",
+    "user_id": "USR-033",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-034",
+    "group_id": "GRP-02",
+    "user_id": "USR-034",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-035",
+    "group_id": "GRP-02",
+    "user_id": "USR-035",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-036",
+    "group_id": "GRP-02",
+    "user_id": "USR-036",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-037",
+    "group_id": "GRP-03",
+    "user_id": "USR-037",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-038",
+    "group_id": "GRP-03",
+    "user_id": "USR-038",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-039",
+    "group_id": "GRP-03",
+    "user_id": "USR-039",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-040",
+    "group_id": "GRP-03",
+    "user_id": "USR-040",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-041",
+    "group_id": "GRP-03",
+    "user_id": "USR-041",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-042",
+    "group_id": "GRP-03",
+    "user_id": "USR-042",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-043",
+    "group_id": "GRP-03",
+    "user_id": "USR-043",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-044",
+    "group_id": "GRP-03",
+    "user_id": "USR-044",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-045",
+    "group_id": "GRP-03",
+    "user_id": "USR-045",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-046",
+    "group_id": "GRP-03",
+    "user_id": "USR-046",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-047",
+    "group_id": "GRP-03",
+    "user_id": "USR-047",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-048",
+    "group_id": "GRP-03",
+    "user_id": "USR-048",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-049",
+    "group_id": "GRP-04",
+    "user_id": "USR-049",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-050",
+    "group_id": "GRP-04",
+    "user_id": "USR-050",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-051",
+    "group_id": "GRP-04",
+    "user_id": "USR-051",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-052",
+    "group_id": "GRP-04",
+    "user_id": "USR-052",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-053",
+    "group_id": "GRP-04",
+    "user_id": "USR-053",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-054",
+    "group_id": "GRP-04",
+    "user_id": "USR-054",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-055",
+    "group_id": "GRP-04",
+    "user_id": "USR-055",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-056",
+    "group_id": "GRP-04",
+    "user_id": "USR-056",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-057",
+    "group_id": "GRP-04",
+    "user_id": "USR-057",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-058",
+    "group_id": "GRP-04",
+    "user_id": "USR-058",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-059",
+    "group_id": "GRP-05",
+    "user_id": "USR-059",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-060",
+    "group_id": "GRP-05",
+    "user_id": "USR-060",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-061",
+    "group_id": "GRP-05",
+    "user_id": "USR-061",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-062",
+    "group_id": "GRP-05",
+    "user_id": "USR-062",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-063",
+    "group_id": "GRP-05",
+    "user_id": "USR-063",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-064",
+    "group_id": "GRP-05",
+    "user_id": "USR-064",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-065",
+    "group_id": "GRP-05",
+    "user_id": "USR-065",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-066",
+    "group_id": "GRP-05",
+    "user_id": "USR-066",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-067",
+    "group_id": "GRP-06",
+    "user_id": "USR-067",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-068",
+    "group_id": "GRP-06",
+    "user_id": "USR-068",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-069",
+    "group_id": "GRP-06",
+    "user_id": "USR-069",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-070",
+    "group_id": "GRP-06",
+    "user_id": "USR-070",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-071",
+    "group_id": "GRP-06",
+    "user_id": "USR-071",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-072",
+    "group_id": "GRP-06",
+    "user_id": "USR-072",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-073",
+    "group_id": "GRP-06",
+    "user_id": "USR-073",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-074",
+    "group_id": "GRP-06",
+    "user_id": "USR-074",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-075",
+    "group_id": "GRP-06",
+    "user_id": "USR-075",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-076",
+    "group_id": "GRP-06",
+    "user_id": "USR-076",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-077",
+    "group_id": "GRP-07",
+    "user_id": "USR-077",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-078",
+    "group_id": "GRP-07",
+    "user_id": "USR-078",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-079",
+    "group_id": "GRP-07",
+    "user_id": "USR-079",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-080",
+    "group_id": "GRP-07",
+    "user_id": "USR-080",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-081",
+    "group_id": "GRP-07",
+    "user_id": "USR-081",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-082",
+    "group_id": "GRP-07",
+    "user_id": "USR-082",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-083",
+    "group_id": "GRP-07",
+    "user_id": "USR-083",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-084",
+    "group_id": "GRP-07",
+    "user_id": "USR-084",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-085",
+    "group_id": "GRP-07",
+    "user_id": "USR-085",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-086",
+    "group_id": "GRP-08",
+    "user_id": "USR-086",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-087",
+    "group_id": "GRP-08",
+    "user_id": "USR-087",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-088",
+    "group_id": "GRP-08",
+    "user_id": "USR-088",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-089",
+    "group_id": "GRP-08",
+    "user_id": "USR-089",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-090",
+    "group_id": "GRP-08",
+    "user_id": "USR-090",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-091",
+    "group_id": "GRP-08",
+    "user_id": "USR-091",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-092",
+    "group_id": "GRP-08",
+    "user_id": "USR-092",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-093",
+    "group_id": "GRP-08",
+    "user_id": "USR-093",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-094",
+    "group_id": "GRP-09",
+    "user_id": "USR-094",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-095",
+    "group_id": "GRP-09",
+    "user_id": "USR-095",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-096",
+    "group_id": "GRP-09",
+    "user_id": "USR-096",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-097",
+    "group_id": "GRP-09",
+    "user_id": "USR-097",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-098",
+    "group_id": "GRP-09",
+    "user_id": "USR-098",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-099",
+    "group_id": "GRP-09",
+    "user_id": "USR-099",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-100",
+    "group_id": "GRP-09",
+    "user_id": "USR-100",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-101",
+    "group_id": "GRP-10",
+    "user_id": "USR-101",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-102",
+    "group_id": "GRP-10",
+    "user_id": "USR-102",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-103",
+    "group_id": "GRP-10",
+    "user_id": "USR-103",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-104",
+    "group_id": "GRP-10",
+    "user_id": "USR-104",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-105",
+    "group_id": "GRP-10",
+    "user_id": "USR-105",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-106",
+    "group_id": "GRP-10",
+    "user_id": "USR-106",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-107",
+    "group_id": "GRP-11",
+    "user_id": "USR-107",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-108",
+    "group_id": "GRP-11",
+    "user_id": "USR-108",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-109",
+    "group_id": "GRP-11",
+    "user_id": "USR-109",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-110",
+    "group_id": "GRP-11",
+    "user_id": "USR-110",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-111",
+    "group_id": "GRP-11",
+    "user_id": "USR-111",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-112",
+    "group_id": "GRP-12",
+    "user_id": "USR-112",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-113",
+    "group_id": "GRP-12",
+    "user_id": "USR-113",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-114",
+    "group_id": "GRP-12",
+    "user_id": "USR-114",
+    "from_date": "2026-11-01",
+    "to_date": null
+  },
+  {
+    "id": "EGM-115",
+    "group_id": "GRP-12",
+    "user_id": "USR-115",
+    "from_date": "2026-11-01",
+    "to_date": null
+  }
+]

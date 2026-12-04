@@ -1,0 +1,136 @@
+[
+  {
+    "id": "NT-01",
+    "event": "trip_assigned",
+    "name": "New trip for a driver",
+    "recipients": "Driver",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no}: {category} on {date} at {time}. Pick up at {pickup}.",
+    "active": true
+  },
+  {
+    "id": "NT-02",
+    "event": "trip_changed",
+    "name": "Trip changed",
+    "recipients": "Driver, passengers",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no} changed: {change}.",
+    "active": true
+  },
+  {
+    "id": "NT-03",
+    "event": "trip_cancelled",
+    "name": "Trip cancelled",
+    "recipients": "Driver, passengers",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no} on {date} is cancelled: {reason}.",
+    "active": true
+  },
+  {
+    "id": "NT-04",
+    "event": "cover_assigned",
+    "name": "Cover duty for a driver",
+    "recipients": "Driver",
+    "channels": [
+      "Push"
+    ],
+    "text": "You cover {absent_driver} on {run} from {from} to {to}.",
+    "active": true
+  },
+  {
+    "id": "NT-05",
+    "event": "run_changed",
+    "name": "Staff run time or vehicle changed",
+    "recipients": "Driver, employees on the run",
+    "channels": [
+      "Push"
+    ],
+    "text": "{run} on {date}: {change}.",
+    "active": true
+  },
+  {
+    "id": "NT-06",
+    "event": "request_approved",
+    "name": "Request approved",
+    "recipients": "Requester",
+    "channels": [
+      "Push",
+      "Email"
+    ],
+    "text": "Your request {request_no} is approved. Driver {driver} ({phone}), vehicle {vehicle}.",
+    "active": true
+  },
+  {
+    "id": "NT-07",
+    "event": "request_rejected",
+    "name": "Request rejected",
+    "recipients": "Requester",
+    "channels": [
+      "Push",
+      "Email"
+    ],
+    "text": "Your request {request_no} was not approved: {reason}.",
+    "active": true
+  },
+  {
+    "id": "NT-08",
+    "event": "emergency_trip",
+    "name": "Emergency trip for the on-call driver",
+    "recipients": "On-call driver",
+    "channels": [
+      "Push"
+    ],
+    "text": "EMERGENCY {trip_no}: {pickup} to {drop} now.",
+    "active": true
+  },
+  {
+    "id": "NT-09",
+    "event": "production_release",
+    "name": "Part-time driver released from production",
+    "recipients": "Production manager",
+    "channels": [
+      "Push"
+    ],
+    "text": "{driver} is released from production {from}–{to} for {reason}.",
+    "active": true
+  },
+  {
+    "id": "NT-10",
+    "event": "document_expiry",
+    "name": "Document expiry reminder",
+    "recipients": "Administrators",
+    "channels": [
+      "Email"
+    ],
+    "text": "{document} for {owner} expires on {date}.",
+    "active": true
+  },
+  {
+    "id": "NT-11",
+    "event": "weekly_summary",
+    "name": "Weekly utilisation summary",
+    "recipients": "Management",
+    "channels": [
+      "Email"
+    ],
+    "text": "Weekly utilisation summary for {week} attached.",
+    "active": true
+  },
+  {
+    "id": "NT-12",
+    "event": "new_user",
+    "name": "Login details for a new user",
+    "recipients": "New user",
+    "channels": [
+      "Email"
+    ],
+    "text": "Welcome to MSPV Transport. Your login: {email}. Temporary password: {password}.",
+    "active": true
+  }
+]

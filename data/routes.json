@@ -1,0 +1,92 @@
+[
+  {
+    "id": "RT-001",
+    "code": "RT001",
+    "name": "Jebel Ali – ARES",
+    "start_location_id": "LOC-003",
+    "end_location_id": "LOC-002",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-002",
+    "code": "RT002",
+    "name": "LV-2 – MSPV",
+    "start_location_id": "LOC-005",
+    "end_location_id": "LOC-001",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-003",
+    "code": "RT003",
+    "name": "Al Santos – ARES",
+    "start_location_id": "LOC-006",
+    "end_location_id": "LOC-002",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-004",
+    "code": "RT004",
+    "name": "LV-1 – ARES",
+    "start_location_id": "LOC-004",
+    "end_location_id": "LOC-002",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-005",
+    "code": "RT005",
+    "name": "LV-1 – MSPV",
+    "start_location_id": "LOC-004",
+    "end_location_id": "LOC-001",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-006",
+    "code": "RT006",
+    "name": "LV-2 – ARES",
+    "start_location_id": "LOC-005",
+    "end_location_id": "LOC-002",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-007",
+    "code": "RT007",
+    "name": "Al Santos – MSPV",
+    "start_location_id": "LOC-006",
+    "end_location_id": "LOC-001",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-008",
+    "code": "RT008",
+    "name": "Al Ghadeer – MSPV",
+    "start_location_id": "LOC-007",
+    "end_location_id": "LOC-001",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-009",
+    "code": "RT009",
+    "name": "Dugasta – MSPV",
+    "start_location_id": "LOC-008",
+    "end_location_id": "LOC-001",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  },
+  {
+    "id": "RT-010",
+    "code": "RT010",
+    "name": "Jebel Ali – MSPV",
+    "start_location_id": "LOC-003",
+    "end_location_id": "LOC-001",
+    "status": "Active",
+    "remarks": "Route pair from the client wireframe"
+  }
+]

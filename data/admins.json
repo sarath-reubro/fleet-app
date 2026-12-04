@@ -1,0 +1,30 @@
+[
+  {
+    "id": "ADM-000",
+    "first_name": "Demo",
+    "last_name": "Admin",
+    "email": "admin@fdms-demo.example",
+    "phone": "+971 50 000 0000",
+    "password_demo": "Demo@123",
+    "status": "Active",
+    "must_change_password": false,
+    "failed_login_attempts": 0,
+    "locked_until": null,
+    "last_login": "2026-12-03T08:50:00",
+    "photo": null
+  },
+  {
+    "id": "ADM-001",
+    "first_name": "Jayesh",
+    "last_name": "M.",
+    "email": "jayesh@mspv.example",
+    "phone": "+971 50 000 0001",
+    "password_demo": "Demo@123",
+    "status": "Active",
+    "must_change_password": false,
+    "failed_login_attempts": 0,
+    "locked_until": null,
+    "last_login": "2026-12-02T17:40:00",
+    "photo": null
+  }
+]

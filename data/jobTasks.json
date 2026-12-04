@@ -1,0 +1,50 @@
+[
+  {
+    "id": "JTK-001",
+    "job_id": "JOB-0021",
+    "sequence": 2,
+    "location_id": "LOC-010",
+    "description": "Drop guests at hotel",
+    "instructions": "Drop-off",
+    "planned_time": "11:15",
+    "reached_at": null,
+    "completed_at": null,
+    "status": "Pending"
+  },
+  {
+    "id": "JTK-002",
+    "job_id": "JOB-0024",
+    "sequence": 1,
+    "location_id": "LOC-002",
+    "description": "Deliver bending steel to ARES stores",
+    "instructions": "Delivery",
+    "planned_time": "10:40",
+    "reached_at": null,
+    "completed_at": null,
+    "status": "Pending"
+  },
+  {
+    "id": "JTK-003",
+    "job_id": "JOB-0024",
+    "sequence": 2,
+    "location_id": "LOC-016",
+    "description": "Drop welding machine for repair",
+    "instructions": "Delivery",
+    "planned_time": "11:30",
+    "reached_at": null,
+    "completed_at": null,
+    "status": "Pending"
+  },
+  {
+    "id": "JTK-004",
+    "job_id": "JOB-0024",
+    "sequence": 3,
+    "location_id": "LOC-015",
+    "description": "Collect laser-cut parts (PO 4480)",
+    "instructions": "Collection",
+    "planned_time": "12:30",
+    "reached_at": null,
+    "completed_at": null,
+    "status": "Pending"
+  }
+]

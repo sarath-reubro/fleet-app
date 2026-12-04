@@ -1,0 +1,13 @@
+[
+  {
+    "id": "REL-001",
+    "driver_id": "DRV-003",
+    "date": "2026-12-01",
+    "from_time": "10:00",
+    "to_time": "11:30",
+    "reason": "Local purchase TRP-1018",
+    "job_id": "JOB-0018",
+    "approved_by": "Anil",
+    "status": "Active"
+  }
+]

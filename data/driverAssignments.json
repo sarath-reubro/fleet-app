@@ -1,0 +1,132 @@
+[
+  {
+    "id": "DA-001",
+    "timetable_id": "TT-001",
+    "driver_id": "DRV-001",
+    "from_date": "2026-11-01",
+    "to_date": "2027-03-31",
+    "assignment_days_mode": "Selected days",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "status": "Published",
+    "assignment_type": "Regular",
+    "remarks": "Morning bus, Monday to Friday",
+    "_created_seq": 1700000000001
+  },
+  {
+    "id": "DA-002",
+    "timetable_id": "TT-001",
+    "driver_id": "DRV-003",
+    "from_date": "2026-11-01",
+    "to_date": "2027-03-31",
+    "assignment_days_mode": "Selected days",
+    "weekdays": [
+      6
+    ],
+    "status": "Published",
+    "assignment_type": "Regular",
+    "remarks": "Saturday morning bus",
+    "_created_seq": 1700000000002
+  },
+  {
+    "id": "DA-003",
+    "timetable_id": "TT-002",
+    "driver_id": "DRV-002",
+    "from_date": "2026-11-01",
+    "to_date": "2027-03-31",
+    "assignment_days_mode": "Selected days",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "status": "Published",
+    "assignment_type": "Regular",
+    "remarks": "Evening bus, Monday to Friday. Saturday evening rota still to be published.",
+    "_created_seq": 1700000000003
+  },
+  {
+    "id": "DA-004",
+    "timetable_id": "TT-003",
+    "driver_id": "DRV-004",
+    "from_date": "2026-11-01",
+    "to_date": "2027-03-31",
+    "assignment_days_mode": "All timetable days",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "status": "Published",
+    "assignment_type": "Regular",
+    "remarks": "Office staff morning run",
+    "_created_seq": 1700000000004
+  },
+  {
+    "id": "DA-005",
+    "timetable_id": "TT-004",
+    "driver_id": "DRV-005",
+    "from_date": "2026-11-01",
+    "to_date": "2027-03-31",
+    "assignment_days_mode": "Selected days",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      6
+    ],
+    "status": "Published",
+    "assignment_type": "Regular",
+    "remarks": "Evening run (Joshy is off on Friday)",
+    "_created_seq": 1700000000005
+  },
+  {
+    "id": "DA-006",
+    "timetable_id": "TT-004",
+    "driver_id": "DRV-004",
+    "from_date": "2026-11-01",
+    "to_date": "2027-03-31",
+    "assignment_days_mode": "Selected days",
+    "weekdays": [
+      5
+    ],
+    "status": "Published",
+    "assignment_type": "Regular",
+    "remarks": "Friday evening run while Joshy is off",
+    "_created_seq": 1700000000006
+  },
+  {
+    "id": "DA-007",
+    "timetable_id": "TT-004",
+    "driver_id": "DRV-004",
+    "from_date": "2026-12-14",
+    "to_date": "2026-12-17",
+    "assignment_days_mode": "All timetable days",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "status": "Published",
+    "assignment_type": "Cover",
+    "leave_id": "LV-002",
+    "covers_driver_id": "DRV-005",
+    "remarks": "Cover for Joshy (annual leave)",
+    "_created_seq": 1700000000010
+  }
+]

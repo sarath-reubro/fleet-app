@@ -1,0 +1,157 @@
+# What changed from the 3 Dec build
+
+This is Athulya's prototype (`FDMS_Admin_Panel_Prototype`) with the review of 3 Dec 2026 applied. Her original folder is untouched, so the two can be compared. The rules below are the specification for the Laravel backend.
+
+## 1. Rules that close the loops
+
+### One rule for generated runs
+A staff run that has not started always follows its timetable, employee groups, driver assignments (regular or cover), vehicle replacements and employee absences. It refreshes automatically (`DailyTransportEngine.syncFutureRuns`, called before every screen; in Laravel this is a scheduled job plus a hook on every relevant save).
+
+A change made by hand for one day is stored as an override (`overrides.driver / vehicle / times / passengers`), shown as "Changed for this day", never overwritten, and can be undone with "Back to plan". Runs that are On Trip, Completed or Cancelled are never changed.
+
+### Driver unavailable, from leave to cover
+1. **Add leave:** the form lists every affected run, trip and on-call slot, including timetable days not generated yet. It also shows the best cover or "No eligible cover (needs Heavy licence)".
+2. **Cover planner** (`#/leave/cover/:id`): the planner ranks a cover for each duty:
+   - It checks licence, leave, weekly off, expired documents and clashes.
+   - Permanent drivers come first and part-time drivers last.
+   - On-call status and usual vehicles are taken into account.
+
+   On save, staff runs get a dated **cover assignment** (`assignment_type = 'Cover'`, `leave_id`), which takes priority over the regular one. Trips and on-call slots are reassigned and keep `original_driver_id` / `cover_leave_id`.
+3. **Change dates or cancel the leave:** cover assignments are trimmed or cancelled, runs go back to the regular driver automatically, and trips and on-call slots can be given back.
+4. **Runs already on the road** are locked. Use "Record hand-over" on the run.
+
+### Vehicle unavailable, from breakdown to replacement
+A not-motorable issue, the "Under Maintenance" status or an expired blocking document opens the **replacement planner** (`#/vehicles/replace/:id`). It suggests vehicles with enough seats or load at the busiest point of the route, of the right class, free at that time, and drivable by the assigned driver. Staff runs get a dated **vehicle replacement** (`vehicleReplacements`). Closing the issue or setting the vehicle back to Active ends the replacements.
+
+### Time-aware status (one demo clock)
+Every screen uses the same date and time (`meta.reference_date`, `meta.demo_time`, set in Prototype tools). Driver statuses:
+- **Driving** until a time.
+- **Free** until a time.
+- **In production:** part-time drivers inside their duty hours.
+- **Off duty** until a time.
+- **On call.**
+- **On leave.**
+- **Weekly off.**
+- **Not started:** late by more than the late-start alert.
+
+Vehicle statuses: **On trip**, **Free until**, **In workshop**, **Not motorable** and **Blocked**.
+
+### Production hours
+Each driver has duty hours, a weekly off pattern, a base site and usual vehicles. The hours are calculated as follows:
+- Driving time comes from the Start and Job Done taps.
+- Production hours for part-time drivers are duty hours minus driving.
+- Driving outside duty hours counts as overtime.
+
+When a part-time driver is picked while he is in production, a release is recorded (`driverReleases`) and the production manager is notified. These figures appear on the Fleet Board, in the driver's Hours tab and in the Driver hours report.
+
+### Who gets staff transport and vehicle requests (added 4 Dec)
+The user form no longer hard-codes roles. Section 02 ("Transportation & access") follows **Settings → Roles & permissions**:
+- `own_transport` on → the role gets "Transportation required", accommodation, worksite and shift. Default on for Employee, Production Manager, Management and Driver.
+- `request_vehicle` on → the role gets the "Can request vehicle" switch. A user can request only when both the role permission and their own switch are on. Default on for Employee, Production Manager and Management, off for Driver.
+- New users start with transport = Yes for employees and No for the other roles.
+- The same check decides who the timetable passenger picker, employee groups, "Employees on no run" and bulk import accept, and who appears in the Requester filter on Trip Requests.
+- **A driver is never a passenger on the run they are driving.** `buildPlan` drops the run's own driver from its passenger list for that day. This covers drivers who also work in production and ride the bus on days they are not driving. In Laravel, also skip them on any run that overlaps one they are driving.
+- Fixed with it: editing a production manager or a manager used to save `can_request_vehicle = false`, which silently cut Anil's and Jayesh's request access.
+
+### Needs attention
+`OpsService.getAttentionItems()` covers the planning window, each item with a one-click action:
+- Runs without a driver, and those with no eligible driver at all.
+- Runs on a vehicle that cannot be used.
+- Runs and trips that have not started on time.
+- Trips waiting for assignment.
+- On-call gaps.
+- Employees on no run.
+- Expiring or expired documents.
+- Service due.
+- Requests to review.
+- Missing odometer readings.
+- Major open issues.
+
+It drives the dashboard list and the sidebar badges.
+
+## 2. Bugs fixed
+| Review ref | Fix |
+|---|---|
+| B1 | Driver detail rebuilt (tabs: next 7 days, hours, documents, assignments, on-call, leave) |
+| B2 | Dates no longer use `toISOString()`; `ValidationService.toLocalDateStr` / `eachDate`. Tested in Asia/Dubai and UTC |
+| B3 | Leave never touches a run on the road; it is locked in the cover planner |
+| B4 | Re-publishing an assignment keeps day-only changes (override rule) |
+| B5 | Trip conflicts include timetable runs not generated yet (`OpsService.findConflicts`) |
+| B6 | "Change vehicle" only offers vehicles that are free, of the right class, with enough seats and drivable by the driver |
+| B7 | "Change times" moves every stop by the same minutes, computes the end and checks clashes |
+| L11 | An emergency trip that takes a staff-run driver sets that run to "Needs driver" with the reason; it cannot take a staff run's vehicle |
+
+## 3. Added (proposal items that had no screen)
+- **Daily Transport Chart:** one printable page per day, grouped by vehicle, with stops, times and employees getting on and off. Print, PDF, WhatsApp share and Excel.
+- **Driver's daily trip sheet:** printable, with odometer readings, hours and signature lines (`#/drivers/trip-sheet/:id`).
+- **Dispatch calendar:** a day timeline for every vehicle and driver, showing runs, trips, emergencies, on-call, duty hours, production time, leave and the workshop, with a now line. Click an empty slot to create a trip there.
+- **Settings:**
+  - Company and rules: name, logo, working window, on-call shift times, planning days, late-start alert, punctuality tolerance, expiry reminder, service warnings.
+  - Trip categories, with the details each one asks for.
+  - Lists and types: materials, units, vehicle types, location types, leave types, driver types, document types (required, blocks when expired, reminder days).
+  - Roles and permissions.
+  - Notification templates.
+  - Scheduled reports.
+- **Documents:** document types come from the master list (Emirates ID, residence visa, medical fitness added). Any expired document that blocks takes the driver or vehicle off duty.
+- **Service schedule:** next service by km or date, service log, "Record a service".
+- **Odometer:** add or correct a reading, marked "corrected by admin".
+- **On-call:** a 14-day roster grid with gaps in red, a call-out log (emergency trips log themselves) and a call-out report.
+- **Reports:**
+  - Utilisation by vehicle, class, site, category or driver.
+  - Punctuality with summary figures.
+  - Trips by category.
+  - Driver hours with production hours and overtime.
+  - Trip register.
+  - On-call call-outs.
+- **Requests:** goods requests (materials, weight), cancellation by the requester (the linked trip is cancelled too), and notification of the requester with the driver and vehicle.
+- **Trips:**
+  - Proof of delivery (photo of the delivery note).
+  - Progress updated by the admin on the driver's behalf, with a reason.
+  - Ranked driver picker with tags (Overtime, In production, On call, Usual vehicle).
+  - Prefill from the calendar and fleet board.
+  - Time-aware on-call suggestion.
+- **Employees:**
+  - "Not travelling from–to" (leave, home visit): they drop off the chart and the driver's list.
+  - Dated group membership, and moving employees between groups from a date (shift rotation).
+  - "Employees on no run" filter.
+- **Plain-language labels:** "Needs driver", "Driver unavailable", "Cover driver" and "Changed for this day". Developer notes are removed from the screens.
+- **Menu:** grouped as Today / Plan / Fleet / People / Setup / Records, with badges.
+
+## 4. Data model additions (for the Laravel migration)
+| Table / field | Purpose |
+|---|---|
+| `driver_profiles.duty_start, duty_end, weekly_off_days, base_site_id, assigned_vehicle_ids` | Work pattern, production hours, ranking |
+| `driver_assignments.assignment_type (Regular/Cover), leave_id, covers_driver_id` | Cover on top of the rota |
+| `daily_runs.overrides (json), driver_source, driver_reason, replacement_id, absent_count` | Override rule, explanations |
+| `vehicle_replacements (timetable_id, original_vehicle_id, replacement_vehicle_id, from_date, to_date, issue_id, status)` | Dated replacement |
+| `employee_group_members.from_date, to_date` | Dated membership |
+| `employee_absences (user_id, from_date, to_date, reason, status)` | Not travelling |
+| `driver_releases (driver_id, date, from_time, to_time, reason, job_id)` | Release from production |
+| `on_call_callouts (roster_id, driver_id, vehicle_id, date, time, job_id, reason)` | Call-out log |
+| `vehicle_services (vehicle_id, date, odometer_km, type, workshop, description, status)` and `vehicles.service_interval_km, next_service_km, next_service_date, base_site_id, maintenance_until` | Service schedule |
+| `document_types (name, applies_to, required, blocks_when_expired, reminder_days)` | Configurable documents |
+| `notification_templates (event, channels, text, active)`, `notification_deliveries` | Templates and delivery log |
+| `role_permissions (role, permissions json)` | Permissions per app role |
+| `jobs.pod (json), original_driver_id, cover_leave_id, original_vehicle_id` | Proof of delivery, cover tracking |
+| `settings` (company, working_window, oncall_shifts, rules, lists, scheduled_reports) | Company & rules, masters |
+
+## 5. Files
+- **New:**
+  - `services/ops-service.js`
+  - `pages/cover/cover.js`
+  - `pages/settings/settings-admin.js`
+  - `CHANGES.md`
+  - `DEMO_SCRIPT.md`
+- **Rewritten:**
+  - `services/storage-service.js` (in-memory cache, batch saves, demo clock, settings, eligibility)
+  - `services/trip-sheet-service.js` (run engine)
+  - `services/validation-service.js`
+  - Pages: dashboard, daily-transport, fleet-board, drivers, leave, rosters, reports, notifications
+  - The sidebar
+- **Patched:**
+  - Pages: jobs, driver-assignments, users, employee-groups, vehicles, vehicle-issues, vehicle-requests, documents, locations, employee-route-mapping, auth
+  - The header
+- **Demo data:** `Deliverables/.build-prototype-seed.js` builds the client's real operation from Jayesh's schedule of 16 Nov 2026 into `data/seed-data.js`:
+  - The bus morning and evening chains, the HiAce office and night-shift runs, and a Ramadan alternate.
+  - The 5 drivers, 6 vehicles with photos from the client wireframe, about 115 employees in 12 groups, and the on-call rota.
+  - Trips, requests, issues, documents and service history.

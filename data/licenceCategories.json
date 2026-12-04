@@ -1,0 +1,14 @@
+[
+  {
+    "id": "LIC-LIGHT",
+    "name": "Light",
+    "code": "LIGHT",
+    "active": true
+  },
+  {
+    "id": "LIC-HEAVY",
+    "name": "Heavy",
+    "code": "HEAVY",
+    "active": true
+  }
+]

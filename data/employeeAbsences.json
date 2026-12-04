@@ -1,0 +1,20 @@
+[
+  {
+    "id": "ABS-001",
+    "user_id": "USR-004",
+    "from_date": "2026-11-28",
+    "to_date": "2027-01-10",
+    "reason": "Annual leave (home country)",
+    "status": "Active",
+    "created_by": "Jayesh M."
+  },
+  {
+    "id": "ABS-002",
+    "user_id": "USR-050",
+    "from_date": "2026-12-02",
+    "to_date": "2026-12-05",
+    "reason": "Sick leave",
+    "status": "Active",
+    "created_by": "Jayesh M."
+  }
+]

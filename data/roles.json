@@ -1,0 +1,22 @@
+[
+  {
+    "id": "ROLE-EMP",
+    "name": "Employee",
+    "fixed": true
+  },
+  {
+    "id": "ROLE-DRV",
+    "name": "Driver",
+    "fixed": true
+  },
+  {
+    "id": "ROLE-PM",
+    "name": "Production Manager",
+    "fixed": true
+  },
+  {
+    "id": "ROLE-MGT",
+    "name": "Management",
+    "fixed": true
+  }
+]

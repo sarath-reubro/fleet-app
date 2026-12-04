@@ -1,0 +1,113 @@
+{
+  "company": {
+    "name": "MSPV",
+    "tagline": "Fleet & Driver Management",
+    "address": "P.O. Box 120046, Dubai, United Arab Emirates",
+    "phone": "",
+    "email": "",
+    "logo": null
+  },
+  "working_window": {
+    "start": "05:00",
+    "end": "22:00"
+  },
+  "oncall_shifts": {
+    "Day": {
+      "start": "06:00",
+      "end": "18:00"
+    },
+    "Night": {
+      "start": "18:00",
+      "end": "06:00"
+    }
+  },
+  "planning_days": 7,
+  "late_start_minutes": 15,
+  "punctuality_tolerance": 5,
+  "expiry_reminder_days": 30,
+  "service_due_km": 500,
+  "service_due_days": 14,
+  "materials": [
+    "Laser-cut steel",
+    "Bending steel",
+    "Scrap",
+    "Welding machine",
+    "Hardware / consumables",
+    "Documents",
+    "Other"
+  ],
+  "units": [
+    "Pieces",
+    "Bundles",
+    "Kilograms",
+    "Tonnes",
+    "Boxes",
+    "Other"
+  ],
+  "vehicle_types": [
+    "Bus",
+    "Van",
+    "Car / Sedan",
+    "Pickup",
+    "Light truck"
+  ],
+  "vehicle_classes": [
+    "Passenger",
+    "Goods"
+  ],
+  "location_types": [
+    "Work site",
+    "Accommodation",
+    "Airport",
+    "Hospital",
+    "Hotel",
+    "Supplier",
+    "Office",
+    "Other"
+  ],
+  "leave_types": [
+    "Annual",
+    "Sick",
+    "Emergency",
+    "Unpaid",
+    "Other"
+  ],
+  "driver_types": [
+    {
+      "name": "Permanent",
+      "description": "Full-time driver. Offered for trips during duty hours.",
+      "default_start": "07:00",
+      "default_end": "16:00"
+    },
+    {
+      "name": "Part-time (production)",
+      "description": "Production employee who drives the staff bus. Works in production between runs; offered for other trips only as a last resort.",
+      "default_start": "05:00",
+      "default_end": "14:00"
+    }
+  ],
+  "scheduled_reports": [
+    {
+      "id": "SR-001",
+      "name": "Weekly utilisation summary",
+      "report": "Vehicle utilisation",
+      "frequency": "Weekly",
+      "day": "Monday",
+      "time": "08:00",
+      "recipients": "Benzine Sylvester, Srinivas",
+      "format": "PDF",
+      "active": true
+    },
+    {
+      "id": "SR-002",
+      "name": "Monthly driver hours",
+      "report": "Driver activity",
+      "frequency": "Monthly",
+      "day": "1st of month",
+      "time": "08:00",
+      "recipients": "Jayesh M., Anil",
+      "format": "Excel",
+      "active": true
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "NDL-001",
+    "event": "trip_assigned",
+    "to": "Joshy",
+    "channels": [
+      "Push"
+    ],
+    "title": "Trip TRP-1022",
+    "message": "TRP-1022: Steel Collection on 03 Dec at 11:00. Pick up at Al Quoz Steel Supply.",
+    "time": "2026-12-02T16:40:00",
+    "status": "Sent"
+  },
+  {
+    "id": "NDL-002",
+    "event": "request_approved",
+    "to": "Sudheesh",
+    "channels": [
+      "Push",
+      "Email"
+    ],
+    "title": "Request REQ-0029 approved",
+    "message": "Your request REQ-0029 is approved. Driver Sreejith P.C., vehicle DXB 10004 Hyundai Accent.",
+    "time": "2026-12-02T17:05:00",
+    "status": "Sent"
+  },
+  {
+    "id": "NDL-003",
+    "event": "emergency_trip",
+    "to": "Joshy",
+    "channels": [
+      "Push"
+    ],
+    "title": "EMERGENCY TRP-1019",
+    "message": "EMERGENCY TRP-1019: LV-2 to City Care Hospital now.",
+    "time": "2026-12-02T23:36:00",
+    "status": "Sent"
+  },
+  {
+    "id": "NDL-004",
+    "event": "document_expiry",
+    "to": "Administrators",
+    "channels": [
+      "Email"
+    ],
+    "title": "Insurance expiring",
+    "message": "Insurance for DXB 10005 Toyota Hilux expires on 15 Dec 2026.",
+    "time": "2026-12-01T08:00:00",
+    "status": "Sent"
+  }
+]

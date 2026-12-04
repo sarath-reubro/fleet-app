@@ -1,0 +1,41 @@
+[
+  {
+    "id": "LV-001",
+    "driver_id": "DRV-003",
+    "leave_type": "Sick",
+    "from_date": "2026-11-30",
+    "to_date": "2026-11-30",
+    "total_days": 1,
+    "reason": "Fever",
+    "attachment": "medical_certificate.pdf",
+    "status": "Active",
+    "cancel_reason": "",
+    "_created_seq": 1700000000007
+  },
+  {
+    "id": "LV-002",
+    "driver_id": "DRV-005",
+    "leave_type": "Annual",
+    "from_date": "2026-12-14",
+    "to_date": "2026-12-17",
+    "total_days": 4,
+    "reason": "Family function in Kerala",
+    "attachment": null,
+    "status": "Active",
+    "cancel_reason": "",
+    "_created_seq": 1700000000008
+  },
+  {
+    "id": "LV-003",
+    "driver_id": "DRV-001",
+    "leave_type": "Annual",
+    "from_date": "2026-12-21",
+    "to_date": "2026-12-26",
+    "total_days": 6,
+    "reason": "Annual leave",
+    "attachment": null,
+    "status": "Active",
+    "cancel_reason": "",
+    "_created_seq": 1700000000009
+  }
+]

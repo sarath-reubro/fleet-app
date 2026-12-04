@@ -1,0 +1,86 @@
+[
+  {
+    "id": "VS-001",
+    "vehicle_id": "VEH-001",
+    "date": "2026-07-20",
+    "odometer_km": 174800,
+    "type": "Scheduled service",
+    "workshop": "Ashok Leyland service centre",
+    "description": "Engine oil, filters, brake check",
+    "status": "Completed",
+    "expected_back": null,
+    "recorded_by": "Jayesh M."
+  },
+  {
+    "id": "VS-002",
+    "vehicle_id": "VEH-002",
+    "date": "2026-09-02",
+    "odometer_km": 88200,
+    "type": "Scheduled service",
+    "workshop": "Toyota service centre",
+    "description": "Oil and filter, AC check",
+    "status": "Completed",
+    "expected_back": null,
+    "recorded_by": "Jayesh M."
+  },
+  {
+    "id": "VS-003",
+    "vehicle_id": "VEH-003",
+    "date": "2026-12-03",
+    "odometer_km": 39980,
+    "type": "Scheduled service",
+    "workshop": "Toyota service centre",
+    "description": "40,000 km service; brake pads",
+    "status": "In progress",
+    "expected_back": "2026-12-04",
+    "recorded_by": "Jayesh M."
+  },
+  {
+    "id": "VS-004",
+    "vehicle_id": "VEH-004",
+    "date": "2026-06-10",
+    "odometer_km": 28500,
+    "type": "Scheduled service",
+    "workshop": "Hyundai service centre",
+    "description": "Oil and filter",
+    "status": "Completed",
+    "expected_back": null,
+    "recorded_by": "Jayesh M."
+  },
+  {
+    "id": "VS-005",
+    "vehicle_id": "VEH-005",
+    "date": "2026-08-15",
+    "odometer_km": 52300,
+    "type": "Scheduled service",
+    "workshop": "Toyota service centre",
+    "description": "Oil and filter, tyre rotation",
+    "status": "Completed",
+    "expected_back": null,
+    "recorded_by": "Jayesh M."
+  },
+  {
+    "id": "VS-006",
+    "vehicle_id": "VEH-006",
+    "date": "2026-09-25",
+    "odometer_km": 58100,
+    "type": "Scheduled service",
+    "workshop": "Mitsubishi service centre",
+    "description": "Oil, filters, clutch adjustment",
+    "status": "Completed",
+    "expected_back": null,
+    "recorded_by": "Jayesh M."
+  },
+  {
+    "id": "VS-007",
+    "vehicle_id": "VEH-006",
+    "date": "2026-11-28",
+    "odometer_km": 61500,
+    "type": "Repair",
+    "workshop": "Tyre shop, Al Quoz",
+    "description": "Rear tyre puncture repaired (ISS-004)",
+    "status": "Completed",
+    "expected_back": null,
+    "recorded_by": "Jayesh M."
+  }
+]

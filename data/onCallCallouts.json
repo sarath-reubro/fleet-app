@@ -1,0 +1,13 @@
+[
+  {
+    "id": "OCC-001",
+    "roster_id": "OC-020",
+    "driver_id": "DRV-005",
+    "vehicle_id": "VEH-004",
+    "date": "2026-12-02",
+    "time": "23:35",
+    "job_id": "JOB-0019",
+    "reason": "Hand injury at LV-2, taken to City Care Hospital",
+    "logged_by": "Jayesh M."
+  }
+]

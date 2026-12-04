@@ -1,0 +1,62 @@
+[
+  {
+    "id": "DT-01",
+    "name": "Registration",
+    "applies_to": "Vehicle",
+    "description": "Vehicle registration card (Mulkiya)",
+    "required": true,
+    "blocks_when_expired": true,
+    "reminder_days": 30,
+    "status": "Active"
+  },
+  {
+    "id": "DT-02",
+    "name": "Insurance",
+    "applies_to": "Vehicle",
+    "description": "Motor insurance policy",
+    "required": true,
+    "blocks_when_expired": true,
+    "reminder_days": 30,
+    "status": "Active"
+  },
+  {
+    "id": "DT-03",
+    "name": "Driving Licence",
+    "applies_to": "Driver",
+    "description": "UAE driving licence",
+    "required": true,
+    "blocks_when_expired": true,
+    "reminder_days": 30,
+    "status": "Active"
+  },
+  {
+    "id": "DT-04",
+    "name": "Emirates ID",
+    "applies_to": "Driver",
+    "description": "Emirates ID card",
+    "required": true,
+    "blocks_when_expired": true,
+    "reminder_days": 30,
+    "status": "Active"
+  },
+  {
+    "id": "DT-05",
+    "name": "Residence Visa",
+    "applies_to": "Driver",
+    "description": "UAE residence visa",
+    "required": true,
+    "blocks_when_expired": true,
+    "reminder_days": 45,
+    "status": "Active"
+  },
+  {
+    "id": "DT-06",
+    "name": "Medical Fitness",
+    "applies_to": "Driver",
+    "description": "Medical fitness certificate for heavy vehicle drivers",
+    "required": false,
+    "blocks_when_expired": false,
+    "reminder_days": 30,
+    "status": "Active"
+  }
+]

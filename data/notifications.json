@@ -1,0 +1,47 @@
+[
+  {
+    "id": "NTF-001",
+    "title": "Delay reported",
+    "message": "TRP-1021 airport pick-up: flight landed 15 minutes late. New end time 11:55.",
+    "timestamp": "2026-12-03T10:12:00",
+    "read": false,
+    "related_type": "job",
+    "related_id": "JOB-0021"
+  },
+  {
+    "id": "NTF-002",
+    "title": "Morning bus completed",
+    "message": "Bus morning run finished at 09:16 (6 minutes late at ARES gate).",
+    "timestamp": "2026-12-03T09:16:00",
+    "read": false,
+    "related_type": "run",
+    "related_id": "RUN-0037"
+  },
+  {
+    "id": "NTF-003",
+    "title": "New request",
+    "message": "REQ-0031 Steel Collection from Anil for 4 Dec 14:00.",
+    "timestamp": "2026-12-03T08:55:00",
+    "read": false,
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0031"
+  },
+  {
+    "id": "NTF-004",
+    "title": "Vehicle issue reported",
+    "message": "ISS-002 HiAce: AC not cooling enough (Major, still usable).",
+    "timestamp": "2026-12-02T19:40:00",
+    "read": true,
+    "related_type": "vehicleIssue",
+    "related_id": "ISS-002"
+  },
+  {
+    "id": "NTF-005",
+    "title": "Emergency trip completed",
+    "message": "TRP-1019 night emergency to City Care Hospital completed by Joshy.",
+    "timestamp": "2026-12-03T00:46:00",
+    "read": true,
+    "related_type": "job",
+    "related_id": "JOB-0019"
+  }
+]

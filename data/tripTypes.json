@@ -1,0 +1,131 @@
+[
+  {
+    "id": "TYP-001",
+    "name": "Employee Transport",
+    "code": "EMPLOYEE_TRANS",
+    "classification": "Passenger",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "passenger_details",
+      "route"
+    ],
+    "status": "Active",
+    "is_protected": true
+  },
+  {
+    "id": "TYP-002",
+    "name": "Hospital Drop",
+    "code": "HOSPITAL_DROP",
+    "classification": "Passenger",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "passenger_details",
+      "hospital_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-003",
+    "name": "Hospital Pick-up",
+    "code": "HOSPITAL_PICK_",
+    "classification": "Passenger",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "passenger_details",
+      "hospital_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-004",
+    "name": "Emergency Hospital Drop and Pick-up",
+    "code": "EMERGENCY_HOSP",
+    "classification": "Passenger",
+    "default_priority": "Emergency",
+    "extra_fields": [
+      "passenger_details",
+      "hospital_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-005",
+    "name": "Airport Drop",
+    "code": "AIRPORT_DROP",
+    "classification": "Passenger",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "passenger_details",
+      "flight_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-006",
+    "name": "Airport Pick-up",
+    "code": "AIRPORT_PICK_U",
+    "classification": "Passenger",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "passenger_details",
+      "flight_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-007",
+    "name": "Local Purchase",
+    "code": "LOCAL_PURCHASE",
+    "classification": "Goods",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "material_details",
+      "quantity_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-008",
+    "name": "Steel Delivery",
+    "code": "STEEL_DELIVERY",
+    "classification": "Goods",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "material_details",
+      "quantity_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-009",
+    "name": "Steel Collection",
+    "code": "STEEL_COLLECTI",
+    "classification": "Goods",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "material_details",
+      "quantity_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  },
+  {
+    "id": "TYP-010",
+    "name": "Office Duty",
+    "code": "OFFICE_DUTY",
+    "classification": "Passenger",
+    "default_priority": "Normal",
+    "extra_fields": [
+      "passenger_details"
+    ],
+    "status": "Active",
+    "is_protected": false
+  }
+]

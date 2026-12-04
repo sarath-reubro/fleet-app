@@ -1,0 +1,87 @@
+[
+  {
+    "id": "ISS-001",
+    "issue_number": "ISS-001",
+    "vehicle_id": "VEH-004",
+    "issue_type": "Damage",
+    "other_type_desc": "",
+    "title": "Scratch on rear bumper",
+    "description": "Light scratch on the rear right bumper, noticed at the start of the day.",
+    "severity": "Minor",
+    "motorability": "Motorable",
+    "reported_by_id": "DRV-004",
+    "reported_by_name": "Sreejith P.C.",
+    "reported_at": "2026-12-01T07:05:00",
+    "odometer_km": 31020,
+    "photos": [],
+    "related_type": null,
+    "related_id": null,
+    "status": "Open",
+    "corrective_notes": [],
+    "assessment_history": [],
+    "resolution": null
+  },
+  {
+    "id": "ISS-002",
+    "issue_number": "ISS-002",
+    "vehicle_id": "VEH-002",
+    "issue_type": "Service Required",
+    "other_type_desc": "",
+    "title": "AC not cooling enough",
+    "description": "AC is weak with a full van in the evening run. Needs a gas check.",
+    "severity": "Major",
+    "motorability": "Motorable",
+    "reported_by_id": "DRV-005",
+    "reported_by_name": "Joshy",
+    "reported_at": "2026-12-02T19:40:00",
+    "odometer_km": 96690,
+    "photos": [],
+    "related_type": "Run",
+    "related_id": null,
+    "status": "Open",
+    "corrective_notes": [
+      {
+        "note": "Booked AC check for Saturday afternoon.",
+        "by": "Jayesh M.",
+        "at": "2026-12-03T08:30:00"
+      }
+    ],
+    "assessment_history": [],
+    "resolution": null
+  },
+  {
+    "id": "ISS-004",
+    "issue_number": "ISS-004",
+    "vehicle_id": "VEH-006",
+    "issue_type": "Breakdown",
+    "other_type_desc": "",
+    "title": "Rear tyre puncture",
+    "description": "Puncture on the way back from Al Quoz.",
+    "severity": "Major",
+    "motorability": "Not Motorable",
+    "reported_by_id": "DRV-005",
+    "reported_by_name": "Joshy",
+    "reported_at": "2026-11-28T12:40:00",
+    "odometer_km": 61500,
+    "photos": [],
+    "related_type": null,
+    "related_id": null,
+    "status": "Closed",
+    "corrective_notes": [
+      {
+        "note": "Tyre repaired at Al Quoz tyre shop.",
+        "by": "Jayesh M.",
+        "at": "2026-11-28T14:30:00"
+      }
+    ],
+    "assessment_history": [],
+    "resolution": {
+      "action": "Puncture repaired, tyre pressure checked.",
+      "resolved_at": "2026-11-28T14:45:00",
+      "closed_by": "Jayesh M.",
+      "confirm_motorable": true,
+      "attachment": "",
+      "remarks": "Back in service."
+    }
+  }
+]

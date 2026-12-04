@@ -1,0 +1,66 @@
+[
+  {
+    "id": "RP-PM",
+    "role": "Production Manager",
+    "permissions": {
+      "create_trips": true,
+      "approve_requests": true,
+      "view_fleet_board": true,
+      "view_daily_chart": true,
+      "view_reports": true,
+      "request_vehicle": true,
+      "own_transport": true,
+      "driver_functions": false,
+      "report_issues": true,
+      "release_drivers": true
+    }
+  },
+  {
+    "id": "RP-DRV",
+    "role": "Driver",
+    "permissions": {
+      "create_trips": false,
+      "approve_requests": false,
+      "view_fleet_board": false,
+      "view_daily_chart": true,
+      "view_reports": false,
+      "request_vehicle": false,
+      "own_transport": true,
+      "driver_functions": true,
+      "report_issues": true,
+      "release_drivers": false
+    }
+  },
+  {
+    "id": "RP-EMP",
+    "role": "Employee",
+    "permissions": {
+      "create_trips": false,
+      "approve_requests": false,
+      "view_fleet_board": false,
+      "view_daily_chart": false,
+      "view_reports": false,
+      "request_vehicle": true,
+      "own_transport": true,
+      "driver_functions": false,
+      "report_issues": false,
+      "release_drivers": false
+    }
+  },
+  {
+    "id": "RP-MGT",
+    "role": "Management",
+    "permissions": {
+      "create_trips": false,
+      "approve_requests": false,
+      "view_fleet_board": true,
+      "view_daily_chart": true,
+      "view_reports": true,
+      "request_vehicle": true,
+      "own_transport": true,
+      "driver_functions": false,
+      "report_issues": false,
+      "release_drivers": false
+    }
+  }
+]

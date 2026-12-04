@@ -1,0 +1,110 @@
+[
+  {
+    "id": "GRP-01",
+    "name": "Jebel Ali – ARES – Day",
+    "accommodation_id": "LOC-003",
+    "worksite_id": "LOC-002",
+    "shift": "Day",
+    "description": "Day shift, Jebel Ali to ARES",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-02",
+    "name": "LV-2 – MSPV – Day",
+    "accommodation_id": "LOC-005",
+    "worksite_id": "LOC-001",
+    "shift": "Day",
+    "description": "Day shift, LV-2 to MSPV",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-03",
+    "name": "Al Santos – ARES – Day",
+    "accommodation_id": "LOC-006",
+    "worksite_id": "LOC-002",
+    "shift": "Day",
+    "description": "Day shift, Al Santos to ARES",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-04",
+    "name": "LV-1 – ARES – Day",
+    "accommodation_id": "LOC-004",
+    "worksite_id": "LOC-002",
+    "shift": "Day",
+    "description": "Day shift, LV-1 to ARES",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-05",
+    "name": "LV-1 – MSPV – Day",
+    "accommodation_id": "LOC-004",
+    "worksite_id": "LOC-001",
+    "shift": "Day",
+    "description": "Day shift, LV-1 to MSPV",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-06",
+    "name": "LV-2 – MSPV – Night",
+    "accommodation_id": "LOC-005",
+    "worksite_id": "LOC-001",
+    "shift": "Night",
+    "description": "Night shift, LV-2 to MSPV",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-07",
+    "name": "LV-2 – ARES – Day",
+    "accommodation_id": "LOC-005",
+    "worksite_id": "LOC-002",
+    "shift": "Day",
+    "description": "Day shift, LV-2 to ARES",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-08",
+    "name": "LV-2 – ARES – Night",
+    "accommodation_id": "LOC-005",
+    "worksite_id": "LOC-002",
+    "shift": "Night",
+    "description": "Night shift, LV-2 to ARES",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-09",
+    "name": "LV-1 – ARES – Night",
+    "accommodation_id": "LOC-004",
+    "worksite_id": "LOC-002",
+    "shift": "Night",
+    "description": "Night shift, LV-1 to ARES",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-10",
+    "name": "Al Santos – ARES – Night",
+    "accommodation_id": "LOC-006",
+    "worksite_id": "LOC-002",
+    "shift": "Night",
+    "description": "Night shift, Al Santos to ARES",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-11",
+    "name": "Office staff – Al Ghadeer",
+    "accommodation_id": "LOC-007",
+    "worksite_id": "LOC-001",
+    "shift": "General",
+    "description": "Office staff, HiAce runs",
+    "status": "Active"
+  },
+  {
+    "id": "GRP-12",
+    "name": "Office staff – Dugasta",
+    "accommodation_id": "LOC-008",
+    "worksite_id": "LOC-001",
+    "shift": "General",
+    "description": "Office staff, HiAce runs",
+    "status": "Active"
+  }
+]

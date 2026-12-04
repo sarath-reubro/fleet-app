@@ -1,0 +1,176 @@
+[
+  {
+    "id": "DRV-001",
+    "user_id": "USR-122",
+    "driver_type": "Part-time (production)",
+    "nationality": "India",
+    "dob": "1988-06-15",
+    "passport_number": "P0004100",
+    "blood_group": "O+",
+    "emergency_contact_name": "Family contact",
+    "emergency_phone": "+91 9412724864",
+    "emergency_email": "",
+    "emergency_relationship": "Spouse",
+    "licence_number": "DL-005100",
+    "licence_issue_date": "2018-04-15",
+    "licence_expiry_date": "2028-04-12",
+    "licence_categories": [
+      "Heavy",
+      "Light"
+    ],
+    "licence_copy": "licence_sreejith.pdf",
+    "licence_notes": "",
+    "is_restricted": false,
+    "restriction_reason": "",
+    "duty_start": "05:00",
+    "duty_end": "14:00",
+    "weekly_off_days": [
+      7
+    ],
+    "base_site_id": "LOC-001",
+    "assigned_vehicle_ids": [
+      "VEH-001"
+    ],
+    "notes": "Morning bus driver (Mon–Fri). Production work after the morning run."
+  },
+  {
+    "id": "DRV-002",
+    "user_id": "USR-123",
+    "driver_type": "Part-time (production)",
+    "nationality": "India",
+    "dob": "1993-02-11",
+    "passport_number": "P0004137",
+    "blood_group": "B+",
+    "emergency_contact_name": "Family contact",
+    "emergency_phone": "+91 9889264893",
+    "emergency_email": "",
+    "emergency_relationship": "Spouse",
+    "licence_number": "DL-005113",
+    "licence_issue_date": "2017-10-02",
+    "licence_expiry_date": "2027-09-30",
+    "licence_categories": [
+      "Heavy",
+      "Light"
+    ],
+    "licence_copy": "licence_anandu.pdf",
+    "licence_notes": "",
+    "is_restricted": false,
+    "restriction_reason": "",
+    "duty_start": "12:30",
+    "duty_end": "21:30",
+    "weekly_off_days": [
+      7
+    ],
+    "base_site_id": "LOC-001",
+    "assigned_vehicle_ids": [
+      "VEH-001"
+    ],
+    "notes": "Evening bus driver (Mon–Fri). Production work before the evening run."
+  },
+  {
+    "id": "DRV-003",
+    "user_id": "USR-124",
+    "driver_type": "Part-time (production)",
+    "nationality": "India",
+    "dob": "1986-09-03",
+    "passport_number": "P0004174",
+    "blood_group": "A+",
+    "emergency_contact_name": "Family contact",
+    "emergency_phone": "+91 9325346970",
+    "emergency_email": "",
+    "emergency_relationship": "Spouse",
+    "licence_number": "DL-005126",
+    "licence_issue_date": "2019-01-18",
+    "licence_expiry_date": "2029-01-15",
+    "licence_categories": [
+      "Heavy",
+      "Light"
+    ],
+    "licence_copy": "licence_mansoor.pdf",
+    "licence_notes": "",
+    "is_restricted": false,
+    "restriction_reason": "",
+    "duty_start": "05:00",
+    "duty_end": "14:00",
+    "weekly_off_days": [
+      5
+    ],
+    "base_site_id": "LOC-001",
+    "assigned_vehicle_ids": [
+      "VEH-001"
+    ],
+    "notes": "Relief bus driver; drives the Saturday morning bus."
+  },
+  {
+    "id": "DRV-004",
+    "user_id": "USR-125",
+    "driver_type": "Permanent",
+    "nationality": "India",
+    "dob": "1984-12-22",
+    "passport_number": "P0004211",
+    "blood_group": "O-",
+    "emergency_contact_name": "Family contact",
+    "emergency_phone": "+91 9889230561",
+    "emergency_email": "",
+    "emergency_relationship": "Spouse",
+    "licence_number": "DL-005139",
+    "licence_issue_date": "2016-12-31",
+    "licence_expiry_date": "2026-12-29",
+    "licence_categories": [
+      "Light"
+    ],
+    "licence_copy": "licence_sreejith.pdf",
+    "licence_notes": "",
+    "is_restricted": false,
+    "restriction_reason": "",
+    "duty_start": "06:30",
+    "duty_end": "15:30",
+    "weekly_off_days": [
+      7
+    ],
+    "base_site_id": "LOC-001",
+    "assigned_vehicle_ids": [
+      "VEH-002",
+      "VEH-004",
+      "VEH-005",
+      "VEH-006"
+    ],
+    "notes": "HiAce office-staff runs and day trips."
+  },
+  {
+    "id": "DRV-005",
+    "user_id": "USR-126",
+    "driver_type": "Permanent",
+    "nationality": "India",
+    "dob": "1982-04-17",
+    "passport_number": "P0004248",
+    "blood_group": "AB+",
+    "emergency_contact_name": "Family contact",
+    "emergency_phone": "+91 9495792877",
+    "emergency_email": "",
+    "emergency_relationship": "Spouse",
+    "licence_number": "DL-005152",
+    "licence_issue_date": "2018-08-08",
+    "licence_expiry_date": "2028-08-05",
+    "licence_categories": [
+      "Light"
+    ],
+    "licence_copy": "licence_joshy.pdf",
+    "licence_notes": "",
+    "is_restricted": false,
+    "restriction_reason": "",
+    "duty_start": "10:30",
+    "duty_end": "19:30",
+    "weekly_off_days": [
+      5
+    ],
+    "base_site_id": "LOC-001",
+    "assigned_vehicle_ids": [
+      "VEH-002",
+      "VEH-004",
+      "VEH-005",
+      "VEH-006"
+    ],
+    "notes": "Goods trips and the HiAce evening run."
+  }
+]

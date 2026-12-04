@@ -1,0 +1,46 @@
+[
+  {
+    "id": "ACT-001",
+    "time": "2026-12-03T08:30:00",
+    "admin_name": "Jayesh M.",
+    "module": "Vehicle Issues",
+    "action": "Update",
+    "description": "Added a note to ISS-002 (AC check booked)",
+    "related_type": "vehicleIssue",
+    "related_id": "ISS-002",
+    "changes": []
+  },
+  {
+    "id": "ACT-002",
+    "time": "2026-12-02T17:05:00",
+    "admin_name": "Jayesh M.",
+    "module": "Vehicle Requests",
+    "action": "Approve",
+    "description": "Approved REQ-0029 and created TRP-1023",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0029",
+    "changes": []
+  },
+  {
+    "id": "ACT-003",
+    "time": "2026-12-02T16:40:00",
+    "admin_name": "Jayesh M.",
+    "module": "Trip Sheet",
+    "action": "Create",
+    "description": "Created TRP-1022 Steel Collection for 03 Dec",
+    "related_type": "job",
+    "related_id": "JOB-0022",
+    "changes": []
+  },
+  {
+    "id": "ACT-004",
+    "time": "2026-12-01T09:10:00",
+    "admin_name": "Jayesh M.",
+    "module": "Leave & Cover",
+    "action": "Cover",
+    "description": "Planned cover for Joshy (14–17 Dec): Sreejith P.C. on the HiAce evening run",
+    "related_type": "leave",
+    "related_id": "LV-002",
+    "changes": []
+  }
+]

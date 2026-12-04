@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MSPV Transport — Fleet &amp; Driver Management (Admin Panel)</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%231d4ed8'/><text x='3' y='12' font-size='10' fill='white' font-family='sans-serif' font-weight='bold'>F</text></svg>">
+  <link rel="stylesheet" href="./assets/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="./assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="./assets/css/app.css">
+</head>
+<body>
+  <div id="appRoot"></div>
+
+  <!-- Vendor -->
+  <script src="./assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="./assets/vendor/xlsx/xlsx.full.min.js"></script>
+
+  <!-- Initial Seed & Core Services -->
+  <script src="./data/seed-data.js"></script>
+  <script src="./services/storage-service.js"></script>
+  <script src="./services/validation-service.js"></script>
+  <script src="./services/activity-log-service.js"></script>
+  <script src="./services/notification-service.js"></script>
+  <script src="./services/authentication-service.js"></script>
+  <script src="./services/export-service.js"></script>
+  <script src="./services/trip-sheet-service.js"></script>
+  <script src="./services/ops-service.js"></script>
+
+  <!-- UI Components -->
+  <script src="./components/ui.js"></script>
+  <script src="./components/sidebar/sidebar.js"></script>
+  <script src="./components/header/header.js"></script>
+  <script src="./assets/js/app.js"></script>
+
+  <!-- Feature Pages -->
+  <script src="./pages/authentication/auth.js"></script>
+  <script src="./pages/dashboard/dashboard.js"></script>
+  <script src="./pages/users/users.js"></script>
+  <script src="./pages/admins/admins.js"></script>
+  <script src="./pages/employee-groups/employee-groups.js"></script>
+  <script src="./pages/vehicles/vehicles.js"></script>
+  <script src="./pages/drivers/drivers.js"></script>
+  <script src="./pages/locations/locations.js"></script>
+  <script src="./pages/routes/routes.js"></script>
+  <script src="./pages/timetables/timetables.js"></script>
+  <script src="./pages/driver-assignments/driver-assignments.js"></script>
+  <script src="./pages/employee-route-mapping/employee-route-mapping.js"></script>
+  <script src="./pages/daily-transport/daily-transport.js"></script>
+  <script src="./pages/jobs/jobs.js"></script>
+  <script src="./pages/fleet-board/fleet-board.js"></script>
+  <script src="./pages/rosters/rosters.js"></script>
+  <script src="./pages/leave/leave.js"></script>
+  <script src="./pages/documents/documents.js"></script>
+  <script src="./pages/vehicle-issues/vehicle-issues.js"></script>
+  <script src="./pages/vehicle-requests/vehicle-requests.js"></script>
+  <script src="./pages/reports/reports.js"></script>
+  <script src="./pages/notifications/notifications.js"></script>
+  <script src="./pages/activity-log/activity-log.js"></script>
+  <script src="./pages/settings/settings.js"></script>
+  <script src="./pages/settings/settings-admin.js"></script>
+  <script src="./pages/cover/cover.js"></script>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      window.Router.start();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+[
+  {
+    "id": "JDL-001",
+    "job_id": "JOB-0021",
+    "reported_at": "2026-12-03T10:12:00",
+    "reason": "Flight landed 15 minutes late",
+    "estimated_minutes": 15,
+    "reported_by": "Sreejith P.C.",
+    "revised_end": "11:55",
+    "photo": null
+  }
+]
