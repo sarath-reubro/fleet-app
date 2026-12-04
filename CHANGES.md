@@ -168,3 +168,12 @@ The mobile app prototype lives in `app/` and shares this panel's browser data (`
 - **New `services/field-service.js`** (loaded by the app only, not by this panel): the app's data layer. S01 has the read helpers `me`, `myDriver`, `can`, `inbox`, `unreadCount`, `markRead`, `markAllRead`, `now` and `onDataChange`. `markRead` / `markAllRead` add a new field, `read_at`, to `notificationDeliveries`.
 - **Activity log actor:** the app loads its own `AuthService` stand-in (`app/js/core/auth-shim.js`), so log lines written from the phone name the user as "<name> (app)", for example "Joshy (app)".
 - Seed version unchanged (3.1.0). No new collection yet.
+
+### S02 (04 Dec 2026)
+- **`services/field-service.js` (app only, additive):** account (`login`, `logout`, `changePassword`, `requestCode`, `getChallenge`, `verifyCode`, `resetPassword`, `passwordProblem`, `findUserByEmail`, `helpContact`), not travelling (`myAbsences`, `markNotTravelling`, `cancelNotTravelling`), the read model `myTransport` / `nextRide` / `runStops`, and vehicle requests (`myRequests`, `validateRequest`, `submitRequest`, `cancelRequest`, `nextRequestNumber`, `approversFor`). Every write goes through `StorageService.batch` and the existing services (`DailyTransportEngine.syncFutureRuns`, `ActivityLogService`, `NotificationService`, `OpsService.notifyEvent`), with the admin's own field names and log wording.
+- **Data written by the app that this panel already reads:** `employeeAbsences` rows (Users → absences, Daily Transport Chart "Not travelling today"), `vehicleRequests` (Trip Requests, Pending, approvable as usual), `users.failed_login_attempts` / `locked_until` (Users → Unlock account works on them).
+- **New fields** (ignored by this panel): `users.last_login`; `vehicleRequests.created_at`, `source`, `return_needed`, `flight_number`, `flight_time`, `hospital_mode` (flight, hospital and return details are also written into `instructions`, which this panel shows).
+- **New collection:** `appCredentials` (app passwords changed from the phone; empty in the seed).
+- **New event keys** (no template; default channel Push): `request_submitted`, `request_cancelled`.
+- No admin page, component, `app.js` or other service changed. Seed version unchanged (3.1.0).
+

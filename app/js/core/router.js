@@ -136,6 +136,8 @@
     const base = m.route;
     if (!base.public && !user) { go('#/login', { replace: true }); return; }
     if (base.guestOnly && user) { go(homeFor(user), { replace: true }); return; }
+    // A first login with a temporary password (users.must_change_password) goes to the change screen first (A05).
+    if (user && user.must_change_password && base.pattern !== '/change-password' && base.pattern !== '/catalog') { go('#/change-password?forced=1', { replace: true }); return; }
     if (user && !base.public) {
       const roleOk = !base.roles || base.roles.includes(user.role);
       if (!roleOk || !allowedByPerm(base.perm, user)) { go(homeFor(user), { replace: true }); return; }
@@ -184,6 +186,7 @@
     document.title = `${(typeof r.title === 'function' ? r.title(ctx) : r.title) || 'MSPV Transport'} · MSPV Transport`;
     if (global.Presenter) global.Presenter.refresh();
     if (global.AppShell) global.AppShell.refreshStatusBar();
+    if (global.AppPush) global.AppPush.check();
   }
 
   // Data changed in another tab or frame (Part 2.8): re-render, unless a sheet is open or a form has unsaved input.
@@ -191,7 +194,7 @@
     if (global.AppShell) global.AppShell.refreshStatusBar();
     const user = global.AppSession.user();
     if (current && !current.route.public && !user) { go('#/login', { replace: true }); return; }
-    if (global.UI.isSheetOpen() || formDirty) { showUpdatedPill(); refreshChrome(); return; }
+    if (global.UI.isSheetOpen() || formDirty) { showUpdatedPill(); refreshChrome(); if (global.AppPush) global.AppPush.check(); return; }
     dispatch({ rerender: true });
   }
 
@@ -234,6 +237,18 @@
     dispatch();
   }
 
+  // Can the logged-in user open this hash? (route exists, role and permission allow it). Used by alerts and the push banner.
+  function canOpen(hash) {
+    const raw = String(hash || '').replace(/^#/, '');
+    const path = raw.split('?')[0];
+    const m = match(path.startsWith('/') ? path : '/' + path);
+    if (!m) return false;
+    const user = global.AppSession.user();
+    if (m.route.public) return true;
+    if (!user) return false;
+    return (!m.route.roles || m.route.roles.includes(user.role)) && allowedByPerm(m.route.perm, user);
+  }
+
   function rerender() { els.pillHost.innerHTML = ''; dispatch({ rerender: true }); }
 
   // Route list for the test tools: patterns without parameters that this user may open.
@@ -242,7 +257,7 @@
   }
 
   global.App = {
-    route, go, back, start, install, rerender, routesFor, tabsFor, homeFor, ROLE_TABS,
+    route, go, back, start, install, rerender, routesFor, tabsFor, homeFor, canOpen, ROLE_TABS,
     get routes() { return routes.map(r => r.pattern); },
     get current() { return current; },
     markFormDirty(v = true) { formDirty = v; }

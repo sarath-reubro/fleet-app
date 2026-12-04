@@ -148,6 +148,7 @@
     clearTimeout(armedReset); disarmReset();
     S().resetDemoData();
     global.AppAuth.clearAll();
+    Object.keys(global.sessionStorage).filter(k => k.startsWith('fdms_app_seen:') || k.startsWith('fdms_app_otp:')).forEach(k => global.sessionStorage.removeItem(k));
     Object.keys(global.localStorage).filter(k => k.startsWith('fdms_app_outbox')).forEach(k => global.localStorage.removeItem(k));
     global.App.go('#/login');
     U().toast('Sample data restored. Everyone is logged out.');

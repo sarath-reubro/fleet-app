@@ -1,7 +1,8 @@
 (function (global) {
   'use strict';
 
-  // App session on top of AppAuth (auth-shim.js). Password login, lockout and password change arrive in S02 (FieldService.login).
+  // App session on top of AppAuth (auth-shim.js). The password check, lockout and password changes are FieldService actions (S02);
+  // this file only keeps who is logged in on this phone.
   const S = () => global.StorageService;
   const APP_ROLES = ['Employee', 'Driver', 'Production Manager', 'Management'];
 
@@ -28,7 +29,19 @@
     return true;
   }
 
-  function logout() { global.AppAuth.clear(); }
+  // The login form (A01): FieldService checks the password and writes the lockout fields; on success the session starts here.
+  function loginWithPassword(email, password) {
+    const res = global.FieldService.login(email, password);
+    if (!res.ok) return res;
+    global.AppAuth.write({ user_id: res.user.id, via: 'password', at: S().nowTimestamp() });
+    return res;
+  }
 
-  global.AppSession = { APP_ROLES, user, driver, loginAs, logout };
+  function logout() {
+    global.FieldService.logout();
+    global.AppAuth.clear();
+    if (global.AppPush) global.AppPush.reset();
+  }
+
+  global.AppSession = { APP_ROLES, user, driver, loginAs, loginWithPassword, logout };
 })(window);
