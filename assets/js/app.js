@@ -67,6 +67,7 @@
   }
 
   function dispatch() {
+    formTouchedSinceRender = false;
     const fullPath = getCurrentHashPath();
     const [pathOnly, queryStr] = fullPath.split('?');
     const query = new URLSearchParams(queryStr || '');
@@ -121,8 +122,37 @@
     }
   }
 
+  // Mobile app (Dec 2026): live refresh. When another tab or frame (the mobile app) changes the shared
+  // demo data, re-render the open screen after 400 ms. Skipped while a modal is open or after the user
+  // has typed or changed a field on this screen since it was rendered (only the top-bar badges refresh then).
+  const SHARED_DB_KEY = 'fdms_prototype_db_v2';
+  let formTouchedSinceRender = false;
+  let liveRefreshTimer = null;
+  function markFormTouched(e) {
+    const root = document.getElementById('appRoot');
+    if (root && e.target && root.contains(e.target)) formTouchedSinceRender = true;
+  }
+  function liveRefresh() {
+    if (!global.AuthService.isAuthenticated() || !document.getElementById('mainContent')) return;
+    if (document.querySelector('.modal.show, .offcanvas.show')) return;
+    if (formTouchedSinceRender) {
+      try { global.AppUI.refreshTopbarBadges(); } catch (e) { console.warn('Badge refresh failed', e); }
+      return;
+    }
+    const y = window.scrollY;
+    dispatch();
+    window.scrollTo({ top: y, behavior: 'instant' });
+  }
+
   function start() {
     global.StorageService.init();
+    document.addEventListener('input', markFormTouched, true);
+    document.addEventListener('change', markFormTouched, true);
+    window.addEventListener('storage', e => {
+      if (e.key !== SHARED_DB_KEY && e.key !== null) return;
+      clearTimeout(liveRefreshTimer);
+      liveRefreshTimer = setTimeout(liveRefresh, 400);
+    });
     window.addEventListener('hashchange', dispatch);
     if (!window.location.hash) {
       window.location.hash = global.AuthService.isAuthenticated() ? '#/dashboard' : '#/login';

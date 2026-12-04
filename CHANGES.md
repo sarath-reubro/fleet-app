@@ -155,3 +155,16 @@ It drives the dashboard list and the sidebar badges.
   - The bus morning and evening chains, the HiAce office and night-shift runs, and a Ramadan alternate.
   - The 5 drivers, 6 vehicles with photos from the client wireframe, about 115 employees in 12 groups, and the on-call rota.
   - Trips, requests, issues, documents and service history.
+
+## Mobile app (Dec 2026)
+The mobile app prototype lives in `app/` and shares this panel's browser data (`fdms_prototype_db_v2`) and services. Changes to shared code are additive only: the admin panel behaves as before. The app's own data contract is `app/DATA_CONTRACT.md`.
+
+### S01 (04 Dec 2026)
+- **`services/ops-service.js` → `notifyEvent(eventKey, recipient, title, message, related)`:**
+  - every delivery now also stores `to_user_id`: a `driver_id` recipient resolves to the driver's `user_id`, a `user_id` recipient is kept, a `label` recipient gets `null`;
+  - a new optional 5th argument `related = {type, id}` is stored as `related_type` and `related_id`;
+  - existing calls are unchanged. The app uses `to_user_id` for each user's inbox and `related_*` to open the right screen from a push.
+- **`assets/js/app.js` → live refresh** (the one allowed admin edit): a `storage` listener for `fdms_prototype_db_v2`, debounced 400 ms, re-renders the open screen when another tab or frame (the phone) changes the data. The scroll position is kept. It does nothing while a Bootstrap modal or offcanvas is open. After the user types or changes a field on the screen since it was rendered, only the top-bar badges refresh.
+- **New `services/field-service.js`** (loaded by the app only, not by this panel): the app's data layer. S01 has the read helpers `me`, `myDriver`, `can`, `inbox`, `unreadCount`, `markRead`, `markAllRead`, `now` and `onDataChange`. `markRead` / `markAllRead` add a new field, `read_at`, to `notificationDeliveries`.
+- **Activity log actor:** the app loads its own `AuthService` stand-in (`app/js/core/auth-shim.js`), so log lines written from the phone name the user as "<name> (app)", for example "Joshy (app)".
+- Seed version unchanged (3.1.0). No new collection yet.

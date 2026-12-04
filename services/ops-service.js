@@ -521,15 +521,25 @@
   }
 
   // ---------------- Notifications to app users (push/email, simulated) ----------------
-  function notifyEvent(eventKey, recipient, title, message) {
+  // Mobile app (Dec 2026): also stores to_user_id (a driver_id resolves to the driver's user) and an optional
+  // 5th argument related = {type, id}, so the phone can show the user's inbox and open the right screen.
+  function notifyEvent(eventKey, recipient, title, message, related) {
     const tpl = S().peek('notificationTemplates').find(t => t.event === eventKey);
     if (tpl && tpl.active === false) return null;
     let to = '';
-    if (recipient && recipient.driver_id) to = S().getDriverName(recipient.driver_id);
-    else if (recipient && recipient.user_id) to = S().getUserFullName(recipient.user_id);
-    else if (recipient && recipient.label) to = recipient.label;
+    let toUserId = null;
+    if (recipient && recipient.driver_id) {
+      to = S().getDriverName(recipient.driver_id);
+      const drv = S().peek('driverProfiles').find(d => d.id === recipient.driver_id);
+      toUserId = drv ? drv.user_id : null;
+    } else if (recipient && recipient.user_id) {
+      to = S().getUserFullName(recipient.user_id);
+      toUserId = recipient.user_id;
+    } else if (recipient && recipient.label) to = recipient.label;
     const channels = tpl ? tpl.channels : ['Push'];
-    return S().create('notificationDeliveries', { event: eventKey, to, channels, title, message, time: S().nowTimestamp(), status: 'Sent' }, 'NDL');
+    const rec = { event: eventKey, to, to_user_id: toUserId, channels, title, message, time: S().nowTimestamp(), status: 'Sent' };
+    if (related && related.type) { rec.related_type = related.type; rec.related_id = related.id || null; }
+    return S().create('notificationDeliveries', rec, 'NDL');
   }
 
   // ---------------- Production hours ----------------

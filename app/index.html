@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0040D3">
+  <title>MSPV Transport</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%230040D3'/><text x='4' y='12' font-size='10' fill='white' font-family='sans-serif' font-weight='bold'>T</text></svg>">
+  <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="stage">
+    <div class="device-wrap">
+      <div class="device" id="device">
+        <div class="device-screen" id="deviceScreen">
+          <div class="statusbar" id="statusBar"></div>
+          <div class="app" id="app">
+            <div id="appHeader"></div>
+            <div id="pillHost" style="position:relative;height:0;z-index:20"></div>
+            <main class="screen" id="screen"></main>
+            <div id="fixedAction"></div>
+            <div id="tabBar"></div>
+            <div class="overlay-host" id="overlayHost"></div>
+          </div>
+          <div class="home-indicator" aria-hidden="true"></div>
+        </div>
+      </div>
+    </div>
+    <aside class="presenter" id="presenter" aria-label="Presenter panel"></aside>
+  </div>
+  <button type="button" class="presenter-fab" id="presenterFab" aria-label="Open presenter panel"><i class="bi bi-sliders"></i></button>
+
+  <!-- Shared data and services (bible Part 2.2). Never load authentication-service.js, assets/js/app.js, components/ or pages/ here. -->
+  <script src="../data/seed-data.js"></script>
+  <script src="../services/storage-service.js"></script>
+  <script src="../services/validation-service.js"></script>
+  <script src="js/core/auth-shim.js"></script>
+  <script src="../services/activity-log-service.js"></script>
+  <script src="../services/notification-service.js"></script>
+  <script src="../services/trip-sheet-service.js"></script>
+  <script src="../services/ops-service.js"></script>
+  <script src="../services/field-service.js"></script>
+
+  <!-- App core -->
+  <script src="js/core/session.js"></script>
+  <script src="js/core/ui.js"></script>
+  <script src="js/core/router.js"></script>
+  <script src="js/core/presenter.js"></script>
+
+  <!-- Screens -->
+  <script src="js/screens/shared.js"></script>
+  <script src="js/screens/employee.js"></script>
+  <script src="js/screens/driver.js"></script>
+  <script src="js/screens/pm.js"></script>
+  <script src="js/screens/management.js"></script>
+  <script src="js/screens/catalog.js"></script>
+
+  <script src="js/core/boot.js"></script>
+</body>
+</html>

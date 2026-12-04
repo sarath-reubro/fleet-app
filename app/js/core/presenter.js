@@ -1,0 +1,202 @@
+(function (global) {
+  'use strict';
+
+  // Presenter panel (bible Part 3.5, X01): personas, demo clock, reset, admin link, toggles, simulated-push caption.
+  // On a desktop it sits right of the phone frame; on a real phone it is a drawer (?presenter=1 shows a button for it).
+
+  const S = () => global.StorageService;
+  const U = () => global.UI;
+  const esc = (v) => global.UI.esc(v);
+
+  // Part 4 personas, in the order the demo uses them. Every note on screen is computed from the live data.
+  const PERSONAS = [
+    { group: 'Drivers', ids: ['USR-125', 'USR-126', 'USR-123', 'USR-122', 'USR-124'] },
+    { group: 'Employees', ids: ['USR-001', 'USR-108'] },
+    { group: 'Production managers', ids: ['USR-119', 'USR-118'] },
+    { group: 'Management', ids: ['USR-120'] }
+  ];
+  const PERSONA_IDS = PERSONAS.flatMap(g => g.ids);
+  const COLLAPSE_KEY = 'fdms_app_presenter_collapsed';
+
+  let el = null; let scrim = null; let armedReset = null; let lastPush = null;
+
+  function name(u) { return [u.first_name, u.last_name].filter(Boolean).join(' '); }
+
+  function driverNote(u) {
+    const d = S().peek('driverProfiles').find(x => x.user_id === u.id);
+    if (!d) return u.designation || 'Driver';
+    const type = /part-time/i.test(d.driver_type || '') ? 'Part-time' : (d.driver_type || 'Driver');
+    let live = '';
+    try { live = global.OpsService.getDriverStatusAt(d.id, S().getRefDate(), S().getNowTime()).label; } catch (e) { live = ''; }
+    return `${type} · ${d.duty_start}–${d.duty_end}${live ? ' · ' + live + ' now' : ''}`;
+  }
+
+  function pendingRequests() { return S().peek('vehicleRequests').filter(r => r.status === 'Pending'); }
+
+  function note(u) {
+    if (u.role === 'Driver') return driverNote(u);
+    if (u.role === 'Employee') {
+      const mine = pendingRequests().filter(r => r.requester_id === u.id).map(r => r.request_number || r.id);
+      return `${u.designation || 'Employee'}${mine.length ? ' · ' + mine.join(', ') + ' pending' : ''}`;
+    }
+    if (u.role === 'Production Manager') {
+      const toApprove = pendingRequests().filter(r => r.requester_id !== u.id).length;
+      const mine = pendingRequests().filter(r => r.requester_id === u.id).map(r => r.request_number || r.id);
+      return [`${toApprove} request${toApprove === 1 ? '' : 's'} to approve`, mine.length ? `own ${mine.join(', ')} pending` : ''].filter(Boolean).join(' · ');
+    }
+    return u.designation || u.role;
+  }
+
+  function personaBtn(u, currentId) {
+    return `<button type="button" class="pp-persona${u.id === currentId ? ' current' : ''}" data-persona="${esc(u.id)}" title="Log in as ${esc(name(u))} (${esc(u.id)})">
+      ${U().avatar(name(u), { size: 'sm' })}
+      <span style="min-width:0"><span class="pp-name" style="display:block">${esc(name(u))}</span><span class="pp-note" style="display:block">${esc(note(u))}</span></span>
+    </button>`;
+  }
+
+  function skeleton() {
+    return `<div class="pp-head">
+        <div class="pp-title">Presenter<small>Demo controls · not part of the app</small></div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="pp-iconbtn pp-collapse" data-pp="collapse" title="Collapse or expand the panel" aria-label="Collapse panel"><i class="bi bi-layout-sidebar-inset-reverse"></i></button>
+          <button type="button" class="pp-iconbtn pp-close" data-pp="close" aria-label="Close panel"><i class="bi bi-x-lg"></i></button>
+        </div>
+      </div>
+      <div class="pp-body">
+        <div data-pp-who></div>
+        <div class="pp-section"><div class="pp-label">Log in as</div><div data-pp-personas></div>
+          <div class="pp-group">All users…</div>
+          <input class="pp-search" type="search" placeholder="Search by name, role or ID" data-pp-search aria-label="Search all users">
+          <div class="pp-all" data-pp-all></div>
+        </div>
+        <div class="pp-section"><div class="pp-label">Demo clock</div><div class="pp-clock" data-pp-clock></div>
+          <div class="pp-hint">Change in the admin panel → Prototype tools</div></div>
+        <div class="pp-section"><div class="pp-label">Prototype</div>
+          <div class="pp-btns">
+            <a class="pp-btn block" href="../index.html" target="_blank" rel="noopener" data-pp="admin"><i class="bi bi-box-arrow-up-right"></i>Open admin panel</a>
+            <a class="pp-btn block" href="#/catalog" data-pp="catalog"><i class="bi bi-palette"></i>Component catalog</a>
+            <button type="button" class="pp-btn danger block" data-pp="reset"><i class="bi bi-arrow-counterclockwise"></i><span>Reset to the sample data</span></button>
+          </div>
+          <div class="pp-toggle disabled" title="Arrives in S04"><span><i class="bi bi-wifi-off"></i> Offline <span class="t-caption">(S04)</span></span><span class="pp-switch" aria-disabled="true"></span></div>
+          <div class="pp-toggle disabled" title="Arrives in S06"><span><i class="bi bi-phone-flip"></i> Foldable <span class="t-caption">(S06)</span></span><span class="pp-switch" aria-disabled="true"></span></div>
+          <div class="pp-push-note" data-pp-push hidden></div>
+        </div>
+      </div>`;
+  }
+
+  function renderWho(user) {
+    const box = el.querySelector('[data-pp-who]');
+    if (!user) { box.innerHTML = `<div class="pp-hint" style="margin:0">Nobody is logged in on this phone. Pick a person below.</div>`; return; }
+    box.innerHTML = `<div class="pp-who">${U().avatar(name(user))}<div style="flex:1;min-width:0"><div class="pp-name" style="font-weight:700;color:#000">${esc(name(user))}</div>
+      <div class="pp-note" style="font-size:12px;color:var(--muted)">${esc(user.role)} · ${esc(user.id)}</div></div>
+      <button type="button" class="pp-btn" data-pp="logout">Log out</button></div>`;
+  }
+
+  function renderPersonas(user) {
+    const users = S().peek('users');
+    el.querySelector('[data-pp-personas]').innerHTML = PERSONAS.map(g => {
+      const list = g.ids.map(id => users.find(u => u.id === id)).filter(u => u && u.status === 'Active');
+      if (!list.length) return '';
+      return `<div class="pp-group">${esc(g.group)}</div>${list.map(u => personaBtn(u, user && user.id)).join('')}`;
+    }).join('');
+  }
+
+  function renderAll(user) {
+    const q = (el.querySelector('[data-pp-search]').value || '').trim().toLowerCase();
+    const roles = global.AppSession.APP_ROLES;
+    const list = S().peek('users').filter(u => u.status === 'Active' && roles.includes(u.role) && !PERSONA_IDS.includes(u.id))
+      .filter(u => !q || `${name(u)} ${u.role} ${u.id} ${u.designation || ''}`.toLowerCase().includes(q))
+      .sort((a, b) => roles.indexOf(a.role) - roles.indexOf(b.role) || name(a).localeCompare(name(b)));
+    el.querySelector('[data-pp-all]').innerHTML = list.length
+      ? list.slice(0, 200).map(u => `<button type="button" class="pp-persona${user && u.id === user.id ? ' current' : ''}" data-persona="${esc(u.id)}">
+          ${U().avatar(name(u), { size: 'sm' })}<span style="min-width:0"><span class="pp-name" style="display:block">${esc(name(u))}</span>
+          <span class="pp-note" style="display:block">${esc(u.role)} · ${esc(u.designation || u.id)}</span></span></button>`).join('')
+      : `<div class="pp-hint">No user matches.</div>`;
+  }
+
+  function renderClock() {
+    const mode = (S().getDb().meta || {}).clock_mode === 'real' ? ' (real time)' : '';
+    el.querySelector('[data-pp-clock]').textContent = `${U().fullDate(S().getRefDate())} · ${S().getNowTime()}${mode}`;
+  }
+
+  function refresh() {
+    if (!el) return;
+    const user = global.AppSession.user();
+    renderWho(user); renderPersonas(user); renderAll(user); renderClock();
+  }
+
+  function loginAs(id) {
+    if (!global.AppSession.loginAs(id)) { U().toast('This user cannot use the app.', { error: true }); return; }
+    const u = global.AppSession.user();
+    global.App.go(global.App.homeFor(u));
+    close();
+  }
+
+  function disarmReset() {
+    const b = el.querySelector('[data-pp="reset"]');
+    b.classList.remove('armed'); b.querySelector('span').textContent = 'Reset to the sample data';
+    armedReset = null;
+  }
+
+  // Two taps instead of a browser dialog (dialogs block the demo and the test tools).
+  function onReset(b) {
+    if (!armedReset) {
+      b.classList.add('armed'); b.querySelector('span').textContent = 'Tap again to reset everything';
+      armedReset = setTimeout(disarmReset, 4000);
+      return;
+    }
+    clearTimeout(armedReset); disarmReset();
+    S().resetDemoData();
+    global.AppAuth.clearAll();
+    Object.keys(global.localStorage).filter(k => k.startsWith('fdms_app_outbox')).forEach(k => global.localStorage.removeItem(k));
+    global.App.go('#/login');
+    U().toast('Sample data restored. Everyone is logged out.');
+    refresh();
+  }
+
+  function notePush(title) {
+    if (!el) return;
+    lastPush = title;
+    const n = el.querySelector('[data-pp-push]');
+    n.hidden = false;
+    n.innerHTML = `<i class="bi bi-broadcast"></i> Simulated push at ${esc(S().getNowTime())} (demo time): <b>${esc(lastPush)}</b>. A real phone gets this as a push notification.`;
+  }
+
+  function open() {
+    if (!el) return;
+    el.classList.add('open');
+    if (!scrim && global.matchMedia('(max-width: 700px)').matches) {
+      scrim = document.createElement('div'); scrim.className = 'presenter-scrim';
+      scrim.addEventListener('click', close);
+      document.body.appendChild(scrim);
+    }
+  }
+  function close() {
+    if (!el) return;
+    el.classList.remove('open');
+    if (scrim) { scrim.remove(); scrim = null; }
+  }
+
+  function install(panelEl, fabEl) {
+    el = panelEl;
+    el.innerHTML = skeleton();
+    if (global.sessionStorage.getItem(COLLAPSE_KEY) === '1') el.classList.add('collapsed');
+    el.addEventListener('click', e => {
+      const p = e.target.closest('[data-persona]');
+      if (p) { loginAs(p.dataset.persona); return; }
+      const a = e.target.closest('[data-pp]');
+      if (!a) return;
+      const act = a.dataset.pp;
+      if (act === 'collapse') { const c = el.classList.toggle('collapsed'); global.sessionStorage.setItem(COLLAPSE_KEY, c ? '1' : '0'); global.dispatchEvent(new Event('resize')); }
+      else if (act === 'close') close();
+      else if (act === 'reset') onReset(a);
+      else if (act === 'logout') { global.AppSession.logout(); global.App.go('#/login'); close(); }
+      else if (act === 'catalog') close();
+    });
+    el.querySelector('[data-pp-search]').addEventListener('input', () => renderAll(global.AppSession.user()));
+    if (fabEl) fabEl.addEventListener('click', open);
+    refresh();
+  }
+
+  global.Presenter = { install, refresh, open, close, notePush, PERSONAS };
+})(window);

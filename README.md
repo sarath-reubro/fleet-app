@@ -28,6 +28,7 @@ Contact details are placeholders. To change the sample, edit the build script an
 
 ## Folder
 - `index.html`: the app shell.
+- `app/`: the mobile app prototype (driver, employee, production manager, management). It shares this panel's browser data, so changes show live in both. See `app/README.md`.
 - `services/`: the shared logic.
   - `storage-service.js`: data, demo clock, settings, eligibility.
   - `trip-sheet-service.js`: the staff-run engine.
