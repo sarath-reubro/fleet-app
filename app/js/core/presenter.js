@@ -16,6 +16,7 @@
     { group: 'Management', ids: ['USR-120'] }
   ];
   const PERSONA_IDS = PERSONAS.flatMap(g => g.ids);
+  const FOLDABLE_KEY = 'fdms_app_foldable:' + global.AppAuth.slot;
   const COLLAPSE_KEY = 'fdms_app_presenter_collapsed';
 
   let el = null; let scrim = null; let armedReset = null; let lastPush = null;
@@ -78,7 +79,7 @@
             <button type="button" class="pp-btn danger block" data-pp="reset"><i class="bi bi-arrow-counterclockwise"></i><span>Reset to the sample data</span></button>
           </div>
           <button type="button" class="pp-toggle" data-pp="offline" role="switch" aria-checked="false" title="Take this phone off the network: taps wait in an outbox"><span><i class="bi bi-airplane"></i> Offline <span class="t-caption" data-pp-outbox></span></span><span class="pp-switch"></span></button>
-          <div class="pp-toggle disabled" title="Arrives in S06"><span><i class="bi bi-phone-flip"></i> Foldable <span class="t-caption">(S06)</span></span><span class="pp-switch" aria-disabled="true"></span></div>
+          <button type="button" class="pp-toggle" data-pp="foldable" role="switch" aria-checked="false"><span><i class="bi bi-phone-flip"></i> Foldable</span><span class="pp-switch"></span></button>
           <div class="pp-push-note" data-pp-push hidden></div>
         </div>
       </div>`;
@@ -189,9 +190,18 @@
     if (scrim) { scrim.remove(); scrim = null; }
   }
 
+  function setFoldable(on) {
+    document.getElementById('device').classList.toggle('foldable', on);
+    const switchButton = el.querySelector('[data-pp="foldable"]');
+    switchButton.classList.toggle('on', on);
+    switchButton.setAttribute('aria-checked', String(on));
+    global.AppShell.fitFrame();
+  }
+
   function install(panelEl, fabEl) {
     el = panelEl;
     el.innerHTML = skeleton();
+    setFoldable(global.sessionStorage.getItem(FOLDABLE_KEY) === '1');
     if (global.sessionStorage.getItem(COLLAPSE_KEY) === '1') el.classList.add('collapsed');
     el.addEventListener('click', e => {
       const p = e.target.closest('[data-persona]');
@@ -204,6 +214,12 @@
       else if (act === 'reset') onReset(a);
       else if (act === 'logout') { global.AppSession.logout(); global.App.go('#/login'); close(); }
       else if (act === 'catalog') close();
+      else if (act === 'foldable') {
+        const on = a.getAttribute('aria-checked') !== 'true';
+        if (on) global.sessionStorage.setItem(FOLDABLE_KEY, '1');
+        else global.sessionStorage.removeItem(FOLDABLE_KEY);
+        setFoldable(on);
+      }
       else if (act === 'offline' && global.AppOffline) { global.AppOffline.toggle(); renderOffline(); }
     });
     el.querySelector('[data-pp-search]').addEventListener('input', () => renderAll(global.AppSession.user()));

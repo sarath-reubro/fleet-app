@@ -102,6 +102,13 @@
   // ---------------------------------------------------------------- Cards and lists
   const card = (inner, { flush = false, attrs: a } = {}) => `<div class="card${flush ? ' flush' : ''}"${attrs(a)}>${inner}</div>`;
 
+  function splitView(list, label, prompt) {
+    return `<div class="split-view"><div class="split-list">${list}</div>
+      <section class="split-detail" aria-label="${esc(label)}">
+        <p class="card split-prompt">${esc(prompt)}</p><div data-split-detail></div>
+      </section></div>`;
+  }
+
   function sectionTitle(text, { action, href, attrs: a } = {}) {
     const act = action ? (href ? `<a class="st-action" href="${esc(href)}">${esc(action)}</a>` : `<button type="button" class="st-action"${attrs(a)}>${esc(action)}</button>`) : '';
     return `<div class="section-title"><span class="st-text">${esc(text)}</span>${act}</div>`;
@@ -529,7 +536,7 @@
     esc, attrs, icon, dayLabel, fullDate, time, duration, km, kg, initials,
     bell, appHeader, homeHeader, tabBar, CURVE_SMALL, CURVE_BIG,
     btnPrimary, btnSecondary, btnDanger, btnText, bigAction,
-    card, listRow, sectionTitle, keyValue, statTile,
+    card, listRow, sectionTitle, keyValue, statTile, splitView,
     chip, chipTone, avatar, vehicleThumb,
     timeline, progressBar, segmented,
     field, select, dateField, timeField, chips, stepper, photoField, textarea, formValues, setFieldError,

@@ -44,11 +44,11 @@
       const u = ctx.user;
       const hasTransport = F().can('own_transport', u.id);
       const next = hasTransport ? F().nextRide(u.id) : null;
-      return `<div class="screen-pad home-pad">
-        ${hasTransport ? `${nextRideBlock(u)}${tomorrowBlock(u, next)}
+      return `<div class="screen-pad home-pad home-grid">
+        <section>${hasTransport ? `${nextRideBlock(u)}${tomorrowBlock(u, next)}
           <div style="margin-top:16px">${U().btnSecondary("I'm not travelling", { icon: 'person-dash', attrs: { 'data-not-travelling': true } })}</div>`
           : `${U().sectionTitle('My transport')}${U().card(T().noTransport())}`}
-        ${requestBlock(u)}
+        </section><section>${requestBlock(u)}</section>
       </div>`;
     },
     mount: (root, ctx) => T().wireTransport(root, ctx.user)

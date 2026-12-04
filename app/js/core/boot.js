@@ -14,13 +14,18 @@
       sb.innerHTML = `<span class="num" data-sb-time>${S().getNowTime()}</span><span class="sb-camera" aria-hidden="true"></span>
         <span class="sb-icons" aria-hidden="true">${off ? '<i class="bi bi-airplane-fill" data-sb-offline></i>' : '<i class="bi bi-reception-4"></i><i class="bi bi-wifi"></i>'}<i class="bi bi-battery-full" style="font-size:20px"></i></span>`;
     },
-    // Fit the 876 px tall frame into short desktop windows.
+    // Fit the device and presenter into the demo window.
     fitFrame() {
       const wrap = document.querySelector('.device-wrap');
       if (!wrap) return;
       if (global.matchMedia('(max-width: 700px)').matches) { wrap.style.removeProperty('--frame-scale'); return; }
-      const scale = Math.min(1, (global.innerHeight - 24) / 876);
-      wrap.style.setProperty('--frame-scale', String(Math.max(0.5, scale).toFixed(3)));
+      const device = document.getElementById('device');
+      const folded = !device.classList.contains('foldable');
+      const presenter = document.getElementById('presenter');
+      const availableWidth = global.innerWidth - 64 - (presenter.classList.contains('collapsed') ? 56 : 340);
+      const scale = Math.min(1, (global.innerHeight - 24) / device.offsetHeight,
+        folded ? 1 : availableWidth / device.offsetWidth);
+      wrap.style.setProperty('--frame-scale', String(Math.max(folded ? 0.5 : 0.35, scale).toFixed(3)));
     }
   };
   global.AppShell = AppShell;

@@ -45,6 +45,7 @@
   const scrollByHash = {};
   const navStack = [];           // in-app history, for the back button
   let goingBack = false;
+  const splitSelections = new Map();
 
   function allowedByPerm(perm, user) {
     if (!perm || !perm.length) return true;
@@ -143,8 +144,8 @@
       if (!roleOk || !allowedByPerm(base.perm, user)) { go(homeFor(user), { replace: true }); return; }
     }
 
-    // Keep today's and tomorrow's runs generated, as the admin does before every screen. Idempotent: writes only on change.
-    if (!opts.rerender) {
+    // Dispatch generates today's and tomorrow's runs. Management uses the read-only projections.
+    if (!opts.rerender && user?.role !== 'Management') {
       try { global.DailyTransportEngine.syncFutureRuns(); } catch (e) { console.error('Run sync failed', e); }
     }
 
@@ -251,6 +252,36 @@
     return (!m.route.roles || m.route.roles.includes(user.role)) && allowedByPerm(m.route.perm, user);
   }
 
+  function mountDetails(root, ctx, selector) {
+    const list = root.querySelector('.split-list');
+    const pane = root.querySelector('.split-detail');
+    const detail = pane.querySelector('[data-split-detail]');
+    const key = ctx.user.id + ctx.path;
+    const links = [...list.querySelectorAll(selector)];
+
+    function open(link) {
+      const hash = link.getAttribute('href');
+      if (!canOpen(hash)) return;
+      const [path, query] = hash.slice(1).split('?');
+      const { route, params } = match(path);
+      const detailCtx = { ...ctx, path, hash, params, query: new URLSearchParams(query || '') };
+      detail.innerHTML = route.render(detailCtx) || '';
+      detail.dataset.selection = hash;
+      route.mount?.(detail, detailCtx);
+      pane.classList.add('has-selection');
+      links.forEach(item => item.toggleAttribute('data-selected', item === link));
+      splitSelections.set(key, hash);
+    }
+
+    links.forEach(link => link.addEventListener('click', e => {
+      if (getComputedStyle(pane).display === 'none' || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      open(link);
+    }));
+    const selected = links.find(link => link.getAttribute('href') === splitSelections.get(key));
+    if (selected && getComputedStyle(pane).display !== 'none') open(selected);
+  }
+
   function rerender() { els.pillHost.innerHTML = ''; dispatch({ rerender: true }); }
 
   // Route list for the test tools: patterns without parameters that this user may open.
@@ -259,7 +290,7 @@
   }
 
   global.App = {
-    route, go, back, start, install, rerender, routesFor, tabsFor, homeFor, canOpen, ROLE_TABS,
+    route, go, back, start, install, rerender, routesFor, tabsFor, homeFor, canOpen, mountDetails, ROLE_TABS,
     get routes() { return routes.map(r => r.pattern); },
     get current() { return current; },
     markFormDirty(v = true) { formDirty = v; }

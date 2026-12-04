@@ -125,13 +125,22 @@
       sub: `${loc(j.start_location_id)} → ${loc(j.end_location_id)}`, chip: j.status, href: `#/pm/trip/${j.id}`, attrs: { 'data-pm-trip': j.id } });
   }
 
+  function dispatchLive() {
+    const today = day();
+    const vehicles = S().peek('vehicles').filter(v => !['Retired', 'Inactive'].includes(v.status)).map(v => O().getVehicleStatusAt(v.id));
+    const drivers = S().getAllDriversWithUsers().filter(d => d.account_status === 'Active').map(d => O().getDriverStatusAt(d.id));
+    const runs = global.DailyTransportEngine.getRunsBetween(today, today).filter(r => r.status !== 'Cancelled');
+    const trips = S().peek('jobs').filter(j => j.date === today && j.status !== 'Cancelled');
+    return { vehicles, drivers, runs, trips,
+      doneRuns: runs.filter(r => r.status === 'Completed').length,
+      nextRun: runs.filter(r => ['Assigned', 'Unassigned'].includes(r.status)).sort((a, b) => a.planned_start.localeCompare(b.planned_start))[0],
+      doneTrips: trips.filter(j => j.status === 'Completed').length, liveTrips: trips.filter(j => j.status === 'On Trip').length };
+  }
+
   function home() {
     const today = day();
     const tomorrow = V().addDaysToDate(today, 1);
-    const vehicles = S().peek('vehicles').filter(v => !['Retired', 'Inactive'].includes(v.status));
-    const drivers = S().getAllDriversWithUsers().filter(d => d.account_status === 'Active');
-    const runs = global.DailyTransportEngine.getRunsBetween(today, today).filter(r => r.status !== 'Cancelled');
-    const jobs = S().peek('jobs').filter(j => j.date === today);
+    const { vehicles, drivers, runs, liveTrips, doneRuns } = dispatchLive();
     const quick = [
       ['create_trips', 'New trip', 'plus-lg', createPath],
       ['approve_requests', `Approvals (${F().pmPendingRequests(F().me().id).length})`, 'inbox', '#/pm/requests'],
@@ -146,15 +155,15 @@
       return `href="${esc(adminLink(hash))}" target="_blank" rel="noopener"`;
     };
     const stats = [
-      ['Vehicles free now', `${vehicles.filter(v => O().getVehicleStatusAt(v.id).code === 'free').length} / ${vehicles.length}`, 'truck-front'],
-      ['Drivers free now', `${drivers.filter(d => ['free', 'on_call'].includes(O().getDriverStatusAt(d.id).code)).length} / ${drivers.length}`, 'person-badge'],
-      ['On the road', jobs.filter(j => j.status === 'On Trip').length, 'signpost-split'],
-      ['Runs done', `${runs.filter(r => r.status === 'Completed').length} / ${runs.length}`, 'bus-front']
+      ['Vehicles free now', `${vehicles.filter(st => st.code === 'free').length} / ${vehicles.length}`, 'truck-front'],
+      ['Drivers free now', `${drivers.filter(st => ['free', 'on_call'].includes(st.code)).length} / ${drivers.length}`, 'person-badge'],
+      ['On the road', liveTrips, 'signpost-split'],
+      ['Runs done', `${doneRuns} / ${runs.length}`, 'bus-front']
     ];
-    return `<div class="screen-pad pm-screen">
-      <div class="pm-grid">${stats.map(([label, value, icon]) => U().statTile({ label, value, icon })).join('')}</div>
+    return `<div class="screen-pad pm-screen home-grid">
+      <section class="pm-home-overview"><div class="pm-grid">${stats.map(([label, value, icon]) => U().statTile({ label, value, icon })).join('')}</div>
       ${quick.length ? `<div class="pm-grid pm-quick">${quick.map(([perm, label, icon, href], index) => `<a class="btn ${index === 0 && perm === 'create_trips' ? 'btn-primary' : 'btn-secondary'}" href="${href}">${U().icon(icon)}<span>${esc(label)}</span></a>`).join('')}</div>` : ''}
-      ${U().sectionTitle('Needs attention')}
+      </section><section class="pm-home-attention">${U().sectionTitle('Needs attention')}
       <div class="t-caption">Today and tomorrow</div>
       ${attention.length ? `<div class="card flush pm-attention">${attention.map(i => {
         const attr = action(i);
@@ -163,7 +172,7 @@
           <span><strong>${esc(i.title)}</strong><span class="t-caption">${esc(i.detail)}</span><span class="pm-action-label">${esc(attr.includes('target=') ? 'Open in admin panel' : i.action.label)}</span></span>
           ${U().icon('chevron-right')}
         </a>`;
-      }).join('')}</div>` : U().card(U().emptyState({ icon: 'check2-circle', text: 'Nothing needs attention today or tomorrow.' }))}
+      }).join('')}</div>` : U().card(U().emptyState({ icon: 'check2-circle', text: 'Nothing needs attention today or tomorrow.' }))}</section>
     </div>`;
   }
 
@@ -181,10 +190,13 @@
         ${allowed('create_trips') ? `<a class="btn btn-primary btn-block" href="${createPath}?date=${esc(date)}">${U().icon('plus-lg')}<span>New trip</span></a>` : ''}
         ${dayPicker(date, '#/pm/trips', { status })}
         ${U().select({ label: 'Status', name: 'trip_status', options: tripStatuses, value: status })}
-        ${jobs.length ? U().card(jobs.map(tripRow).join(''), { flush: true }) : U().card(U().emptyState({ icon: 'signpost-split', text: 'No trips match this day and status.' }))}
+        ${U().splitView(jobs.length ? U().card(jobs.map(tripRow).join(''), { flush: true }) :
+          U().card(U().emptyState({ icon: 'signpost-split', text: 'No trips match this day and status.' })),
+          'Trip details', jobs.length ? 'Select a trip.' : 'Choose a day or status with trips.')}
       </div>`;
     },
     mount: (root, ctx) => {
+      A().mountDetails(root, ctx, 'a[data-pm-trip]');
       wireDate(root, '#/pm/trips', { status: ctx.query.get('status') || 'All' });
       root.querySelector('[name="trip_status"]').addEventListener('change', e => A().go('#/pm/trips?' + new URLSearchParams({ date: ctx.query.get('date') || day(), status: e.target.value })));
     }
@@ -295,10 +307,12 @@
         sub: `${r.request_number} · ${S().getUserFullName(r.requester_id)}`, chip: r.status, href: `#/pm/request/${r.id}` }));
       return `<div class="screen-pad pm-screen">
         ${approve && mine ? U().segmented(segs, seg, { name: 'pm-requests', hrefFor: v => '#/pm/requests?seg=' + v }) : ''}
-        ${seg === 'mine' ? global.Requests.myRequestsContent(ctx, '#/pm/requests?seg=mine&status=') :
-          (rows.length ? U().card(rows.join(''), { flush: true }) : U().card(U().emptyState({ icon: 'inbox', text: 'No requests to approve.' })))}
+        ${U().splitView(seg === 'mine' ? global.Requests.myRequestsContent(ctx, '#/pm/requests?seg=mine&status=') :
+          (rows.length ? U().card(rows.join(''), { flush: true }) : U().card(U().emptyState({ icon: 'inbox', text: 'No requests to approve.' }))),
+          'Request details', 'Select a request.')}
       </div>`;
-    }
+    },
+    mount: (root, ctx) => A().mountDetails(root, ctx, 'a[href^="#/pm/request/"], a[href^="#/requests/"]')
   });
 
   function requestDetail(ctx) {
@@ -405,5 +419,5 @@
     }
   });
 
-  global.PMScreens = { resources, dayPicker, wireDate, tripRow, capacity, formatWeight, formatReason, errorBox, showError, resultError, reasonSheet, confirmRelease };
+  global.PMScreens = { dispatchLive, resources, dayPicker, wireDate, tripRow, capacity, formatWeight, formatReason, errorBox, showError, resultError, reasonSheet, confirmRelease };
 })(window);

@@ -4,7 +4,7 @@ A clickable HTML prototype of the MSPV Transport mobile app, for the client demo
 
 It has no backend. It reads and writes the **same browser data as the admin panel** (`localStorage['fdms_prototype_db_v2']`), so a tap on the phone shows in the admin panel within about a second, and the reverse.
 
-Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status S05.** Employees can see their transport and request a vehicle. Drivers can run staff runs and trips, capture proof of delivery, report delays and issues, enter odometer readings, use the trip sheet and work offline. Production managers can create and manage trips, review requests, check the fleet and chart, and release a driver from production. Management screens arrive in S06.
+Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status S06.** Employees can see their transport and request a vehicle. Drivers can run staff runs and trips, capture proof of delivery, report delays and issues, enter odometer readings, use the trip sheet and work offline. Production managers can create and manage trips, review requests, check the fleet and chart, and release a driver from production. Management can review live operations, use the view-only Fleet and Daily chart, and open four reports.
 
 ## Open it
 - From the file manager: open `app/index.html` in Chrome (the admin panel is `index.html` one folder up).
@@ -22,7 +22,7 @@ Open both side by side to see live sync.
 - **Open admin panel**, **Component catalog** (`#/catalog`).
 - **Reset to the sample data** (tap twice): restores the seed, logs every phone out and clears the offline outbox.
 - **Offline** (S04): this phone goes offline (airplane in the status bar, a grey bar). Driver taps are saved on the phone with their time and marked "Waiting to send"; the admin sees nothing until the switch goes off, then everything arrives with the original times. Tap the grey bar to see what is waiting.
-- **Foldable** (arrives in S06) is shown disabled.
+- **Foldable** switches between the 393 × 852 phone and a 720 × 860 unfolded frame. The switch survives reloads in the same app slot, like Offline. At 600 px of app width, Home uses two columns and Trips, PM Requests, Fleet, Daily chart and Alerts keep the list next to the selected detail.
 
 ## Logging in
 - **Email + password** on the login screen. Every app user's password is `Demo@123` until they change it in the app (Me → Change password, or Forgot password). Examples: `vinod.thomas@mspv.example`, `sudheesh.das@mspv.example`.
@@ -43,6 +43,7 @@ Open both side by side to see live sync.
 | Anil | USR-119 | Production manager, own REQ-0031 pending |
 | Jayesh M. | USR-118 | Production manager |
 | Benzine Sylvester | USR-120 | Management |
+| Srinivas | USR-121 | Management |
 
 ## Tabs per role
 Permissions from admin **Settings → Roles & permissions** decide the optional tabs, live.
@@ -54,7 +55,7 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | Production manager | Home · Trips · Requests (`approve_requests` or `request_vehicle`) · Fleet (`view_fleet_board`) · Me | `#/pm/home` |
 | Management | Home · Fleet (`view_fleet_board`) · Reports (`view_reports`) · Me | `#/mgmt/home` |
 
-## Routes (S05)
+## Routes (S06)
 | Route | Screen | Status |
 |---|---|---|
 | `#/login` | A01 Login | done |
@@ -82,11 +83,20 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | `#/pm/trips` (`?date=&status=`), `#/pm/trip/:id` | P02–P03 Trips, progress and POD, reassign and cancel | done |
 | `#/pm/trips/new` (`?step=`) | P04 Category, details, schedule, vehicle and driver, review | done |
 | `#/pm/requests` (`?seg=mine`), `#/pm/request/:id` | P05–P06 To approve, My requests, approval and rejection sheets | done |
-| `#/fleet/vehicles`, `#/fleet/drivers` | P07–P08 Live fleet status, issue links and part-time driver release | done for PMs |
-| `#/fleet/chart` (`?date=`) | P09 Daily chart, stop manifests, absences, Print / PDF and Share | done for PMs and permitted drivers |
+| `#/fleet/vehicles`, `#/fleet/drivers` | P07–P08 Live fleet status. PMs can open issue links and release part-time drivers. Management has view-only access. | done |
+| `#/fleet/chart` (`?date=`) | P09 Daily chart, stop manifests and absences. Print / PDF and Share are available to PMs and permitted drivers. | done |
 | (sheet) | P10 Release from production | done |
-| `#/mgmt/home`, `#/reports` | M01, M03 | placeholders until S06 |
+| `#/mgmt/home` | M01 Live dashboard, completed runs and punctuality, issue and document counts, weekly summary schedule | done |
+| `#/reports` | M03 Reports | done |
+| `#/reports/utilisation`, `#/reports/punctuality`, `#/reports/driver-activity`, `#/reports/trip-types` (`?from=&to=`) | M04–M07 Vehicle utilisation, punctuality, driver hours and trips by category | done |
 | `#/catalog` | X02 Component catalog | done (presenter only) |
+
+## Demo steps for Management (S06)
+
+1. Log in as **Benzine** or **Srinivas**. Home matches the admin's all-sites dashboard. Run punctuality counts completed runs using the last recorded stop delay from Fleet Board → Trip progress and the configured tolerance. Open issues uses Issues & service. The document count covers the dashboard's current documents with expiry alerts, including expired documents.
+2. Open **Fleet**, switch between Vehicles, Drivers and Chart, and expand a run to see its stops. **Me** shows personal transport and request options when both the role and user flags allow them.
+3. Reports default to the **seven calendar days ending on the demo date**. At reset this is **27 Nov–3 Dec 2026**. Set the admin report's From and To to the same dates, leave Vehicle, Driver, Site and Category on All, and set utilisation's Show by to **Vehicle**. Use the full admin reports for comparison. Home's run punctuality uses completed runs, while the Punctuality report counts reached stops.
+4. Turn on **Foldable** in the presenter. Tap a row in Trips, PM Requests, Fleet, Daily chart or Alerts to open it in the right pane. Toggle back to return to the phone frame.
 
 ## Demo steps for production managers (S05)
 
@@ -125,15 +135,19 @@ Keep the admin panel open next to the phone: every tap shows there within about 
 - `js/core/router.js`: `App.route(pattern, {title, tab, roles, perm, header, screen, render, mount})`, the role guard, tabs per role, back stack, scroll restore, re-render on data change, and the "Updated, tap to refresh" pill.
 - `js/core/ui.js`: the component kit (`UI.*`).
 - `js/core/presenter.js`, `js/core/boot.js`.
-- `js/screens/`: `shared.js` (login, forgot/change password, alerts, Me), `employee.js` (home), `transport.js` (My transport, not travelling), `requests.js` (request a vehicle, my requests, detail), `driver.js` (D01–D07), `vehicle.js` (D09–D11), `driver-day.js` (D12–D14), `pm.js` (P01–P03, P05–P06), `pm-trip-form.js` (P04), `fleet.js` (P07–P10), `management.js`, `catalog.js`.
+- `js/screens/`: `shared.js` (login, forgot/change password, alerts, Me), `employee.js` (home), `transport.js` (My transport, not travelling), `requests.js` (request a vehicle, my requests, detail), `driver.js` (D01–D07), `vehicle.js` (D09–D11), `driver-day.js` (D12–D14), `pm.js` (P01–P03, P05–P06), `pm-trip-form.js` (P04), `fleet.js` (P07–P10), `management.js` and `report-data.js` (M01–M07), `catalog.js`.
 - `../services/field-service.js`: every app action that writes data goes through `FieldService` (see `DATA_CONTRACT.md`).
 - `assets/fonts/`: Inter 400–800 (SIL OFL, `OFL.txt`). `assets/img/login-truck.png`: the designer's illustration.
 
 ## Checks
 From the project folder:
 ```
-node Deliverables/.app-verify/verify.mjs app --session S05
-node Deliverables/.app-verify/verify.mjs admin --session S05
+node Deliverables/.app-verify/verify.mjs app --session S06
+node Deliverables/.app-verify/verify.mjs app --session S06 --foldable
+node Deliverables/.app-verify/verify.mjs admin --session S06
+node Deliverables/.app-verify/flows/s06-a-reports-match.mjs
+node Deliverables/.app-verify/flows/s06-b-mgmt-readonly.mjs
+node Deliverables/.app-verify/flows/s06-c-foldable.mjs
 node Deliverables/.app-verify/flows/s05-a-approve-passenger.mjs
 node Deliverables/.app-verify/flows/s05-b-approve-goods.mjs
 node Deliverables/.app-verify/flows/s05-c-new-trip.mjs
@@ -163,4 +177,4 @@ node Deliverables/.app-verify/flows/s04-d-offline.mjs         # offline: odomete
 node Deliverables/.app-verify/flows/s04-e-sheet-hours.mjs     # trip sheet = admin trip sheet, print media + PDF, My hours, driver's own transport
 ```
 Run each flow in sequence. Each flow launches a fresh Chrome profile.
-Screenshots go to `Internal/mobile-shots/Sxx/`.
+Screenshots go to `Internal/mobile-shots/Sxx/`. The unfolded sweep saves the inner-screen captures in the session’s `foldable/` folder.

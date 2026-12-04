@@ -324,6 +324,8 @@
     </button>`;
   }
 
+  const alertSelections = new Map();
+
   global.App.route('/alerts', {
     title: 'Alerts', screen: 'A06', header: 'inner',
     render: (ctx) => {
@@ -336,10 +338,23 @@
       const group = (label, items) => (items.length ? `${U().sectionTitle(label)}<div class="card flush">${items.map(alertRow).join('')}</div>` : '');
       return `<div class="screen-pad">
         <div class="alerts-bar"><span class="t-label">${unread ? `${unread} unread` : 'All read'}</span>${unread ? U().btnText('Mark all read', { icon: 'check2-all', attrs: { 'data-mark-all': true } }) : ''}</div>
-        ${group('Today', today)}${group('Earlier', earlier)}
+        ${U().splitView(group('Today', today) + group('Earlier', earlier), 'Alert details', 'Select an alert.')}
       </div>`;
     },
     mount: (root, ctx) => {
+      const pane = root.querySelector('.split-detail');
+      const selected = alertSelections.get(ctx.user.id);
+      const delivery = selected && F().inbox(ctx.user.id).find(d => d.id === selected);
+      if (pane && delivery) {
+        const target = global.AppPush.hashFor(delivery, ctx.user);
+        const detail = pane.querySelector('[data-split-detail]');
+        detail.innerHTML = U().card(`<h2>${esc(delivery.title)}</h2>
+          <div class="t-caption">${esc(whenText(delivery.time))}</div><p>${esc(delivery.message)}</p>
+          ${target !== '#/alerts' ? U().listRow({ title: 'Open related item', href: target }) : ''}`);
+        detail.dataset.selection = delivery.id;
+        pane.classList.add('has-selection');
+        root.querySelectorAll('[data-delivery]').forEach(row => row.toggleAttribute('data-selected', row.dataset.delivery === selected));
+      }
       root.addEventListener('click', (e) => {
         if (e.target.closest('[data-mark-all]')) { F().markAllRead(ctx.user.id); global.App.rerender(); return; }
         const row = e.target.closest('[data-delivery]');
@@ -348,6 +363,11 @@
         if (!d) return;
         const target = global.AppPush.hashFor(d, ctx.user);
         F().markRead(d.id);
+        if (getComputedStyle(pane).display !== 'none') {
+          alertSelections.set(ctx.user.id, d.id);
+          global.App.rerender();
+          return;
+        }
         if (target === '#/alerts') global.App.rerender(); else global.App.go(target);
       });
     }
@@ -390,14 +410,14 @@
       if (u.role === 'Production Manager' && F().can('report_issues', u.id)) items.push({ icon: 'exclamation-triangle', title: 'Report a vehicle issue', href: '#/issue/new' });
       items.push({ icon: 'key', title: 'Change password', href: '#/change-password' });
       items.push({ icon: 'question-circle', title: 'Help', sub: 'Call or WhatsApp the administrator', attrs: { 'data-help': true } });
-      return `<div class="screen-pad">
-        ${U().card(`<div class="me-head">${U().avatar(fullName(u), { size: 'lg' })}
+      return `<div class="screen-pad me-grid">
+        <section>${U().card(`<div class="me-head">${U().avatar(fullName(u), { size: 'lg' })}
           <div style="min-width:0"><div class="me-name">${esc(fullName(u))}</div><div class="t-caption">${esc(u.role)}${u.designation && u.designation !== u.role ? ' · ' + esc(u.designation) : ''}</div></div></div>
           <div class="me-contact">${u.email ? `<div><i class="bi bi-envelope" aria-hidden="true"></i><span>${esc(u.email)}</span></div>` : ''}${u.phone ? `<div><i class="bi bi-telephone" aria-hidden="true"></i><span class="num">${esc(u.phone)}</span></div>` : ''}</div>
-          ${U().keyValue(profileFields(u))}`, { attrs: { 'data-profile': true } })}
-        <div class="card flush" style="margin-top:16px">${items.map(it => U().listRow({ icon: it.icon, title: it.title, sub: it.sub, href: it.href, attrs: it.attrs })).join('')}</div>
+          ${U().keyValue(profileFields(u))}`, { attrs: { 'data-profile': true } })}</section>
+        <section><div class="card flush me-menu">${items.map(it => U().listRow({ icon: it.icon, title: it.title, sub: it.sub, href: it.href, attrs: it.attrs })).join('')}</div>
         <div style="margin-top:16px">${U().btnSecondary('Log out', { icon: 'box-arrow-right', attrs: { 'data-logout': true } })}</div>
-        <p class="t-caption t-center" style="margin-top:16px">MSPV Transport · ${esc(APP_VERSION)}</p>
+        <p class="t-caption t-center" style="margin-top:16px">MSPV Transport · ${esc(APP_VERSION)}</p></section>
       </div>`;
     },
     mount: (root) => {

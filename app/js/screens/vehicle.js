@@ -136,7 +136,7 @@
       + (lic ? docRow('Your driving licence', `${lic.number} · ${lic.categories.join(', ')} · expires ${U().fullDate(lic.expiry_date)}`, lic.info) : '');
     return `<div class="screen-pad">
       ${picker}
-      <div class="card veh-card">
+      <div class="vehicle-grid"><section><div class="card veh-card">
         ${U().vehicleThumb(v, { size: 'lg' })}
         <div class="veh-top"><div><div class="veh-plate">${esc(v.registration_number)}</div><div class="veh-model">${esc(`${v.make} ${v.model}`)}</div></div>${statusChip}</div>
         <div class="ds-facts"><span>${U().icon(v.vehicle_class === 'Goods' ? 'box-seam' : 'people-fill')}${esc(v.vehicle_class)} · ${esc(v.vehicle_type)}</span><span>${U().icon('person-vcard')}${esc(vv.capacity)}</span><span>${U().icon('credit-card-2-front')}${esc(v.licence_category)} licence</span></div>
@@ -147,12 +147,12 @@
         <a class="btn btn-primary" href="#/issue/new?vehicle=${esc(v.id)}" data-report-issue>${U().icon('exclamation-triangle')}<span>Report an issue</span></a>
         ${U().btnSecondary('Odometer', { block: false, icon: 'speedometer2', attrs: { 'data-odo': vv.odometer.needsStart ? 'start' : (vv.odometer.needsEnd ? 'end' : 'view') } })}
       </div>
-      ${odometerCard(vv)}
-      ${U().sectionTitle(`Open issues${vv.issues.length ? ' (' + vv.issues.length + ')' : ''}`)}
+      ${odometerCard(vv)}</section>
+      <section>${U().sectionTitle(`Open issues${vv.issues.length ? ' (' + vv.issues.length + ')' : ''}`)}
       ${vv.issues.length ? `<div class="card flush">${vv.issues.map(issueItem).join('')}</div>` : U().card(`<div class="t-body" style="display:flex;gap:10px;align-items:center">${U().icon('check2-circle')}<span>No open issues on this vehicle.</span></div>`)}
       ${serviceCard(vv.service)}
       ${U().sectionTitle('Documents')}
-      <div class="card">${docs || '<p class="t-body" style="margin:0">No documents on record.</p>'}</div>
+      <div class="card">${docs || '<p class="t-body" style="margin:0">No documents on record.</p>'}</div></section></div>
     </div>`;
   }
 

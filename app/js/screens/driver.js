@@ -44,8 +44,9 @@
   }
 
   // The fixed big action is moved out of the screen root by the router, so it is wired here.
-  function wireBig(handler) {
-    const b = document.querySelector('#fixedAction [data-big-action] button');
+  function wireBig(handler, root = document) {
+    const b = root.querySelector('[data-big-action] button') ||
+      (root.closest?.('.split-detail') ? null : document.querySelector('#fixedAction [data-big-action] button'));
     if (b && !b.disabled) b.addEventListener('click', handler);
   }
 
@@ -384,9 +385,10 @@
     const t = F().driverToday(ctx.user.id);
     if (!t) return `<div class="screen-pad">${U().emptyState({ icon: 'person-x', text: 'Your driver profile was not found. Ask your administrator.' })}</div>`;
     const any = t.now || t.overdue.length || t.upNext.length || t.done.length;
-    let html = dutyCard(t);
-    if (global.DriverDay) html += global.DriverDay.onCallCards(ctx);
-    if (t.now) html += nowCard(t.now);
+    let main = dutyCard(t);
+    if (global.DriverDay) main += global.DriverDay.onCallCards(ctx);
+    if (t.now) main += nowCard(t.now);
+    let html = '';
     if (t.overdue.length) html += `${U().sectionTitle('Not started yet')}${note('warning', 'exclamation-triangle-fill', 'These were planned earlier today. Start them, or flag a problem so the office knows.')}<div class="card flush">${t.overdue.map(dutyRow).join('')}</div>`;
     if (t.upNext.length) html += `${U().sectionTitle('Up next')}<div class="card flush">${t.upNext.map(dutyRow).join('')}</div>`;
     if (!any) html += `${U().sectionTitle('Today')}${U().card(U().emptyState({ icon: 'calendar-check', text: 'No runs or trips for you today.' }), { flush: true })}`;
@@ -399,7 +401,7 @@
     html += tomorrowRow(t);
     html += `<div class="card flush" style="margin-top:12px">${U().listRow({ icon: 'file-earmark-text', title: 'Daily trip sheet', sub: 'Your day on one page: print or share', href: '#/driver/sheet' })}</div>`;
     const big = t.now ? bigFor(t.now.next) : '';
-    return `<div class="screen-pad home-pad">${html}</div>${big}`;
+    return `<div class="screen-pad home-pad home-grid"><section>${main}</section><section>${html}</section></div>${big}`;
   }
 
   function wireNow(ctx) {
@@ -431,10 +433,11 @@
         : U().emptyState({ icon: 'signpost-split', text: SEG_EMPTY[seg] });
       return `<div class="screen-pad">
         ${U().segmented(SEGS, seg, { name: 'trips', hrefFor: (v) => `#/driver/trips?seg=${v}` })}
-        ${list}
-        ${seg === 'later' && items ? '<p class="t-caption t-center" style="margin:12px 0 0">Runs not generated yet follow the timetable and may still change.</p>' : ''}
+        ${U().splitView(list + (seg === 'later' && items ? '<p class="t-caption t-center" style="margin:12px 0 0">Runs not generated yet follow the timetable and may still change.</p>' : ''),
+          'Run or trip details', items ? 'Select a run or trip.' : SEG_EMPTY[seg])}
       </div>`;
-    }
+    },
+    mount: (root, ctx) => global.App.mountDetails(root, ctx, 'a.duty-row')
   });
 
   // ------------------------------------------------------------------ D03 Run
@@ -500,7 +503,7 @@
         if (e.target.closest('[data-delay]')) { once(async () => openDelay('run', id)); return; }
         if (e.target.closest('[data-flag]')) once(async () => openFlag('run', id));
       });
-      wireBig(() => once(() => runAction(id)));
+      wireBig(() => once(() => runAction(id)), root);
     }
   });
 
@@ -607,7 +610,7 @@
         if (e.target.closest('[data-finish-now]')) { once(() => finishFlow(F().tripView(id))); return; }
         if (e.target.closest('[data-flag]')) once(async () => openFlag('trip', id));
       });
-      wireBig(() => once(() => tripAction(id)));
+      wireBig(() => once(() => tripAction(id)), root);
     }
   });
 
