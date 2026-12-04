@@ -194,3 +194,8 @@ The mobile app prototype lives in `app/` and shares this panel's browser data (`
 - **New event keys** (no template; default channel Push): `issue_reported`, `oncall_unavailable`, `oncall_available`.
 - No admin page, component or `app.js` changed. No new collection. Seed version unchanged (3.1.0).
 - **What this panel does not show yet** (for the real build): issue photos (`photo_urls`) and odometer photos; on-call availability outside the inbox (the On-call roster, the gap check and "Use on-call driver" on an emergency trip do not read `driverAvailabilityLogs`, so they could still pick a driver who said he is not available).
+
+### S05 (04 Dec 2026)
+- **`services/field-service.js`** adds the production manager actions for create, reassign, cancel, approve, reject and release, plus resource and chart reads. The mobile app loads this service. It mirrors the admin trip form's vehicle evaluation and calls the existing `OpsService.findConflicts`, `suggestDrivers`, `getOnCallAt`, `logCallout`, `createRelease` and `notifyEvent`. The admin's picker logic stays in its pages.
+- Dispatch actions use the existing jobs, pickup points, tasks, trip status logs, requests, production releases, call-outs, and notifications. Emergency displacement uses the same job and run states as the admin. Release and call-out rows show the mobile PM as the actor. There are no schema or seed changes.
+- The app sends `request_rejected` to the requester after a PM rejection and `trip_changed` to a replaced driver after PM reassignment. Both use existing event keys. App deliveries include related record IDs.

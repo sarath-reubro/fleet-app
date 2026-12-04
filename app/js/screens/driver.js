@@ -352,7 +352,7 @@
     const nextLine = started && d.nextPlace ? `<div class="nc-next">${U().icon('geo-alt-fill')}<span>Next: <b>${esc(d.nextPlace)}</b></span></div>` : '';
     const phase = d.phase ? `<div class="nc-next">${U().icon(d.phase === 'Waiting' ? 'hourglass-split' : 'arrow-return-left')}<span>${d.phase === 'Waiting' ? 'Waiting at the destination' : 'Returning'}</span></div>` : '';
     return `${U().sectionTitle(label)}
-      <a class="card now-card${d.emergency ? ' emergency' : ''}" href="${esc(d.href)}" data-now="${esc(d.id)}">
+      <a class="card now-card${d.emergency ? ' is-emergency' : ''}" href="${esc(d.href)}" data-now="${esc(d.id)}">
         <div class="nc-top"><span class="nc-kind">${U().icon(d.icon)}<span>${esc(kind)} · ${esc(d.ref)}</span></span><span class="nc-chips">${waitChip(d.kind, d.id)}${d.emergency ? U().chip('Emergency', { tone: 'danger' }) : ''}${U().chip(d.status)}</span></div>
         <div class="nc-time num">${esc(d.startText)}<span class="nc-end">${d.endText ? '–' + esc(d.endText) : ''}${d.revised ? ' (new end)' : ''}</span>${d.start < 0 ? '<span class="nc-end"> · yesterday</span>' : ''}</div>
         <div class="nc-title">${esc(d.title)}</div>

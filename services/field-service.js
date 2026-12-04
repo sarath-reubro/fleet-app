@@ -5,7 +5,7 @@
   // Every app action that writes data goes through this file, so DATA_CONTRACT.md has one place to follow.
   // S01: session-independent helpers. S02: account (login, passwords), not travelling, vehicle requests, my transport.
   // S03: the driver's day, runs and trip sheets (start, reached, job done, POD, waiting/returning, finish, delays, flags).
-  // S04: vehicle, odometer, vehicle issues, on-call availability, the daily trip sheet and hours. PM actions (S05) arrive later.
+  // S04: vehicle, odometer, vehicle issues, on-call availability, the daily trip sheet and hours. S05: production manager trips, requests, releases and the chart.
   // The admin panel does not load this file.
 
   const S = () => global.StorageService;
@@ -1415,6 +1415,398 @@
     return { driver: S().getDriverWithUser(d.id), partTime: S().isPartTime(d), window: `${d.duty_start}–${d.duty_end}`, today: O().getDriverDaySummary(d.id, ref), week: O().getDriverRangeSummary(d.id, monday, ref), from: monday, to: ref };
   }
 
+  // ================================================================== S05 Production manager
+  const PM_DESTINATIONS = ['Complete at Destination', 'Wait at Destination', 'Return to Base'];
+  const PM_PASSENGER_STOPS = ['Start', 'Arrival', 'Pickup', 'Drop-off', 'Pickup & Drop-off', 'End'];
+  const PM_GOODS_STOPS = ['Start', 'Arrival', 'Collection', 'Delivery', 'Task', 'End'];
+  const pmCan = perm => me()?.role === 'Production Manager' && can(perm);
+  const pmActor = () => nameOf(global.AuthService.getCurrentAdmin());
+  const pmWeight = items => (items || []).reduce((sum, item) => sum + (Number(item.weight_kg) || 0), 0);
+  const tripRef = job => job.trip_number || job.job_number;
+
+  // jobs.js uses an overnight window for the trip form. The request dialog requires an explicit later end date.
+  function pmTripWindow(start, end, approval = false) {
+    const date = (start || '').slice(0, 10);
+    const s = tmin((start || '').slice(11, 16));
+    const e = tmin((end || '').slice(11, 16));
+    if (s === null || e === null) return { date, start: null, end: null };
+    const endMin = e + S().daysBetween(date, end.slice(0, 10) || date) * 1440;
+    return { date, start: s, end: !approval && endMin <= s ? endMin + 1440 : endMin };
+  }
+
+  function pmTripDates(form) {
+    const { trip_date: date, start_time: start, end_time: end } = form;
+    if (!date || !start || !end) return { start: '', end: '' };
+    const endDate = end < start ? V().addDaysToDate(date, 1) : date;
+    return { start: date + 'T' + start, end: endDate + 'T' + end };
+  }
+
+  function pmConflicts(vehicleId, driverId, start, end, excludeIds = []) {
+    return O().findConflicts({ vehicleId, driverId, ...pmTripWindow(start, end), excludeIds }).map(c => ({
+      ...c, ref: c.kind === 'run' ? `${c.title} (${c.window})` : c.ref
+    }));
+  }
+
+  // Mirrors TripSheetHelpers.evaluateVehicleForTrip. Admin approvals show all vehicles, disabling unsuitable ones.
+  function pmResources({ start, end, classification, passengers, weight, vehicleId, priority, mode = 'create', job }) {
+    const excludeIds = job ? [job.id] : [];
+    const emergency = mode === 'create' && priority === 'Emergency';
+    const vehicles = S().peek('vehicles')
+      .filter(v => mode !== 'create' || (v.vehicle_class || 'Passenger') === classification)
+      .map(vehicle => {
+        const reasons = [...S().getVehicleEligibility(vehicle.id).reasons];
+        const vClass = vehicle.vehicle_class || 'Passenger';
+        if (vClass !== classification) reasons.push(`Class mismatch (${vClass})`);
+        if (classification === 'Passenger' && passengers > 0 && vehicle.passenger_capacity < passengers) {
+          reasons.push(`Insufficient seating capacity (${vehicle.passenger_capacity} < ${passengers} pax)`);
+        }
+        if (classification === 'Goods' && weight > 0 && vehicle.load_capacity_kg && vehicle.load_capacity_kg < weight) {
+          reasons.push(`Overloaded (${weight} kg > ${vehicle.load_capacity_kg} kg)`);
+        }
+        pmConflicts(vehicle.id, null, start, end, excludeIds).forEach(c => reasons.push(`Booked on ${c.ref}`));
+        return { vehicle, reasons, selectable: !reasons.length || emergency || (mode === 'reassign' && job.vehicle_id === vehicle.id) };
+      });
+    // The admin Reassign dialog evaluates drivers against the trip's original vehicle throughout the dialog.
+    const licenceVehicleId = mode === 'reassign' ? job.vehicle_id : vehicleId;
+    const licence = S().getById('vehicles', licenceVehicleId)?.licence_category || null;
+    const window = pmTripWindow(start, end, mode === 'approval');
+    if (job?.date) window.date = job.date;
+    const drivers = O().suggestDrivers({ ...window, licence, vehicleId: licenceVehicleId, excludeIds, emergency })
+      .map(d => ({ ...d, selectable: d.ok || (emergency && d.reasons.every(r => /^Busy/.test(r))) || (mode === 'reassign' && job.driver_id === d.driver.id) }));
+    const roster = emergency ? O().getOnCallAt(window.date, window.start || 0)[0] || null : null;
+    return { vehicles, drivers, roster };
+  }
+
+  function pmPendingRequests(userId) {
+    return S().peek('vehicleRequests').filter(r => r.status === 'Pending' && !r.linked_job_id && r.requester_id !== userId)
+      .sort((a, b) => String(a.requested_start).localeCompare(String(b.requested_start)));
+  }
+
+  function nextTripNumber() {
+    const max = S().peek('jobs').reduce((n, j) => {
+      const match = String(j.trip_number || '').match(/^TRP-(\d+)$/);
+      return match ? Math.max(n, Number(match[1])) : n;
+    }, 1000);
+    return `TRP-${max + 1}`;
+  }
+
+  function pmTripOptions(form) {
+    const category = S().getById('tripTypes', form.trip_type_id);
+    const dates = pmTripDates(form);
+    return pmResources({ ...dates, classification: category?.classification || 'Passenger', passengers: Number(form.passenger_count || 1),
+      weight: pmWeight(form.goods_items), vehicleId: form.vehicle_id, priority: form.priority });
+  }
+
+  function pmReassignOptions(job) {
+    return pmResources({ start: job.planned_start, end: job.expected_end, classification: job.vehicle_class || 'Passenger',
+      passengers: job.passenger_count || 0, weight: job.total_weight_kg || 0, mode: 'reassign', job });
+  }
+
+  function pmApprovalOptions(request, form) {
+    const category = S().getById('tripTypes', request.trip_type_id);
+    return pmResources({ ...form, classification: category?.classification || 'Passenger', passengers: Number(form.passengers || 1),
+      weight: pmWeight(request.goods_items), mode: 'approval' });
+  }
+
+  function validateTripDetails(form, category) {
+    if (!category || category.status === 'Inactive') return fail('Choose a trip category.', 'trip_type_id');
+    const goods = category.classification === 'Goods';
+    if (!goods && !(Number(form.passenger_count) >= 1)) return fail('Number of passengers is required for Passenger trips.', 'passenger_count');
+    if (goods && !form.goods_items?.length) return fail('Add a material item.', 'goods_items');
+    if (goods) {
+      for (const [i, item] of form.goods_items.entries()) {
+        if (!norm(item.material)) return fail('Enter a material.', `goods_${i}_material`);
+        if (item.material === 'Other' && !norm(item.custom_material)) return fail('Enter the material name.', `goods_${i}_custom_material`);
+        if (!(Number(item.quantity) > 0)) return fail('Enter a quantity greater than zero.', `goods_${i}_quantity`);
+        if (!item.unit) return fail('Choose a unit.', `goods_${i}_unit`);
+        if (Number(item.weight_kg) < 0) return fail('Enter a weight of zero or more.', `goods_${i}_weight_kg`);
+      }
+    }
+    const activities = goods ? PM_GOODS_STOPS : PM_PASSENGER_STOPS;
+    if ((form.stops || []).some(s => !S().getById('locations', s.location_id) || !activities.includes(s.activity))) {
+      return fail('Choose a location and activity for each stop.', 'stops');
+    }
+    return { ok: true };
+  }
+
+  function validateTripSchedule(form) {
+    if (!form.trip_date) return fail('Enter the trip date.', 'trip_date');
+    if (!form.start_time) return fail('Enter the start time.', 'start_time');
+    if (!form.end_time) return fail('Enter the expected end time.', 'end_time');
+    if (!S().getById('locations', form.start_location_id)) return fail('Choose the start location.', 'start_location_id');
+    if (!S().getById('locations', form.end_location_id)) return fail('Choose the destination.', 'end_location_id');
+    if (!PM_DESTINATIONS.includes(form.destination_action)) return fail('Choose the destination action.', 'destination_action');
+    if (form.destination_action === 'Return to Base' && !S().getById('locations', form.return_location_id)) {
+      return fail('Choose where the driver should return.', 'return_location_id');
+    }
+    return { ok: true };
+  }
+
+  function validateTripAssignment(form) {
+    const { start, end } = pmTripDates(form);
+    const options = pmTripOptions(form);
+    const vehicle = options.vehicles.find(v => v.vehicle.id === form.vehicle_id);
+    const driver = options.drivers.find(d => d.driver.id === form.driver_id);
+    if (!vehicle || !driver) return fail('Choose a vehicle and driver.', 'assignment');
+    const conflicts = pmConflicts(form.vehicle_id, form.driver_id, start, end);
+    const conflictText = conflicts.map(c => `${c.ref} (${c.resource.toLowerCase()})`).join(', ');
+    const emergency = form.priority === 'Emergency';
+    if (conflicts.length && !emergency) {
+      return fail(`Busy at this time: ${conflictText}. Choose another driver, vehicle or time, or set the priority to Emergency.`, 'assignment');
+    }
+    const runVehicle = conflicts.find(c => c.kind === 'run' && c.resource === 'Vehicle');
+    if (runVehicle) return fail(`The vehicle is on the staff run ${runVehicle.ref}. Choose another vehicle; staff runs keep their vehicle.`, 'assignment');
+    // The admin emergency picker enables every vehicle in the selected class, but capacity still blocks saving.
+    const capacity = vehicle.reasons.find(r => /^(Insufficient seating capacity|Overloaded)/.test(r));
+    if (capacity) return fail(capacity, 'assignment');
+    if (!vehicle.selectable) return fail(vehicle.reasons.join(', '), 'assignment');
+    if (!driver.selectable) return fail(driver.reasons.join('; '), 'assignment');
+    return { ok: true, driver, conflicts, conflictText };
+  }
+
+  function releaseDriver(driverId, from, to, jobId, { directCreation = false } = {}) {
+    if (!pmCan('release_drivers')) return fail('You do not have permission to release drivers.');
+    const job = S().getById('jobs', jobId);
+    const driver = S().getDriverWithUser(driverId);
+    if (!job || !ACTIVE(job.status) || job.driver_id !== driverId || !driver || !S().isPartTime(driver) ||
+        from !== (job.planned_start || '').slice(11, 16) || to !== (job.expected_end || '').slice(11, 16)) {
+      return fail('Choose the part-time driver and the times on an active trip.');
+    }
+    const existing = S().peek('driverReleases').find(r => r.job_id === jobId && r.driver_id === driverId && r.status !== 'Cancelled');
+    if (existing) return { ok: true, release: existing, already: true };
+    const window = pmTripWindow(job.planned_start, job.expected_end);
+    if (!O().suggestDrivers({ ...window, excludeIds: [jobId] }).find(d => d.driver.id === driverId)?.needsRelease) {
+      return fail('This driver does not need a production release for this trip.');
+    }
+    return S().batch(() => {
+      const reason = directCreation ? `${S().getTripTypeName(job.trip_type_id)} ${tripRef(job)}` : `Trip ${tripRef(job)}`;
+      const release = O().createRelease(driverId, job.date, from, to, reason, jobId);
+      LOG('Trip Sheet', 'Release', `Released ${driver.full_name} from production for ${tripRef(job)}`, 'job', jobId, []);
+      return { ok: true, release };
+    });
+  }
+
+  function checkRelease(pick, form) {
+    if (!pick.needsRelease) return null;
+    if (!pmCan('release_drivers')) return fail('You do not have permission to release this driver from production.', 'assignment');
+    return form.confirmRelease ? null : fail('Confirm the release from production.', 'release');
+  }
+
+  function createTrip(form, opts) {
+    if (!pmCan('create_trips')) return fail('You do not have permission to create trips.');
+    const category = S().getById('tripTypes', form.trip_type_id);
+    const details = validateTripDetails(form, category);
+    if (!details.ok) return details;
+    const schedule = validateTripSchedule(form);
+    if (!schedule.ok) return schedule;
+    const assignment = validateTripAssignment(form);
+    if (!assignment.ok) return assignment;
+    const releaseError = checkRelease(assignment.driver, form);
+    if (releaseError) return releaseError;
+    const emergencyReason = norm(form.emergencyReason);
+    // Recheck the exact duties confirmed in the sheet if another operator changed assignments.
+    if (assignment.conflicts.length && (!emergencyReason || form.confirmedConflicts !== assignment.conflictText)) {
+      return fail('Confirm the emergency reason and the affected duties.', 'emergency');
+    }
+
+    const goods = category.classification === 'Goods';
+    const airport = /airport/i.test(category.name) || (category.extra_fields || []).includes('flight_details');
+    const dates = pmTripDates(form);
+    const at = atOf(opts);
+    const actor = pmActor();
+    const number = nextTripNumber();
+    const driverName = assignment.driver.driver.full_name;
+    return S().batch(() => {
+      const jobs = assignment.conflicts.filter(c => c.kind === 'trip');
+      jobs.forEach(c => {
+        S().update('jobs', c.id, { status: 'Pending Assignment', driver_id: null, vehicle_id: null });
+        tripLog(c.id, `Displaced by Emergency Trip (${actor}) — returned to Pending Assignment`, at);
+      });
+      assignment.conflicts.filter(c => c.kind === 'run' && c.resource === 'Driver').forEach(c => {
+        const run = c.is_projected ? E().materializeProjectedRun(c.id) : S().getById('dailyTransportRuns', c.id);
+        if (!run) return;
+        const history = [...(run.assignment_history || []), { id: `DAH-${Date.now()}`, type: 'Emergency', from_driver_id: run.driver_id, to_driver_id: null,
+          reason: `Driver taken for an emergency trip: ${emergencyReason}`, changed_by: actor, changed_at: at.stamp }];
+        S().update('dailyTransportRuns', run.id, { driver_id: null, status: 'Unassigned', driver_reason: `${S().getDriverName(run.driver_id)} was taken for an emergency trip`,
+          assignment_history: history, overrides: { ...(run.overrides || {}), driver: true } });
+      });
+      const job = S().create('jobs', {
+        trip_type_id: category.id, vehicle_class: category.classification, priority: form.priority === 'Emergency' ? 'Emergency' : 'Normal',
+        source_type: 'Direct Job', vehicle_request_id: null, repeat_series_id: null, date: form.trip_date,
+        planned_start: dates.start, expected_end: dates.end, vehicle_id: form.vehicle_id, driver_id: form.driver_id,
+        passenger_count: goods ? 0 : Number(form.passenger_count || 1), passenger_name: goods ? '' : norm(form.passenger_name),
+        contact_number: goods ? '' : norm(form.contact_number), flight_number: !goods && airport ? norm(form.flight_number) : '',
+        flight_datetime: !goods && airport ? (form.flight_datetime || '') : '', goods_items: goods ? form.goods_items : [], total_weight_kg: goods ? pmWeight(form.goods_items) : 0,
+        start_location_id: form.start_location_id, end_location_id: form.end_location_id, destination_action: form.destination_action,
+        return_location_id: form.destination_action === 'Return to Base' ? form.return_location_id : null, instructions: norm(form.instructions),
+        attachment: form.attachment || '', status: 'Assigned', job_number: number, trip_number: number,
+        revised_end: null, actual_start: null, actual_end: null, created_by: actor, cancel_reason: ''
+      }, 'JOB');
+      tripLog(job.id, `Trip Assigned by ${actor} (${driverName})`, at);
+      (form.stops || []).forEach((s, index) => {
+        const point = { job_id: job.id, sequence: index + 1, location_id: s.location_id };
+        if (['Pickup', 'Start', 'Arrival', 'Pickup & Drop-off'].includes(s.activity)) {
+          S().create('jobPickupPoints', { ...point, instructions: s.description || s.activity, planned_time: s.planned_time || form.start_time, reached_at: null, status: 'Pending' }, 'JPP');
+        } else {
+          S().create('jobTasks', { ...point, description: s.description || s.activity, instructions: s.activity, planned_time: s.planned_time || form.end_time,
+            reached_at: null, completed_at: null, status: 'Pending' }, 'JTK');
+        }
+      });
+      if (assignment.driver.needsRelease) releaseDriver(job.driver_id, form.start_time, form.end_time, job.id, { directCreation: true });
+      const related = { type: 'job', id: job.id };
+      const recipient = { driver_id: job.driver_id };
+      if (job.priority === 'Emergency') {
+        const roster = O().getDriverOnCallAt(job.driver_id, job.date, tmin(form.start_time));
+        if (roster) O().logCallout({ rosterId: roster.id, driverId: job.driver_id, vehicleId: job.vehicle_id, date: job.date,
+          time: form.start_time, jobId: job.id, reason: job.instructions || category.name });
+        O().notifyEvent('emergency_trip', recipient, `EMERGENCY ${number}`, `EMERGENCY ${number}: ${S().getLocationName(job.start_location_id)} to ${S().getLocationName(job.end_location_id)} at ${form.start_time}.`, related);
+      } else {
+        O().notifyEvent('trip_assigned', recipient, `Trip ${number}`, `${number}: ${category.name} on ${V().formatDayShort(job.date)} at ${form.start_time}. Pick up at ${S().getLocationName(job.start_location_id)}.`, related);
+      }
+      global.NotificationService.notify('Trip Assigned', `1 trip(s) (${category.name}) assigned to ${driverName}.`, 'job', job.id);
+      LOG('Trip Sheet', 'Create', `Created 1 ${category.name} trip(s)`, 'job', job.id, []);
+      return { ok: true, job };
+    });
+  }
+
+  function reassignTrip(jobId, form, opts) {
+    if (!pmCan('create_trips')) return fail('You do not have permission to reassign trips.');
+    const job = S().getById('jobs', jobId);
+    if (!job || !ACTIVE(job.status)) return fail('This trip can no longer be reassigned.');
+    if (form.originalVehicle !== job.vehicle_id || form.originalDriver !== job.driver_id) return fail('The trip assignment changed. Close this sheet and try again.');
+    const reason = norm(form.reason);
+    if (!reason) return fail('Enter a reassignment reason.', 'reason');
+    if (job.status === 'On Trip' && job.driver_id !== form.driverId) return fail('This trip is on the road. Record the change in the trip log instead of reassigning.');
+    const options = pmReassignOptions(job);
+    const vehicle = options.vehicles.find(v => v.vehicle.id === form.vehicleId);
+    const pick = options.drivers.find(d => d.driver.id === form.driverId);
+    if (!vehicle?.selectable || !pick?.selectable) return fail('Choose an available vehicle and driver.');
+    const releaseError = checkRelease(pick, form);
+    if (releaseError) return releaseError;
+    const number = tripRef(job);
+    const related = { type: 'job', id: jobId };
+    return S().batch(() => {
+      const updated = S().update('jobs', jobId, { vehicle_id: form.vehicleId, driver_id: form.driverId, status: job.status === 'On Trip' ? 'On Trip' : 'Assigned' });
+      if (pick.needsRelease) releaseDriver(form.driverId, (job.planned_start || '').slice(11, 16), (job.expected_end || '').slice(11, 16), jobId);
+      if (job.driver_id && job.driver_id !== form.driverId) {
+        O().notifyEvent('trip_changed', { driver_id: job.driver_id }, `${number} reassigned`, `${number} was reassigned: ${reason}`, related);
+      }
+      O().notifyEvent('trip_assigned', { driver_id: form.driverId }, `Trip ${number}`,
+        `${number} (${S().getTripTypeName(job.trip_type_id)}) on ${V().formatDayShort(job.date)} at ${(job.planned_start || '').slice(11, 16)} is assigned to you.`, related);
+      tripLog(jobId, `Reassigned by ${pmActor()} to ${pick.driver.full_name} / ${S().getVehicleFullLabel(form.vehicleId)}: ${reason}`, atOf(opts));
+      global.NotificationService.notify('Trip Assigned', `${number} reassigned to ${pick.driver.full_name}.`, 'job', jobId);
+      LOG('Trip Sheet', 'Reassign', `Reassigned ${number}: ${reason}`, 'job', jobId, []);
+      return { ok: true, job: updated };
+    });
+  }
+
+  function cancelTrip(jobId, reason, opts) {
+    if (!pmCan('create_trips')) return fail('You do not have permission to cancel trips.');
+    const job = S().getById('jobs', jobId);
+    if (!job || !ACTIVE(job.status) || job.status === 'On Trip') return fail('This trip can no longer be cancelled.');
+    const why = norm(reason);
+    if (!why) return fail('Enter a cancellation reason.', 'reason');
+    const number = tripRef(job);
+    return S().batch(() => {
+      const updated = S().update('jobs', jobId, { status: 'Cancelled', cancel_reason: why });
+      tripLog(jobId, `Cancelled by ${pmActor()}: ${why}`, atOf(opts));
+      if (job.driver_id) O().notifyEvent('trip_cancelled', { driver_id: job.driver_id }, `${number} cancelled`,
+        `${number} on ${V().formatDayShort(job.date)} is cancelled: ${why}`, { type: 'job', id: jobId });
+      LOG('Trip Sheet', 'Cancel', `Cancelled ${number}: ${why}`, 'job', jobId, []);
+      return { ok: true, job: updated };
+    });
+  }
+
+  function reviewableRequest(requestId) {
+    if (!pmCan('approve_requests')) return fail('You do not have permission to review requests.');
+    const request = S().getById('vehicleRequests', requestId);
+    if (!request || request.status !== 'Pending' || request.linked_job_id) return fail('This request has already been processed.');
+    if (request.requester_id === currentUserId()) return fail('Waiting for another approver.');
+    return { ok: true, request };
+  }
+
+  function approveRequest(requestId, form, opts) {
+    const result = reviewableRequest(requestId);
+    if (!result.ok) return result;
+    const { request } = result;
+    const { start, end, vehicleId, driverId } = form;
+    if (!start || !end || !vehicleId || !driverId || end <= start) return fail('Confirmed start, valid expected end, vehicle, and driver are required.');
+    const conflicts = pmConflicts(vehicleId, driverId, start, end);
+    if (conflicts.length) return fail(`Conflict detected: ${conflicts.map(c => `${c.ref} (${c.resource})`).join(', ')}.`);
+    const options = pmApprovalOptions(request, form);
+    const vehicle = options.vehicles.find(v => v.vehicle.id === vehicleId);
+    const pick = options.drivers.find(d => d.driver.id === driverId);
+    if (!vehicle?.selectable || !pick?.selectable) return fail('Choose an eligible vehicle and driver.');
+    const releaseError = checkRelease(pick, form);
+    if (releaseError) return releaseError;
+
+    const category = S().getById('tripTypes', request.trip_type_id);
+    const classification = category?.classification || 'Passenger';
+    const employee = S().getById('users', request.requester_id);
+    const actor = pmActor();
+    const at = atOf(opts);
+    const number = nextTripNumber();
+    const driver = pick.driver;
+    const v = vehicle.vehicle;
+    return S().batch(() => {
+      const job = S().create('jobs', {
+        job_number: number, trip_number: number, trip_type_id: request.trip_type_id, vehicle_class: classification,
+        priority: category?.default_priority || 'Normal', source_type: 'Vehicle Request', vehicle_request_id: request.id,
+        date: start.slice(0, 10), planned_start: start, expected_end: end, revised_end: null, actual_start: null, actual_end: null,
+        vehicle_id: vehicleId, driver_id: driverId, passenger_count: classification === 'Goods' ? 0 : Number(form.passengers || 1),
+        goods_items: request.goods_items || [], total_weight_kg: pmWeight(request.goods_items),
+        passenger_name: nameOf(employee), contact_number: employee?.phone || '', flight_number: /airport/i.test(category?.name || '') ? norm(form.flightNumber) : '',
+        start_location_id: request.pickup_location_id, end_location_id: request.drop_location_id, destination_action: 'Complete at Destination', return_location_id: null,
+        instructions: request.instructions || request.purpose || '', attachment: '', status: 'Assigned', created_by: actor, cancel_reason: ''
+      }, 'JOB');
+      tripLog(job.id, `Trip created & assigned via Vehicle Request ${request.request_number} approval by ${actor}`, at);
+      const reviewed = S().update('vehicleRequests', request.id, { status: 'Approved', reviewed_by: actor, reviewed_at: at.stamp,
+        approval_remarks: norm(form.remarks) || 'Approved by Admin', linked_job_id: job.id });
+      global.NotificationService.notify('Vehicle request approved', `${request.request_number} approved by ${actor}. Linked trip ${number} created.`, 'vehicleRequest', request.id);
+      global.NotificationService.notify('Trip Assigned', `${number} assigned to ${driver.full_name}.`, 'job', job.id);
+      O().notifyEvent('request_approved', { user_id: request.requester_id }, `Request ${request.request_number} approved`,
+        `Your request ${request.request_number} is approved. Driver ${driver.full_name} (${driver.phone || ''}), vehicle ${v.registration_number} ${v.make} ${v.model}. You can share these details with your guest.`, { type: 'vehicleRequest', id: request.id });
+      O().notifyEvent('trip_assigned', { driver_id: driverId }, `Trip ${number}`,
+        `${number}: ${category?.name || 'Trip'} on ${V().formatDayShort(job.date)} at ${start.slice(11, 16)}.`, { type: 'job', id: job.id });
+      if (pick.needsRelease) releaseDriver(driverId, start.slice(11, 16), end.slice(11, 16), job.id);
+      LOG('Vehicle Requests', 'Approve', `Approved ${request.request_number} and created trip ${number}`, 'vehicleRequest', request.id, [
+        { field: 'Status', previous: 'Pending', updated: 'Approved' }, { field: 'Linked Trip', previous: '—', updated: number }
+      ]);
+      return { ok: true, request: reviewed, job };
+    });
+  }
+
+  function rejectRequest(requestId, reason, opts) {
+    const result = reviewableRequest(requestId);
+    if (!result.ok) return result;
+    const why = norm(reason);
+    if (!why) return fail('Enter a rejection reason.', 'reason');
+    const { request } = result;
+    const actor = pmActor();
+    return S().batch(() => {
+      const reviewed = S().update('vehicleRequests', request.id, { status: 'Rejected', rejection_reason: why, reviewed_by: actor, reviewed_at: atOf(opts).stamp });
+      global.NotificationService.notify('Vehicle request rejected', `${request.request_number} was rejected by ${actor}: ${why}`, 'vehicleRequest', request.id);
+      O().notifyEvent('request_rejected', { user_id: request.requester_id }, `Request ${request.request_number} rejected`, why, { type: 'vehicleRequest', id: request.id });
+      LOG('Vehicle Requests', 'Reject', `Rejected ${request.request_number}: ${why}`, 'vehicleRequest', request.id, [{ field: 'Status', previous: 'Pending', updated: 'Rejected' }]);
+      return { ok: true, request: reviewed };
+    });
+  }
+
+  function dailyChart(date) {
+    const trips = S().peek('jobs').filter(j => j.date === date && j.status !== 'Cancelled').sort((a, b) => a.planned_start.localeCompare(b.planned_start));
+    const groups = new Map();
+    E().getRunsBetween(date, date).filter(r => r.status !== 'Cancelled').forEach(run => {
+      const { stops, pax } = runStopsAndPax(run);
+      const absent = E().expandTimetablePassengers(run.timetable_id, date, { includeAbsent: true }).filter(p => p.absent);
+      const row = { run, status: E().getRunAssignmentStatus(run), driver: run.driver_id ? S().getDriverWithUser(run.driver_id) : null,
+        stops: stops.map(s => ({ ...s, on: pax.filter(p => Number(p.pickup_stop_seq) === Number(s.sequence)),
+          off: pax.filter(p => Number(p.dropoff_stop_seq) === Number(s.sequence)) })), absent };
+      if (!groups.has(run.vehicle_id)) groups.set(run.vehicle_id, { vehicle: S().getById('vehicles', run.vehicle_id), runs: [] });
+      groups.get(run.vehicle_id).runs.push(row);
+    });
+    return { date, company: S().peekSettings().company?.name || '', trips, groups: [...groups.values()] };
+  }
+
   global.FieldService = {
     me, myDriver, can, inbox, unreadCount, markRead, markAllRead, now, onDataChange,
     // S02
@@ -1427,6 +1819,9 @@
     startRun, reachStop, reportRunDelay, startTrip, reachPoint, completeTask, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem,
     // S04
     ISSUE_TYPES, SEVERITIES, MOTORABILITIES, ODO_WARN_KM, myVehicles, vehicleView, licenceInfo, odometerState, startReadingFor, lastReading,
-    logOdometer, validateIssue, reportIssue, onCallSlots, setOnCallAvailability, driverSheet, driverHours
+    logOdometer, validateIssue, reportIssue, onCallSlots, setOnCallAvailability, driverSheet, driverHours,
+    // S05
+    PM_DESTINATIONS, PM_PASSENGER_STOPS, PM_GOODS_STOPS, pmPendingRequests, pmTripOptions, pmReassignOptions, pmApprovalOptions,
+    validateTripDetails, validateTripSchedule, validateTripAssignment, createTrip, reassignTrip, cancelTrip, approveRequest, rejectRequest, releaseDriver, dailyChart
   };
 })(window);

@@ -4,7 +4,7 @@ A clickable HTML prototype of the MSPV Transport mobile app, for the client demo
 
 It has no backend. It reads and writes the **same browser data as the admin panel** (`localStorage['fdms_prototype_db_v2']`), so a tap on the phone shows in the admin panel within about a second, and the reverse.
 
-Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status: S04: the driver app is complete.** The Employee app is complete (S02: login, alerts and push, Me, My transport, not travelling, Request a vehicle). The driver runs the day (S03: Today, Trips, staff runs and trip sheets with Start / Reached / Job Done / Waiting / Returning / Finish, proof of delivery, delays, flag a problem, the emergency alert) and has the rest of the day (S04: the Vehicle tab, report an issue, the odometer, on-call availability, the daily trip sheet with print and share, My hours, offline). Production-manager and management screens are placeholders that say which session builds them.
+Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status S05.** Employees can see their transport and request a vehicle. Drivers can run staff runs and trips, capture proof of delivery, report delays and issues, enter odometer readings, use the trip sheet and work offline. Production managers can create and manage trips, review requests, check the fleet and chart, and release a driver from production. Management screens arrive in S06.
 
 ## Open it
 - From the file manager: open `app/index.html` in Chrome (the admin panel is `index.html` one folder up).
@@ -54,7 +54,7 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | Production manager | Home · Trips · Requests (`approve_requests` or `request_vehicle`) · Fleet (`view_fleet_board`) · Me | `#/pm/home` |
 | Management | Home · Fleet (`view_fleet_board`) · Reports (`view_reports`) · Me | `#/mgmt/home` |
 
-## Routes (S04)
+## Routes (S05)
 | Route | Screen | Status |
 |---|---|---|
 | `#/login` | A01 Login | done |
@@ -78,10 +78,22 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | (card on Today + sheet) | D12 On-call: "On call tonight 18:00–06:00 · Available", I am not available (reason) / I am available again | done |
 | `#/driver/sheet` (`?date=`) | D13 Daily trip sheet: the admin's columns, a week back to tomorrow, Print / PDF (A4), Share | done |
 | `#/driver/hours` | D14 My hours (under Me): today and this week, driving, production (part-time) or free in duty hours, overtime | done |
-| `#/pm/home`, `#/pm/trips`, `#/pm/requests` | P01, P02, P05 | placeholders until S05 |
-| `#/fleet/vehicles` | P07 / M02 | placeholder until S05 / S06 |
+| `#/pm/home` | P01 Live counts, Needs attention and quick actions | done |
+| `#/pm/trips` (`?date=&status=`), `#/pm/trip/:id` | P02–P03 Trips, progress and POD, reassign and cancel | done |
+| `#/pm/trips/new` (`?step=`) | P04 Category, details, schedule, vehicle and driver, review | done |
+| `#/pm/requests` (`?seg=mine`), `#/pm/request/:id` | P05–P06 To approve, My requests, approval and rejection sheets | done |
+| `#/fleet/vehicles`, `#/fleet/drivers` | P07–P08 Live fleet status, issue links and part-time driver release | done for PMs |
+| `#/fleet/chart` (`?date=`) | P09 Daily chart, stop manifests, absences, Print / PDF and Share | done for PMs and permitted drivers |
+| (sheet) | P10 Release from production | done |
 | `#/mgmt/home`, `#/reports` | M01, M03 | placeholders until S06 |
 | `#/catalog` | X02 Component catalog | done (presenter only) |
+
+## Demo steps for production managers (S05)
+
+1. **Passenger request.** As Anil, open Requests → To approve → REQ-0030. At the seed clock the original 09:00–10:30 slot has no eligible passenger vehicle. In the approval sheet, agree an expected end of **10:00** to offer the Accent, then assign Joshy and approve. Before approving, open two phone tabs with `?slot=a` and `?slot=b` for Joshy and Sudheesh. The driver gets a trip banner and the requester gets the ride details.
+2. **Goods request.** As Jayesh, approve Anil's REQ-0031. The 1,500 kg load fits the Canter. As Anil, the pending request in **My requests** says **Waiting for another approver**.
+3. **New trip.** Pick **Local Purchase**, enter one item with a weight of 1,500 kg and set **13:00–15:00** on the demo day. The Hilux card displays its weight limit. Pick the Canter, choose an available driver and review the trip. On an emergency, check who is on call and review any affected duties before confirming the assignment.
+4. **Fleet and chart.** At 10:30 Sreejith P.C. is driving until 11:55. Open Chart, expand a run to see who gets on and off at each stop, then try **Print / PDF**. Mansoor's **Release for a trip** opens a new trip with him preselected. Confirm the interval on review to save the release.
 
 ## Demo: try these (S04)
 1. **Vehicle off the road.** **Joshy** → Vehicle → DXB 10002 → **Report an issue** → Breakdown, "No, it can't be driven", Major, a photo → **Take it off the road**. Admin → Issues & Service lists ISS-005; its detail lists the HiAce evening run under "These runs and trips need another vehicle" with **Plan replacement**; the dashboard's Needs attention shows it; the inbox has "Urgent: Vehicle Not Motorable".
@@ -113,15 +125,21 @@ Keep the admin panel open next to the phone: every tap shows there within about 
 - `js/core/router.js`: `App.route(pattern, {title, tab, roles, perm, header, screen, render, mount})`, the role guard, tabs per role, back stack, scroll restore, re-render on data change, and the "Updated, tap to refresh" pill.
 - `js/core/ui.js`: the component kit (`UI.*`).
 - `js/core/presenter.js`, `js/core/boot.js`.
-- `js/screens/`: `shared.js` (login, forgot/change password, alerts, Me), `employee.js` (home), `transport.js` (My transport, not travelling), `requests.js` (request a vehicle, my requests, detail), `driver.js` (D01–D07), `vehicle.js` (D09–D11), `driver-day.js` (D12–D14), `pm.js`, `management.js`, `catalog.js`.
+- `js/screens/`: `shared.js` (login, forgot/change password, alerts, Me), `employee.js` (home), `transport.js` (My transport, not travelling), `requests.js` (request a vehicle, my requests, detail), `driver.js` (D01–D07), `vehicle.js` (D09–D11), `driver-day.js` (D12–D14), `pm.js` (P01–P03, P05–P06), `pm-trip-form.js` (P04), `fleet.js` (P07–P10), `management.js`, `catalog.js`.
 - `../services/field-service.js`: every app action that writes data goes through `FieldService` (see `DATA_CONTRACT.md`).
 - `assets/fonts/`: Inter 400–800 (SIL OFL, `OFL.txt`). `assets/img/login-truck.png`: the designer's illustration.
 
 ## Checks
 From the project folder:
 ```
-node Deliverables/.app-verify/verify.mjs app --session S01      # every route of every persona, catalog, frame
-node Deliverables/.app-verify/verify.mjs admin --session S01    # the admin routes still load
+node Deliverables/.app-verify/verify.mjs app --session S05
+node Deliverables/.app-verify/verify.mjs admin --session S05
+node Deliverables/.app-verify/flows/s05-a-approve-passenger.mjs
+node Deliverables/.app-verify/flows/s05-b-approve-goods.mjs
+node Deliverables/.app-verify/flows/s05-c-new-trip.mjs
+node Deliverables/.app-verify/flows/s05-d-emergency.mjs
+node Deliverables/.app-verify/flows/s05-e-release.mjs
+node Deliverables/.app-verify/flows/s05-f-fleet-chart.mjs
 node Deliverables/.app-verify/flows/s01-joshy-tabs.mjs
 node Deliverables/.app-verify/flows/s01-live-sync.mjs
 node Deliverables/.app-verify/flows/s02-request-approve.mjs   # request → admin approve → push banner → cancel
@@ -144,5 +162,5 @@ node Deliverables/.app-verify/flows/s04-c-oncall.mjs          # on-call not avai
 node Deliverables/.app-verify/flows/s04-d-offline.mjs         # offline: odometer + Start + 2 stops queued, admin unchanged, online → original times
 node Deliverables/.app-verify/flows/s04-e-sheet-hours.mjs     # trip sheet = admin trip sheet, print media + PDF, My hours, driver's own transport
 ```
-(Use `--session S04` on the two `verify.mjs` lines for this session's shots.) Flows that move the demo clock reset the data at the end.
+Run each flow in sequence. Each flow launches a fresh Chrome profile.
 Screenshots go to `Internal/mobile-shots/Sxx/`.

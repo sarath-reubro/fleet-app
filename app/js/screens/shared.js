@@ -386,6 +386,8 @@
       if (F().can('request_vehicle', u.id) && !['Employee', 'Production Manager'].includes(u.role)) items.push({ icon: 'car-front', title: 'Request a vehicle', sub: 'Your requests and their status', href: '#/requests' });
       if (u.role === 'Driver' && global.App.canOpen('#/driver/hours')) items.push({ icon: 'clock-history', title: 'My hours', sub: 'Driving and production hours', href: '#/driver/hours' });
       if (u.role === 'Driver' && global.App.canOpen('#/driver/sheet')) items.push({ icon: 'file-earmark-text', title: 'Daily trip sheet', sub: 'Your day on one page: print or share', href: '#/driver/sheet' });
+      if (u.role === 'Driver' && F().can('view_daily_chart', u.id)) items.push({ icon: 'table', title: 'Daily chart', href: '#/fleet/chart' });
+      if (u.role === 'Production Manager' && F().can('report_issues', u.id)) items.push({ icon: 'exclamation-triangle', title: 'Report a vehicle issue', href: '#/issue/new' });
       items.push({ icon: 'key', title: 'Change password', href: '#/change-password' });
       items.push({ icon: 'question-circle', title: 'Help', sub: 'Call or WhatsApp the administrator', attrs: { 'data-help': true } });
       return `<div class="screen-pad">

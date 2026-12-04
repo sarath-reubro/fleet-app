@@ -68,23 +68,26 @@
     past: 'No past requests yet.'
   };
 
+  function myRequestsContent(ctx, segmentPath = '#/requests?seg=') {
+    const all = F().myRequests(ctx.user.id);
+    const counts = { pending: 0, approved: 0, past: 0 };
+    all.forEach(r => { counts[segmentOf(r)]++; });
+    const requested = ctx.query.get(ctx.role === 'Production Manager' && ctx.path === '/pm/requests' ? 'status' : 'seg');
+    const seg = SEGS.some(s => s.value === requested) ? requested : (counts.pending || !counts.approved ? 'pending' : 'approved');
+    const list = all.filter(r => segmentOf(r) === seg)
+      .sort((a, b) => seg === 'past' ? String(b.requested_start).localeCompare(String(a.requested_start)) : String(a.requested_start).localeCompare(String(b.requested_start)));
+    return `
+      ${U().btnPrimary('Request a vehicle', { icon: 'plus-lg', attrs: { 'data-go': '#/requests/new' } })}
+      <div style="margin-top:16px">${U().segmented(SEGS.map(s => ({ ...s, label: counts[s.value] ? `${s.label} (${counts[s.value]})` : s.label })), seg, { name: 'reqseg', hrefFor: v => segmentPath + v })}</div>
+      ${list.length ? `<div class="card flush">${list.map(requestRow).join('')}</div>` : U().card(U().emptyState({ icon: seg === 'pending' ? 'inbox' : seg === 'approved' ? 'check2-circle' : 'clock-history', text: EMPTY[seg] }))}
+    `;
+  }
+
   global.App.route('/requests', {
     ...REQ, title: 'My requests', screen: 'A12',
     tab: (ctx) => (ctx.role === 'Employee' ? 'requests' : null),
     header: (ctx) => (ctx.role === 'Employee' ? 'tab' : 'inner'),
-    render: (ctx) => {
-      const all = F().myRequests(ctx.user.id);
-      const counts = { pending: 0, approved: 0, past: 0 };
-      all.forEach(r => { counts[segmentOf(r)]++; });
-      const seg = SEGS.some(s => s.value === ctx.query.get('seg')) ? ctx.query.get('seg') : (counts.pending || !counts.approved ? 'pending' : 'approved');
-      const list = all.filter(r => segmentOf(r) === seg)
-        .sort((a, b) => seg === 'past' ? String(b.requested_start).localeCompare(String(a.requested_start)) : String(a.requested_start).localeCompare(String(b.requested_start)));
-      return `<div class="screen-pad">
-        ${U().btnPrimary('Request a vehicle', { icon: 'plus-lg', attrs: { 'data-go': '#/requests/new' } })}
-        <div style="margin-top:16px">${U().segmented(SEGS.map(s => ({ ...s, label: counts[s.value] ? `${s.label} (${counts[s.value]})` : s.label })), seg, { name: 'reqseg', hrefFor: (v) => `#/requests?seg=${v}` })}</div>
-        ${list.length ? `<div class="card flush">${list.map(requestRow).join('')}</div>` : U().card(U().emptyState({ icon: seg === 'pending' ? 'inbox' : seg === 'approved' ? 'check2-circle' : 'clock-history', text: EMPTY[seg] }))}
-      </div>`;
-    }
+    render: ctx => `<div class="screen-pad">${myRequestsContent(ctx)}</div>`
   });
 
   // ================================================================== A11 Request a vehicle
@@ -266,9 +269,9 @@
     ].filter(Boolean).join('\n');
   }
 
-  function timelineItems(r, j) {
+  function timelineItems(r, j, role) {
     const items = [{ title: 'Request sent', sub: r.created_at ? U().dayLabel(r.created_at.slice(0, 10)) : '', planned: r.created_at || null, state: 'done' }];
-    if (r.status === 'Pending') items.push({ title: 'Waiting for a production manager', sub: 'You get a message when it is approved.', state: 'current' });
+    if (r.status === 'Pending') items.push({ title: role === 'Production Manager' ? 'Waiting for another approver' : 'Waiting for a production manager', sub: 'You get a message when it is approved.', state: 'current' });
     if (r.status === 'Rejected') items.push({ title: `Rejected${r.reviewed_by ? ' by ' + r.reviewed_by : ''}`, sub: r.rejection_reason || '', planned: r.reviewed_at, state: 'bad' });
     if (r.reviewed_at && (r.status === 'Approved' || (r.status === 'Cancelled' && r.linked_job_id))) items.push({ title: `Approved${r.reviewed_by ? ' by ' + r.reviewed_by : ''}`, sub: r.approval_remarks || '', planned: r.reviewed_at, state: 'done' });
     if (j) {
@@ -357,7 +360,7 @@
         ${r.status === 'Rejected' ? `<div class="form-alert" role="status"><i class="bi bi-x-circle-fill" aria-hidden="true"></i><span>Not approved${r.rejection_reason ? ': ' + esc(r.rejection_reason) : ''}. Call a production manager if you still need a vehicle.</span></div>` : ''}
         ${rideBlock(r, cat, j)}
         ${U().sectionTitle('Status')}
-        ${U().card(U().timeline(timelineItems(r, j)))}
+        ${U().card(U().timeline(timelineItems(r, j, ctx.role)))}
         ${U().sectionTitle('Details')}
         ${U().card(U().keyValue(details))}
         ${canCancel ? `<div style="margin-top:16px">${U().btnText(r.status === 'Approved' ? 'Cancel this trip' : 'Cancel request', { danger: true, block: true, icon: 'x-circle', attrs: { 'data-cancel-request': true } })}</div>` : ''}
@@ -378,5 +381,5 @@
     }
   });
 
-  global.Requests = { requestRow, displayStatus, segmentOf, catIcon };
+  global.Requests = { myRequestsContent, requestRow, displayStatus, segmentOf, catIcon };
 })(window);

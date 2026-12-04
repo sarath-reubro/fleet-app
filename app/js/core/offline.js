@@ -26,7 +26,8 @@
     finishTrip: 2, reportTripDelay: 2, flagProblem: 3, logOdometer: 3, reportIssue: 2, setOnCallAvailability: 3,
     markRead: -1, markAllRead: -1
   };
-  const REFUSED = ['login', 'changePassword', 'resetPassword', 'submitRequest', 'cancelRequest', 'markNotTravelling', 'cancelNotTravelling'];
+  const REFUSED = ['login', 'changePassword', 'resetPassword', 'submitRequest', 'cancelRequest', 'markNotTravelling', 'cancelNotTravelling',
+    'createTrip', 'reassignTrip', 'cancelTrip', 'approveRequest', 'rejectRequest', 'releaseDriver'];
   const OFFLINE_ERROR = 'You are offline. Try again when your phone is back online.';
 
   const orig = {};
