@@ -53,7 +53,13 @@
       const res = F().logOdometer(vehicleId, which, { km: val.km, photo: val.photo, confirmHigh });
       SC().showErrors(form, res);
       if (!res.ok) {
-        if (res.warn) { confirmHigh = true; okBtn.querySelector('span').textContent = 'Yes, the reading is right'; }
+        if (res.warn) {
+          confirmHigh = true;
+          okBtn.querySelector('span').textContent = 'Yes, the reading is right';
+          // Give the warning time to appear before the same button can accept it.
+          okBtn.disabled = true;
+          setTimeout(() => { if (!s.el.inert) okBtn.disabled = false; }, 350);
+        }
         return;
       }
       s.close(true);

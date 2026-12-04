@@ -1,4 +1,6 @@
-# Client demo script (about 20 minutes)
+# Client demo script
+
+## Part A: The admin panel (about 20 min)
 
 **Before you start:**
 - Open Prototype tools and click **Reset to the sample data**.
@@ -37,6 +39,7 @@ The sample data is the client's own operation from Jayesh's schedule of 16 Nov:
   - Only goods vehicles that can carry the load and are free are offered.
   - Drivers are listed best first.
 - The trip sheet is created, and Anil is told who is coming and in which vehicle.
+- Passenger example: open Sudheesh Das's REQ-0030 for **Mon 07 Dec 09:00–10:30**. In **Approve**, first change **Expected end** to **10:00**. The requested window clashes with vehicle availability and offers no free vehicle. The shorter window makes the Hyundai Accent available.
 
 ## 5. Emergency (Create trip → Emergency Hospital Drop and Pick-up, now)
 - The form shows who is on call. Sreejith P.C. is on day call but busy at the airport, so the system points to the driver who is free.
@@ -79,3 +82,41 @@ The sample data is the client's own operation from Jayesh's schedule of 16 Nov:
 6. **Ramadan timings** for the bus (the prototype shows an example 30 minutes later).
 7. **Transport for managers and drivers:** do Jayesh, Anil or management need the staff bus? Which drivers ride the bus on days they are not driving? (Set per person; on/off per role in Settings.)
 8. **Data to load:** the employee list with accommodation, site, shift and group; the hospitals and suppliers they use; vehicle documents and service history.
+
+
+## Part B: The mobile app (about 15 min)
+
+Serve the whole prototype folder with `python3 -m http.server 8080` and open `http://localhost:8080/app/demo.html` in Chrome. For UK-style date and 24-hour time controls, set the demo laptop and Chrome's preferred language to **English (United Kingdom)** ahead of rehearsal. Restart Chrome and check the pickers. Their appearance follows the browser and operating system.
+
+The left panel is the admin. Sign in with **Fill in demo login → Sign in** or use `admin@fdms-demo.example` / `Demo@123`. At 1366 × 768, open the admin navigation with the top-left menu and use the sliders button for **Prototype tools**. Change the **Demo date** and **Demo time**, then click **Apply date and time**. The top clock and both phones follow the admin. The demo page's **Reset to the sample data** takes two clicks and signs out both phones. Reset before each story and choose the personas again. The sample starts on **Thu 03 Dec 2026 at 10:30**.
+
+### 1. Request, approve and drive (4 min)
+
+1. Pick **Sudheesh Das** on Phone A and **Anil** on Phone B. In admin, open **Trip Requests**. On A, tap **Requests → Request a vehicle → Airport Drop**. Choose **MSPV** to **Dubai International Airport (DXB)**, **Thu 03 Dec 2026**, **12:00**, one passenger, **No** return. Type **Airport drop** as the purpose. Tap **Send request**, then confirm with **Send request**. The new request is **REQ-0032**, Pending in the admin. B receives the request banner.
+2. On B, open the banner or **Requests → To approve → REQ-0032 → Approve**. Keep **12:00–13:30**. Choose **DXB 10004 Hyundai Accent** and **Sreejith P.C.** Pause on the approval sheet. To show the assignment arriving live, change A to **Sreejith P.C.**, then tap **Approve and create trip** on B. A receives the **TRP-1030** banner. The admin shows REQ-0032 Approved with its linked trip. Switch B to **Sudheesh Das** and open **Alerts** to see the approval details.
+3. Sreejith P.C. already has **TRP-1021** on the road. Set the clock to **11:58**. On A, open **Trips → TRP-1021** and confirm **Job Done → Returning to Fortune Park → Finish trip**, one action at a time. The admin's TRP-1021 detail shows completion.
+4. Set the clock to **12:00**. On A, open **Today** and the **TRP-1030** duty. Tap **Start trip** and confirm. Check **On Trip** and **Driver tapped Start** on the admin trip detail. Set the clock to **12:45**, then on A tap **Finish trip** and confirm. The admin sees **Completed** and the finish log. B receives the completion banner and can open the request timeline.
+
+### 2. Staff run and passenger delay (3 min)
+
+1. Reset. Pick **Joshy** on A and **Thomas Mendoza** on B. On B open **My transport**. In admin set **Thu 03 Dec 2026 at 18:25** and open **Staff Runs → HiAce evening – office staff & MSPV night shift** (RUN-0040, shown in admin as RUN-20261203-04).
+2. On A open the HiAce evening duty on **Today**. Tap **Start run**, enter **97110** in the odometer sheet, then **Save and start run**. The admin run shows **On Trip** and actual start **18:25**. Thomas sees **On the way**.
+3. Leave **Dugasta** as the next stop. Tap **Report a delay → Heavy traffic → 10 min → Send**. The admin **Delays** tab shows the entry. Thomas sees **Delayed ~10 min** and the banner gives his revised LV-2 pick-up, about **19:30**.
+4. Return to **Stops & progress** in admin. Advance the clock before each driver tap. Confirm **Reached Dugasta** at **18:55**, **Reached Al Ghadeer** at **19:08**, **Reached LV-2** at **19:30**, then **Reached MSPV** at **19:40**. The admin shows every actual time and the completed run. Thomas sees **Arrived**.
+
+### 3. Breakdown and return to service (2 min)
+
+1. Reset. On A pick **Joshy → Vehicle → DXB 10002 → Report an issue**. Choose **Breakdown**, **No, it can't be driven**, **Major** and type **Engine warning light**. Tap **Send to the office → Yes, report it**.
+2. In admin open **Issues & Service → ISS-005 → Plan replacement** and show the affected evening run. Go back to the issue and click **Close Issue**. Enter **Inspected and cleared the engine warning**, tick **Confirm Vehicle Is Motorable**, then **Confirm & Close Issue**. The issue is Closed, A shows the HiAce as Motorable and the evening run is assigned to DXB 10002.
+
+### 4. Emergency call-out (3 min)
+
+1. Reset. On A pick **Anil** and on B pick **Sreejith P.C.** Leave the clock at **10:30**. On A tap **New trip → Emergency Hospital Drop and Pick-up**. Continue through the passenger details with one passenger. Confirm **10:30–11:00**, **MSPV** to **City Care Hospital**.
+2. The assignment step shows **Sreejith P.C.** on call, **TRP-1021** as his conflict and **Joshy** as the best free driver. Tap **Use on-call driver and vehicle → Review trip → Create trip**. Type **Urgent hospital transfer** and tap **Confirm emergency**.
+3. B receives the full-screen emergency alert. Tap **Open trip**. In admin, open **On-call Roster → Call-outs** and show the trip, driver, time and PM. The earlier TRP-1021 appears as **Pending Assignment** in Trip Sheets.
+
+### 5. Offline driver and later delivery (3 min)
+
+1. Reset. Pick **Joshy** on A and set **Thu 03 Dec 2026 at 18:25**. Open the HiAce evening duty on the phone and its **Staff Runs** detail in admin. Click **Offline** above Phone A. Tap **Start run**, enter **97110** and tap **Save and start run**. The phone shows **Waiting to send** while the admin run remains Assigned.
+2. Set the clock to **18:44** and confirm **Reached Dugasta**. Set it to **18:58** and confirm **Reached Al Ghadeer**. Tap the grey offline bar on the phone to show four queued updates. Close the sheet. The admin still shows an unstarted run.
+3. Set **19:06**. Click **Offline** above A again. The toast says **4 updates sent**. The admin shows **18:25**, **18:44** and **18:58** in the run detail, and the vehicle's odometer tab shows the original **18:25** reading. Reset at the end of rehearsal.

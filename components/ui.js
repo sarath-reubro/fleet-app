@@ -193,10 +193,12 @@
     `;
     const footerHtml = `
       <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-      <button type="button" id="confirmDialogSubmitBtn" class="btn ${confirmClass}">${esc(confirmLabel)}</button>
+      <button type="button" id="confirmDialogSubmitBtn" disabled class="btn ${confirmClass}">${esc(confirmLabel)}</button>
     `;
     const { modalEl, modal } = showModal({ title, bodyHtml, footerHtml });
-    modalEl.querySelector('#confirmDialogSubmitBtn').addEventListener('click', () => {
+    const confirm = modalEl.querySelector('#confirmDialogSubmitBtn');
+    modalEl.addEventListener('shown.bs.modal', () => { confirm.disabled = false; }, { once: true });
+    confirm.addEventListener('click', () => {
       let reason = '';
       if (requireReason) {
         const inp = modalEl.querySelector('#confirmReasonInput');

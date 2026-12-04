@@ -304,7 +304,7 @@
       const pending = F().pmPendingRequests(ctx.user.id);
       const segs = [{ value: 'approve', label: `To approve (${pending.length})` }, { value: 'mine', label: 'My requests' }];
       const rows = pending.map(r => U().listRow({ time: U().time(r.requested_start), timeSub: U().dayLabel(r.requested_start.slice(0, 10)), title: S().getTripTypeName(r.trip_type_id),
-        sub: `${r.request_number} · ${S().getUserFullName(r.requester_id)}`, chip: r.status, href: `#/pm/request/${r.id}` }));
+        sub: `${r.request_number} · ${S().getUserFullName(r.requester_id)}`, chip: r.status, attrs: { 'data-request-row': true }, href: `#/pm/request/${r.id}` }));
       return `<div class="screen-pad pm-screen">
         ${approve && mine ? U().segmented(segs, seg, { name: 'pm-requests', hrefFor: v => '#/pm/requests?seg=' + v }) : ''}
         ${U().splitView(seg === 'mine' ? global.Requests.myRequestsContent(ctx, '#/pm/requests?seg=mine&status=') :

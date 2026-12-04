@@ -199,3 +199,12 @@ The mobile app prototype lives in `app/` and shares this panel's browser data (`
 - **`services/field-service.js`** adds the production manager actions for create, reassign, cancel, approve, reject and release, plus resource and chart reads. The mobile app loads this service. It mirrors the admin trip form's vehicle evaluation and calls the existing `OpsService.findConflicts`, `suggestDrivers`, `getOnCallAt`, `logCallout`, `createRelease` and `notifyEvent`. The admin's picker logic stays in its pages.
 - Dispatch actions use the existing jobs, pickup points, tasks, trip status logs, requests, production releases, call-outs, and notifications. Emergency displacement uses the same job and run states as the admin. Release and call-out rows show the mobile PM as the actor. There are no schema or seed changes.
 - The app sends `request_rejected` to the requester after a PM rejection and `trip_changed` to a replaced driver after PM reassignment. Both use existing event keys. App deliveries include related record IDs.
+
+### S07 (04 Dec 2026)
+
+- `services/field-service.js` resolves legacy request approval and rejection deliveries using the related vehicle request's requester ID when a delivery lacks a user ID. NDL-002 resolves to the requester of REQ-0029. The app calls FieldService for demo Reset and transport-run synchronisation.
+- `services/storage-service.js` publishes a browser reset signal and discards the app outboxes when sample data is restored. Open phones close their sheets and return to Login even if the reset writes identical shared data. The seed and its version stay the same.
+- `components/header/header.js` opens the Reset confirmation after the Prototype tools modal closes. The shared confirm button in `components/ui.js` waits for the modal to finish opening, so confirming during the transition cannot leave the dialog stuck.
+- `components/header/header.js` also disables Prototype tools → Reset on its first click, so a double click opens one confirmation.
+- The demo page, app home-screen assets, demo script and deployment guide ship with the combined admin and app prototype.
+- Phone approvals leave optional remarks empty unless the PM entered one. This keeps the actual PM reviewer and any typed remark in the shared fields.

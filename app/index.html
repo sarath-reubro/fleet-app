@@ -5,7 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0040D3">
   <title>MSPV Transport</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='4' fill='%230040D3'/><text x='4' y='12' font-size='10' fill='white' font-family='sans-serif' font-weight='bold'>T</text></svg>">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <script>
+    if (location.protocol === 'http:' || location.protocol === 'https:') {
+      const manifest = document.createElement('link');
+      manifest.rel = 'manifest';
+      manifest.href = 'manifest.webmanifest';
+      document.head.append(manifest);
+    }
+  </script>
   <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
   <link rel="stylesheet" href="css/app.css">
 </head>
@@ -67,5 +76,6 @@
   <script src="js/screens/catalog.js"></script>
 
   <script src="js/core/boot.js"></script>
+  <script src="js/core/demo-bridge.js"></script>
 </body>
 </html>

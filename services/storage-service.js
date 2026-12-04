@@ -257,10 +257,17 @@
     return `${getRefDate()}T${getNowTime()}:${ss}`;
   }
 
+  // A reset can restore identical JSON. Give it a separate event so every open phone still logs out.
+  const RESET_KEY = 'fdms_prototype_reset';
   function resetDemoData() {
+    shadow = null;
     cache = migrateDb(clone(global.FDMS_SEED_DATA || {}));
     version++;
     flush();
+    Object.keys(localStorage).filter(key => key.startsWith('fdms_app_outbox:'))
+      .forEach(key => localStorage.removeItem(key));
+    localStorage.setItem(RESET_KEY, String(Number(localStorage.getItem(RESET_KEY) || 0) + 1));
+    window.dispatchEvent(new Event(RESET_KEY));
     return cache;
   }
 
@@ -487,7 +494,7 @@
     init, getDb, getVersion, getAll, peek, withNewestFirst, getById, setCollection, nextId, create, update, remove, removeWhere, batch,
     getSettings, peekSettings, saveSettings,
     getRefDate, setRefDate, getNowTime, getNowMinutes, setDemoTime, nowTimestamp,
-    resetDemoData, clearAllData, exportDemoJson, importDemoJson, paginate,
+    RESET_KEY, resetDemoData, clearAllData, exportDemoJson, importDemoJson, paginate,
     getUserFullName, getDriverWithUser, getDriverName, getAllDriversWithUsers, isPartTime,
     getLocationName, getVehicleLabel, getVehicleFullLabel, getTripTypeName, getGroupName,
     daysBetween, getDocumentType, getDocumentExpiryInfo, getBlockingExpiredDocs, getOpenVehicleIssues, getVehicleMotorability, getVehicleEligibility,

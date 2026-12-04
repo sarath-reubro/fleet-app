@@ -146,7 +146,7 @@
 
     // Dispatch generates today's and tomorrow's runs. Management uses the read-only projections.
     if (!opts.rerender && user?.role !== 'Management') {
-      try { global.DailyTransportEngine.syncFutureRuns(); } catch (e) { console.error('Run sync failed', e); }
+      try { global.FieldService.syncTransportRuns(); } catch (e) { console.error('Run sync failed', e); }
     }
 
     const ctx = { params: m.params, query, path, hash, user, role: user ? user.role : null, driver: user ? global.FieldService.myDriver(user.id) : null };

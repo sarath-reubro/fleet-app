@@ -56,7 +56,7 @@
     return U().listRow({
       time: U().time(r.requested_start), timeSub: U().dayLabel(d),
       title: cat ? cat.name : 'Trip request', sub: `${r.request_number} · ${loc(r.pickup_location_id)} → ${loc(r.drop_location_id)}`,
-      chip: displayStatus(r), href: `#/requests/${encodeURIComponent(r.id)}`
+      chip: displayStatus(r), attrs: { 'data-request-row': true }, href: `#/requests/${encodeURIComponent(r.id)}`
     });
   }
 
@@ -234,8 +234,10 @@
         const rm = e.target.closest('[data-remove-item]');
         if (rm) rm.closest('[data-goods-item]').remove();
       });
+      let confirming = false;
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (confirming) return;
         const f = readForm(form, cat);
         const errors = F().validateRequest(f, ctx.user);
         if (Object.keys(errors).length) {
@@ -245,7 +247,9 @@
           return;
         }
         SC().showErrors(form, { ok: true });
+        confirming = true;
         const ok = await confirmSummary(summaryHtml(f, cat), catIcon(cat));
+        confirming = false;
         if (!ok) return;
         const res = F().submitRequest(f);
         if (!res.ok) { SC().showErrors(form, res); return; }
@@ -273,7 +277,8 @@
     const items = [{ title: 'Request sent', sub: r.created_at ? U().dayLabel(r.created_at.slice(0, 10)) : '', planned: r.created_at || null, state: 'done' }];
     if (r.status === 'Pending') items.push({ title: role === 'Production Manager' ? 'Waiting for another approver' : 'Waiting for a production manager', sub: 'You get a message when it is approved.', state: 'current' });
     if (r.status === 'Rejected') items.push({ title: `Rejected${r.reviewed_by ? ' by ' + r.reviewed_by : ''}`, sub: r.rejection_reason || '', planned: r.reviewed_at, state: 'bad' });
-    if (r.reviewed_at && (r.status === 'Approved' || (r.status === 'Cancelled' && r.linked_job_id))) items.push({ title: `Approved${r.reviewed_by ? ' by ' + r.reviewed_by : ''}`, sub: r.approval_remarks || '', planned: r.reviewed_at, state: 'done' });
+    const oldAppDefault = r.approval_remarks === 'Approved by Admin' && /\(app\)$/.test(r.reviewed_by);
+    if (r.reviewed_at && (r.status === 'Approved' || (r.status === 'Cancelled' && r.linked_job_id))) items.push({ title: `Approved${r.reviewed_by ? ' by ' + r.reviewed_by : ''}`, sub: oldAppDefault ? '' : r.approval_remarks || '', planned: r.reviewed_at, state: 'done' });
     if (j) {
       const tn = j.trip_number || j.job_number;
       if (j.status === 'Cancelled') items.push({ title: `Trip ${tn} cancelled`, sub: j.cancel_reason || '', state: 'bad' });

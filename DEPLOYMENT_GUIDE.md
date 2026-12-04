@@ -2,12 +2,12 @@
 
 ## 1. Running Locally
 
-Extract `FDMS_Admin_Panel_Prototype_Final.zip` to any folder and serve it using any static HTTP server (recommended):
+Extract `FDMS_Prototype_Final_Admin_and_App.zip` to any folder and serve it using any static HTTP server (recommended):
 
 ### Python
 ```bash
 cd FDMS_Admin_Panel_Prototype_Final
-python -m http.server 8080
+python3 -m http.server 8080
 ```
 Open `http://localhost:8080` in Chrome, Edge, Firefox, or Safari.
 
@@ -40,6 +40,12 @@ Because the prototype uses relative paths (`./assets/...`, `./services/...`) and
 2. Access `https://your-company-domain.com/fdms-prototype/`. No PHP or MySQL setup is needed.
 
 ---
+
+## Open the app on a phone
+
+1. Extract `FDMS_Prototype_Final_Admin_and_App.zip` and upload the entire `FDMS_Admin_Panel_Prototype_Final` folder to a static host. In Netlify, you can drag the folder to the site drop area. The app and admin load the same services, assets and seed from that folder.
+2. Open `https://<site>/app/` on the phone and log in with a sample app user's email and `Demo@123`. To add it to the home screen, use **Share → Add to Home Screen** in Safari or the corresponding menu action in Chrome.
+3. Open `https://<site>/app/demo.html` on the presenter laptop for the admin and two synced sample phones. Data changes sync within that browser and origin. Each separate phone or laptop starts with its own copy.
 
 ## 3. Updating the Prototype
 

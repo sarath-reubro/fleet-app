@@ -4,7 +4,7 @@ A clickable HTML prototype of the MSPV Transport mobile app, for the client demo
 
 It has no backend. It reads and writes the **same browser data as the admin panel** (`localStorage['fdms_prototype_db_v2']`), so a tap on the phone shows in the admin panel within about a second, and the reverse.
 
-Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status S06.** Employees can see their transport and request a vehicle. Drivers can run staff runs and trips, capture proof of delivery, report delays and issues, enter odometer readings, use the trip sheet and work offline. Production managers can create and manage trips, review requests, check the fleet and chart, and release a driver from production. Management can review live operations, use the view-only Fleet and Daily chart, and open four reports.
+Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status S07.** Employees can see their transport and request a vehicle. Drivers can run staff runs and trips, capture proof of delivery, report delays and issues, enter odometer readings, use the trip sheet and work offline. Production managers can create and manage trips, review requests, check the fleet and chart, and release a driver from production. Management can review live operations, use the view-only Fleet and Daily chart, and open four reports.
 
 ## Open it
 - From the file manager: open `app/index.html` in Chrome (the admin panel is `index.html` one folder up).
@@ -12,7 +12,9 @@ Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status
   - the phone: `http://localhost:8080/app/`
   - the admin panel: `http://localhost:8080/` (login `admin@fdms-demo.example` / `Demo@123`)
 
-Open both side by side to see live sync.
+Open **`app/demo.html`** for the admin and two phones in one Chrome window. The online version is `http://localhost:8080/app/demo.html`. The unpacked `file://` version can be opened directly in desktop Chrome. HTTP is the recommended route for consistent browser storage and home-screen metadata. Use a single origin throughout the demo, including the same hostname and port.
+
+Follow [Part B of the client demo script](../DEMO_SCRIPT.md#part-b-the-mobile-app-about-15-min). Each phone picker lists active seed users by app role. Phone A uses `?slot=a` and Phone B `?slot=b`. An individual app tab defaults to `main`. Each slot has its own session, offline switch and outbox. The shared read-only clock follows **admin → Prototype tools**. Reset restores the sample clock and records and signs the phones out. The two Offline buttons above the phones are presenter controls.
 
 **On a desktop** (wider than 700 px) the app runs inside a phone frame (393 × 852) with the **presenter panel** on the right. **On a real phone** it runs full screen with no panel. Add `?presenter=1` to show a button that opens the panel as a drawer.
 
@@ -55,7 +57,7 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | Production manager | Home · Trips · Requests (`approve_requests` or `request_vehicle`) · Fleet (`view_fleet_board`) · Me | `#/pm/home` |
 | Management | Home · Fleet (`view_fleet_board`) · Reports (`view_reports`) · Me | `#/mgmt/home` |
 
-## Routes (S06)
+## Routes
 | Route | Screen | Status |
 |---|---|---|
 | `#/login` | A01 Login | done |
@@ -91,39 +93,19 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 | `#/reports/utilisation`, `#/reports/punctuality`, `#/reports/driver-activity`, `#/reports/trip-types` (`?from=&to=`) | M04–M07 Vehicle utilisation, punctuality, driver hours and trips by category | done |
 | `#/catalog` | X02 Component catalog | done (presenter only) |
 
-## Demo steps for Management (S06)
+## Foldable, offline and home screen
 
-1. Log in as **Benzine** or **Srinivas**. Home matches the admin's all-sites dashboard. Run punctuality counts completed runs using the last recorded stop delay from Fleet Board → Trip progress and the configured tolerance. Open issues uses Issues & service. The document count covers the dashboard's current documents with expiry alerts, including expired documents.
-2. Open **Fleet**, switch between Vehicles, Drivers and Chart, and expand a run to see its stops. **Me** shows personal transport and request options when both the role and user flags allow them.
-3. Reports default to the **seven calendar days ending on the demo date**. At reset this is **27 Nov–3 Dec 2026**. Set the admin report's From and To to the same dates, leave Vehicle, Driver, Site and Category on All, and set utilisation's Show by to **Vehicle**. Use the full admin reports for comparison. Home's run punctuality uses completed runs, while the Punctuality report counts reached stops.
-4. Turn on **Foldable** in the presenter. Tap a row in Trips, PM Requests, Fleet, Daily chart or Alerts to open it in the right pane. Toggle back to return to the phone frame.
+- Turn on **Foldable** in the presenter panel. A 720 × 860 frame keeps lists beside details in Driver Trips, PM Trips and Requests, Fleet, Daily chart and Alerts. The side-by-side demo uses two fixed phone viewports. For the unfolded layout, open the standalone app.
+- **Offline** simulates losing the connection. Driver actions appear on the phone, wait in the outbox and go to admin in order when the switch goes off. The demo clock and office changes still reach the phone during simulation. Reset discards queued updates.
+- On a phone, open the hosted **`/app/`** URL. Use Safari's Share menu or Chrome's menu and choose **Add to Home Screen** (wording varies by device). The app supplies a standalone manifest on HTTP(S), 192 and 512 px PNGs and a 180 px Apple touch icon. Keep the site reachable. There is no service worker. A real phone install is **not verified**.
+- Native date and time pickers follow the device and browser locale. Use **English (United Kingdom)** in the demo laptop and Chrome language settings for UK dates and 24-hour time. Rehearse once on that laptop. The app's displayed dates and times use Part 2.10 formatting.
 
-## Demo steps for production managers (S05)
+## Known limits
 
-1. **Passenger request.** As Anil, open Requests → To approve → REQ-0030. At the seed clock the original 09:00–10:30 slot has no eligible passenger vehicle. In the approval sheet, agree an expected end of **10:00** to offer the Accent, then assign Joshy and approve. Before approving, open two phone tabs with `?slot=a` and `?slot=b` for Joshy and Sudheesh. The driver gets a trip banner and the requester gets the ride details.
-2. **Goods request.** As Jayesh, approve Anil's REQ-0031. The 1,500 kg load fits the Canter. As Anil, the pending request in **My requests** says **Waiting for another approver**.
-3. **New trip.** Pick **Local Purchase**, enter one item with a weight of 1,500 kg and set **13:00–15:00** on the demo day. The Hilux card displays its weight limit. Pick the Canter, choose an available driver and review the trip. On an emergency, check who is on call and review any affected duties before confirming the assignment.
-4. **Fleet and chart.** At 10:30 Sreejith P.C. is driving until 11:55. Open Chart, expand a run to see who gets on and off at each stop, then try **Print / PDF**. Mansoor's **Release for a trip** opens a new trip with him preselected. Confirm the interval on review to save the release.
-
-## Demo: try these (S04)
-1. **Vehicle off the road.** **Joshy** → Vehicle → DXB 10002 → **Report an issue** → Breakdown, "No, it can't be driven", Major, a photo → **Take it off the road**. Admin → Issues & Service lists ISS-005; its detail lists the HiAce evening run under "These runs and trips need another vehicle" with **Plan replacement**; the dashboard's Needs attention shows it; the inbox has "Urgent: Vehicle Not Motorable".
-2. **Odometer.** Set the time to **18:25**, **Joshy** → RUN-0040 → **Start run**: first the km on the dashboard (a lower number than 97,099 is refused), then the run starts. Later, Vehicle → **End of day** reading. Admin → Vehicles → DXB 10002 → Odometer log.
-3. **On call.** **Mansoor** (night on-call) → Today: "On call tonight 18:00–06:00 · Available" → **I am not available** → I am not well. Admin inbox: "On-call driver not available"; a production manager's phone gets an alert.
-4. **Offline.** At 18:25, **Joshy** on RUN-0040: presenter → **Offline** on. Start the run, then move the clock (admin) and tap **Reached** at two stops: each shows "Waiting to send"; the admin's Staff runs still say Assigned. Offline off: "3 updates sent" (4 with the odometer), and the admin shows the stops at the times they were tapped.
-5. **Trip sheet and hours.** **Sreejith P.C.** → Today → **Daily trip sheet** → Print / PDF (an A4 page with the admin's columns) or Share. Me → **My hours**; for a part-time driver (Sreejith K.V.) the line "Production = duty hours − driving".
-
-## Demo: try these (S03, the main loop)
-Keep the admin panel open next to the phone: every tap shows there within about a second.
-1. **Staff run.** Admin → Prototype tools: set the time to **18:25**. Log in as **Joshy** → Today shows the HiAce evening run (RUN-0040, 18:35) → **Start run** (since S04 it first asks for the odometer) → **Reached …** at each stop, in order. Watch admin → Daily Transport → Staff runs (the actual times), the Fleet Board (Joshy "Driving") and the dashboard.
-2. **Trip with a delay.** At 10:30 (Reset), **Sreejith P.C.** is on the road with TRP-1021 (airport pick-up). Open it → Report a delay (Heavy traffic, 10 min) → **Job Done** (hotel drop) → **Returning to …** → **Finish trip**. The admin trip detail logs each "Driver tapped …" line.
-3. **Goods with proof of delivery.** **Joshy**, TRP-1022 (Steel Collection, 11:00) → Start → Finish trip asks for a photo of the delivery note or "Received by".
-4. **A passenger is told.** At 18:25, log in as Joshy and start RUN-0040, then Report a delay. In a second tab (`app/?slot=b`), log in as a passenger of that run (presenter → All users… → **Thomas Mendoza**, who boards at LV-2): a banner "HiAce evening running ~10 min late" and "Delayed" on My transport.
-5. **Emergency.** Log in as **Sreejith P.C.** (on call, day shift). In the admin, create a trip with priority Emergency and "Use on-call driver and vehicle": the phone shows the full-screen red alert.
-
-## Demo: try these (S02)
-1. Log in as **Sudheesh** with the form → Requests → Request a vehicle → Airport Drop → send. In the admin panel → Trip requests, approve it: a banner drops on the phone; tap it to see the driver and vehicle, then "Share with guest".
-2. Log in as **Vinod** → "I'm not travelling" → Tomorrow → Sick. The admin's Daily Transport Chart for tomorrow lists him; "I will travel" on My transport undoes it.
-3. Admin → Settings → Roles: untick Employee → Request a vehicle and save: the Requests tab leaves the phone at once.
+- Data, passwords and simulated notifications stay in the browser. Each browser, profile and origin has its own demo. Tablets and phones on another browser can run their own copy of the sample.
+- The admin's Users → Reset password simulates a notification. Use the app's Forgot password flow to change an app password. Admin rejection updates the request status. A PM rejecting from the phone also sends a requester alert.
+- An on-call availability change alerts the office and PMs. The office still needs to arrange coverage in the admin.
+- Photo capture, the native share sheet and installation depend on the device. Desktop can use file selection, print to PDF and the WhatsApp share text. Maps links require saved coordinates.
 
 ## Code
 - `index.html`: the phone frame, presenter panel and script order (bible Part 2.2). It loads `../data/seed-data.js` and the shared `../services/*.js`, never the admin's `authentication-service.js`, `assets/js/app.js`, `components/` or `pages/`.
@@ -140,41 +122,15 @@ Keep the admin panel open next to the phone: every tap shows there within about 
 - `assets/fonts/`: Inter 400–800 (SIL OFL, `OFL.txt`). `assets/img/login-truck.png`: the designer's illustration.
 
 ## Checks
-From the project folder:
+
+From the workspace root, run the browser checks one at a time. Each flow starts with a fresh Chrome profile.
+
+```bash
+node Deliverables/.app-verify/verify.mjs app --session S07
+node Deliverables/.app-verify/verify.mjs app --session S07 --foldable
+node Deliverables/.app-verify/verify.mjs admin --session S07
+for flow in Deliverables/.app-verify/flows/s07-*.mjs; do node "$flow" || exit; done
+for flow in Deliverables/.app-verify/flows/s0[1-6]-*.mjs; do node "$flow" || exit; done
 ```
-node Deliverables/.app-verify/verify.mjs app --session S06
-node Deliverables/.app-verify/verify.mjs app --session S06 --foldable
-node Deliverables/.app-verify/verify.mjs admin --session S06
-node Deliverables/.app-verify/flows/s06-a-reports-match.mjs
-node Deliverables/.app-verify/flows/s06-b-mgmt-readonly.mjs
-node Deliverables/.app-verify/flows/s06-c-foldable.mjs
-node Deliverables/.app-verify/flows/s05-a-approve-passenger.mjs
-node Deliverables/.app-verify/flows/s05-b-approve-goods.mjs
-node Deliverables/.app-verify/flows/s05-c-new-trip.mjs
-node Deliverables/.app-verify/flows/s05-d-emergency.mjs
-node Deliverables/.app-verify/flows/s05-e-release.mjs
-node Deliverables/.app-verify/flows/s05-f-fleet-chart.mjs
-node Deliverables/.app-verify/flows/s01-joshy-tabs.mjs
-node Deliverables/.app-verify/flows/s01-live-sync.mjs
-node Deliverables/.app-verify/flows/s02-request-approve.mjs   # request → admin approve → push banner → cancel
-node Deliverables/.app-verify/flows/s02-not-travelling.mjs    # not travelling → admin chart
-node Deliverables/.app-verify/flows/s02-permissions.mjs       # Settings → Roles hides Request a vehicle live
-node Deliverables/.app-verify/flows/s02-auth.mjs              # lockout + admin unlock, inactive, forgot, forced change
-node Deliverables/.app-verify/flows/s02-push-reset.mjs        # banners, emergency, mark all read, reset
-node Deliverables/.app-verify/flows/s03-a-run.mjs             # Joshy runs RUN-0040 at 18:25 → admin staff runs, Fleet Board, dashboard
-node Deliverables/.app-verify/flows/s03-b-trip.mjs            # TRP-1021: delay, Job Done, Returning, Finish → admin trip log
-node Deliverables/.app-verify/flows/s03-c-pod.mjs             # TRP-1022 goods: photo POD → admin trip detail
-node Deliverables/.app-verify/flows/s03-d-run-delay.mjs       # run delay → a passenger's banner and My transport
-node Deliverables/.app-verify/flows/s03-e-flag.mjs            # flag a problem → admin inbox (critical), PMs
-node Deliverables/.app-verify/flows/s03-f-emergency.mjs       # admin emergency trip → full-screen alert on the on-call driver
-node Deliverables/.app-verify/flows/s03-g-requester.mjs       # a trip from a request tells the requester (started, delay, completed)
-node Deliverables/.app-verify/flows/s03-h-pickup-shapes.mjs   # Reached at a pick-up; every record type vs the seed's fields
-node Deliverables/.app-verify/flows/s03-trp1024.mjs           # TRP-1024 (three jobs, any order, two PODs) on 04 Dec
-node Deliverables/.app-verify/flows/s04-a-issue.mjs           # HiAce Not motorable → admin Issues, detail, replacement planner, dashboard, PMs
-node Deliverables/.app-verify/flows/s04-b-odometer.mjs        # odometer before Start, end of day, 600 km check → admin Odometer log
-node Deliverables/.app-verify/flows/s04-c-oncall.mjs          # on-call not available / available again → admin inbox, PM phone
-node Deliverables/.app-verify/flows/s04-d-offline.mjs         # offline: odometer + Start + 2 stops queued, admin unchanged, online → original times
-node Deliverables/.app-verify/flows/s04-e-sheet-hours.mjs     # trip sheet = admin trip sheet, print media + PDF, My hours, driver's own transport
-```
-Run each flow in sequence. Each flow launches a fresh Chrome profile.
-Screenshots go to `Internal/mobile-shots/Sxx/`. The unfolded sweep saves the inner-screen captures in the session’s `foldable/` folder.
+
+Use `--root <unpacked-folder>` to sweep an extracted prototype. Add `--no-shots` for reports only or `--persona USR-126` for one app persona. The demo flow starts a Python static server on a free local port, then checks desktop Chrome over HTTP and from disk. S07 screenshots and reports are under `Internal/mobile-shots/`. The workspace test tools and evidence are outside the distribution.

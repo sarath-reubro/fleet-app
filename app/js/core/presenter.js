@@ -157,12 +157,21 @@
       return;
     }
     clearTimeout(armedReset); disarmReset();
+    global.FieldService.resetDemo();
+  }
+
+  function clearAfterReset() {
     if (global.AppOffline) global.AppOffline.discard();
-    S().resetDemoData();
     global.AppAuth.clearAll();
     Object.keys(global.sessionStorage).filter(k => k.startsWith('fdms_app_seen:') || k.startsWith('fdms_app_otp:')).forEach(k => global.sessionStorage.removeItem(k));
-    Object.keys(global.localStorage).filter(k => k.startsWith('fdms_app_outbox')).forEach(k => global.localStorage.removeItem(k));
-    global.App.go('#/login');
+    U().closeAllSheets();
+    document.querySelectorAll('.push, .emergency').forEach(node => node.remove());
+    global.App.go('#/login', { replace: true });
+    global.App.rerender();
+    close();
+    const note = el.querySelector('[data-pp-push]');
+    note.hidden = true;
+    note.textContent = '';
     U().toast('Sample data restored. Everyone is logged out.');
     refresh();
   }
@@ -223,9 +232,13 @@
       else if (act === 'offline' && global.AppOffline) { global.AppOffline.toggle(); renderOffline(); }
     });
     el.querySelector('[data-pp-search]').addEventListener('input', () => renderAll(global.AppSession.user()));
+    global.addEventListener(S().RESET_KEY, clearAfterReset);
+    global.addEventListener('storage', e => {
+      if (e.key === S().RESET_KEY) clearAfterReset();
+    });
     if (fabEl) fabEl.addEventListener('click', open);
     refresh();
   }
 
-  global.Presenter = { install, refresh, open, close, notePush, PERSONAS };
+  global.Presenter = { install, refresh, open, close, loginAs, notePush, PERSONAS };
 })(window);

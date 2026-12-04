@@ -45,6 +45,13 @@
     if (d.to_user_id) return d.to_user_id === u.id;
     const to = String(d.to || '').trim().toLowerCase();
     if (!to) return false;
+    // Older requester deliveries include the request number in the text instead of a user ID.
+    if (/^request_(approved|rejected)$/.test(d.event)) {
+      const requestId = d.related_type === 'vehicleRequest' ? d.related_id
+        : `${d.title || ''} ${d.message || ''}`.match(/\bREQ-\d+\b/)?.[0];
+      const requester = requestId && S().getById('vehicleRequests', requestId)?.requester_id;
+      if (requester) return requester === u.id;
+    }
     if (to === fullName(u).toLowerCase()) return true;
     const first = String(u.first_name || '').trim().toLowerCase();
     if (to !== first) return false;
@@ -1761,7 +1768,7 @@
       }, 'JOB');
       tripLog(job.id, `Trip created & assigned via Vehicle Request ${request.request_number} approval by ${actor}`, at);
       const reviewed = S().update('vehicleRequests', request.id, { status: 'Approved', reviewed_by: actor, reviewed_at: at.stamp,
-        approval_remarks: norm(form.remarks) || 'Approved by Admin', linked_job_id: job.id });
+        approval_remarks: norm(form.remarks), linked_job_id: job.id });
       global.NotificationService.notify('Vehicle request approved', `${request.request_number} approved by ${actor}. Linked trip ${number} created.`, 'vehicleRequest', request.id);
       global.NotificationService.notify('Trip Assigned', `${number} assigned to ${driver.full_name}.`, 'job', job.id);
       O().notifyEvent('request_approved', { user_id: request.requester_id }, `Request ${request.request_number} approved`,
@@ -1808,6 +1815,8 @@
   }
 
   global.FieldService = {
+    resetDemo: () => S().resetDemoData(),
+    syncTransportRuns: () => E().syncFutureRuns(),
     me, myDriver, can, inbox, unreadCount, markRead, markAllRead, now, onDataChange,
     // S02
     APP_ROLES, DEMO_PASSWORD, findUserByEmail, login, logout, changePassword, requestCode, getChallenge, verifyCode, resetPassword, passwordProblem, helpContact,

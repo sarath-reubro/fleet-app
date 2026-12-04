@@ -320,12 +320,17 @@
       <div class="sh-body">${body}</div>${actions ? `<div class="sh-actions">${actions}</div>` : ''}`;
     const h = overlayHost();
     h.appendChild(scrim); h.appendChild(el);
-    requestAnimationFrame(() => { scrim.classList.add('show'); el.classList.add('show'); });
     let closed = false;
+    requestAnimationFrame(() => {
+      if (!closed) { scrim.classList.add('show'); el.classList.add('show'); }
+    });
     const api = {
       el,
       close(result) {
-        if (closed) return; closed = true;
+        if (closed) return;
+        closed = true;
+        el.inert = true;
+        el.querySelectorAll('button').forEach(button => { button.disabled = true; });
         const i = openSheets.indexOf(api); if (i >= 0) openSheets.splice(i, 1);
         scrim.classList.remove('show'); el.classList.remove('show');
         setTimeout(() => { scrim.remove(); el.remove(); }, 240);

@@ -9,7 +9,7 @@
   const V = () => global.ValidationService;
   const esc = (v) => global.UI.esc(v);
 
-  const APP_VERSION = 'Prototype S04 · 04 Dec 2026';
+  const APP_VERSION = 'Prototype S07 · 04 Dec 2026';
 
   function greeting() {
     const m = S().getNowMinutes();

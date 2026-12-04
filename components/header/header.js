@@ -92,7 +92,7 @@
         <label class="btn btn-outline-secondary btn-sm mb-0"><i class="bi bi-upload me-1"></i> Load demo data from a JSON file
           <input type="file" id="protoImportJsonInput" accept=".json,application/json" class="d-none">
         </label>
-        <button type="button" id="protoResetDataBtn" class="btn btn-outline-warning btn-sm mt-2"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset to the sample data</button>
+        <button type="button" id="protoResetDataBtn" disabled class="btn btn-outline-warning btn-sm mt-2"><i class="bi bi-arrow-counterclockwise me-1"></i> Reset to the sample data</button>
         <button type="button" id="protoClearAllDataBtn" class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i> Start empty (clear all data)</button>
       </div>
     `;
@@ -151,9 +151,11 @@
       reader.readAsText(file);
     });
 
-    modalEl.querySelector('#protoResetDataBtn').addEventListener('click', () => {
-      modal.hide();
-      global.UI.confirmDialog({
+    const resetButton = modalEl.querySelector('#protoResetDataBtn');
+    modalEl.addEventListener('shown.bs.modal', () => { resetButton.disabled = false; }, { once: true });
+    resetButton.addEventListener('click', () => {
+      resetButton.disabled = true; // one confirm dialog even on a double click (the modal is removed when hidden)
+      modalEl.addEventListener('hidden.bs.modal', () => global.UI.confirmDialog({
         title: 'Reset to the sample data?',
         message: 'Everything you changed in this browser is replaced with the sample data (the client operation as of 03 Dec 2026).',
         confirmLabel: 'Reset',
@@ -164,7 +166,8 @@
           global.AppUI.refreshTopbarBadges();
           global.Router.reload();
         }
-      });
+      }), { once: true });
+      modal.hide();
     });
 
     modalEl.querySelector('#protoClearAllDataBtn').addEventListener('click', () => {
