@@ -9,7 +9,7 @@
   const V = () => global.ValidationService;
   const esc = (v) => global.UI.esc(v);
 
-  const APP_VERSION = 'Prototype S02 · 04 Dec 2026';
+  const APP_VERSION = 'Prototype S03 · 04 Dec 2026';
 
   function greeting() {
     const m = S().getNowMinutes();
@@ -307,12 +307,12 @@
   // ================================================================== A06 Alerts
   const EVENT_ICON = {
     trip_assigned: 'signpost-split', trip_changed: 'pencil-square', trip_cancelled: 'x-circle', cover_assigned: 'person-check',
-    run_changed: 'bus-front', run_delay: 'clock-history', request_approved: 'check-circle', request_rejected: 'x-circle',
+    run_changed: 'bus-front', run_delay: 'clock-history', trip_delay: 'clock-history', request_approved: 'check-circle', request_rejected: 'x-circle',
     request_submitted: 'inbox', request_cancelled: 'x-circle', emergency_trip: 'exclamation-triangle-fill', production_release: 'box-arrow-right',
     trip_started: 'play-circle', trip_completed: 'flag', driver_flag: 'flag-fill', oncall_unavailable: 'telephone-x', issue_reported: 'wrench',
     document_expiry: 'file-earmark-text'
   };
-  const EVENT_TONE = { request_approved: 'success', trip_completed: 'success', request_rejected: 'danger', trip_cancelled: 'danger', request_cancelled: 'danger', emergency_trip: 'danger', driver_flag: 'danger', run_delay: 'warning' };
+  const EVENT_TONE = { request_approved: 'success', trip_completed: 'success', request_rejected: 'danger', trip_cancelled: 'danger', request_cancelled: 'danger', emergency_trip: 'danger', driver_flag: 'danger', run_delay: 'warning', trip_delay: 'warning' };
 
   function alertRow(d) {
     const tone = EVENT_TONE[d.event] || '';

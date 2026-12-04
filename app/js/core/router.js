@@ -17,7 +17,7 @@
       { key: 'me', label: 'Me', icon: 'person-circle', iconActive: 'person-circle', href: '#/me' }
     ],
     'Driver': [
-      { key: 'today', label: 'Today', icon: 'calendar-day', iconActive: 'calendar-day-fill', href: '#/driver/today', perm: ['driver_functions'] },
+      { key: 'today', label: 'Today', icon: 'calendar-event', iconActive: 'calendar-event-fill', href: '#/driver/today', perm: ['driver_functions'] },
       { key: 'trips', label: 'Trips', icon: 'signpost-split', iconActive: 'signpost-split-fill', href: '#/driver/trips', perm: ['driver_functions'] },
       { key: 'vehicle', label: 'Vehicle', icon: 'truck-front', iconActive: 'truck-front-fill', href: '#/driver/vehicle', perm: ['driver_functions'] },
       { key: 'me', label: 'Me', icon: 'person-circle', iconActive: 'person-circle', href: '#/me' }

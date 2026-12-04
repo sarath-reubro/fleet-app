@@ -4,7 +4,8 @@
   // FieldService: the mobile app's data layer (Mobile app, Dec 2026).
   // Every app action that writes data goes through this file, so DATA_CONTRACT.md has one place to follow.
   // S01: session-independent helpers. S02: account (login, passwords), not travelling, vehicle requests, my transport.
-  // Driver and PM actions (startRun, createTrip, ...) arrive in later sessions.
+  // S03: the driver's day, runs and trip sheets (start, reached, job done, POD, waiting/returning, finish, delays, flags).
+  // Vehicle, odometer and on-call (S04) and PM actions (S05) arrive in later sessions.
   // The admin panel does not load this file.
 
   const S = () => global.StorageService;
@@ -507,12 +508,596 @@
     return { ok: true, request: S().getById('vehicleRequests', r.id), tripCancelled: !!(linkedJob && linkedJob.status !== 'Cancelled') };
   }
 
+// ================================================================== S03 Driver I: today, trips, runs and trip sheets
+  // Every write mirrors the admin's own lines (bible Part 2.6): pages/daily-transport/daily-transport.js ("Driver taps Start",
+  // the progress modal) and pages/jobs/jobs.js (the trip detail's on-behalf buttons, POD and "Driver taps Start / Job Done").
+  // Driver taps never carry updated_by_admin / added_by_admin. Each action takes opts.at ('YYYY-MM-DDTHH:mm[:ss]', the demo
+  // clock by default) so the offline outbox (S04) can replay it with its original time.
+  const O = () => global.OpsService;
+  const LOG = (...a) => global.ActivityLogService.log(...a);
+  const tmin = (t) => V().timeToMinutes(t);
+  const hhmm = (m) => V().minutesToTime(m);
+  const ACTIVE = (s) => !['Completed', 'Cancelled'].includes(s);
+
+  function atOf(opts) {
+    const raw = norm(opts && opts.at) || stamp();
+    const s = raw.length === 16 ? raw + ':00' : raw;
+    return { stamp: s, date: s.slice(0, 10), time: s.slice(11, 16), minutes: tmin(s.slice(11, 16)) };
+  }
+
+  // The logged-in driver, or a failure the screen can show.
+  function driverCtx() {
+    const u = me();
+    if (!u || u.status !== 'Active') return { error: fail('Log in again.', 'form') };
+    if (!can('driver_functions', u.id)) return { error: fail('Driver screens are switched off for your role. Ask your administrator.', 'form') };
+    const d = myDriver(u.id);
+    if (!d) return { error: fail('Your driver profile was not found. Ask your administrator.', 'form') };
+    return { u, d, name: S().getDriverName(d.id) };
+  }
+
+  const shortRunName = (run) => String(run.name || 'Staff run').split(' – ')[0];
+  const tripNo = (job) => job.trip_number || job.job_number || job.id;
+  const tripLog = (jobId, event, at) => S().create('jobStatusLogs', { job_id: jobId, time: at.stamp, event }, 'JSL');
+  const lcFirst = (s) => (s ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+  // Typed text loses its closing full stop, and a sentence that ends in a name such as "Sreejith P.C." gets no second one.
+  const noDot = (s) => String(s || '').replace(/[.\s]+$/, '');
+  const dot = (s) => (/[.!?]$/.test(s) ? s : s + '.');
+  const locOf = (id) => S().getById('locations', id);
+  const mapsHref = (loc) => (loc && loc.latitude !== null && loc.latitude !== undefined && loc.latitude !== '' && loc.longitude !== null && loc.longitude !== undefined && loc.longitude !== ''
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(loc.latitude + ',' + loc.longitude)}` : null);
+
+  // Category icon (bible S03 D02): the seed categories have no icon field, so the name decides.
+  function categoryIcon(cat) {
+    const n = String((cat && cat.name) || '').toLowerCase();
+    if (/airport/.test(n)) return 'airplane';
+    if (/hospital/.test(n)) return 'hospital';
+    if (/purchase/.test(n)) return 'cart';
+    if (/collection/.test(n)) return 'box-arrow-in-down';
+    if (/delivery/.test(n)) return 'box-seam';
+    if (/office/.test(n)) return 'briefcase';
+    if (/employee|staff/.test(n)) return 'people';
+    return cat && cat.classification === 'Goods' ? 'truck' : 'car-front';
+  }
+
+  // ---------------------------------------------------------------- Read models
+  // A run record; a projected id (not generated yet) gives the plan, read-only.
+  function findRun(runId) {
+    if (!runId) return null;
+    if (String(runId).startsWith('PROJ__')) {
+      const date = String(runId).split('__')[2];
+      return E().getRunsBetween(date, date).find(r => r.id === runId) || null;
+    }
+    return S().getById('dailyTransportRuns', runId);
+  }
+
+  function personRow(userId) {
+    const u = userById(userId);
+    return { id: userId, name: u ? fullName(u) : S().getUserFullName(userId), phone: u ? u.phone || '' : '' };
+  }
+
+  function runStopsAndPax(run) {
+    if (run.is_projected) {
+      const tt = S().peek('timetables').find(t => t.id === run.timetable_id);
+      const plan = tt ? E().buildPlan(tt, run.date) : { stops: [], passengers: [] };
+      return { stops: plan.stops.map(s => ({ ...s, id: `${run.id}__${s.sequence}`, actual_time: null, status: 'Pending' })), pax: plan.passengers };
+    }
+    return { stops: runStops(run.id).map(s => ({ ...s })), pax: S().peek('dailyTransportRunPassengers').filter(p => p.run_id === run.id) };
+  }
+
+  // What the driver does next on a run: Start (it marks the first stop reached, as the admin's "Driver taps Start"), then
+  // Reached for each stop in order (bible Q3: no skipping). The last stop completes the run.
+  // Start is offered any time on the duty's date (bible Part 2.10); more than 30 minutes early, the confirm sheet asks first.
+  // Hours early, the big button carries the planned time ("Planned 18:00 · from MSPV").
+  function startSub(planned, from) {
+    const early = planned && tmin(planned) - S().getNowMinutes() > 30;
+    return [early ? `Planned ${planned}` : '', from ? (early ? `from ${from}` : `From ${from}`) : ''].filter(Boolean).join(' · ');
+  }
+
+  function runNext(run, stops) {
+    if (!run || !ACTIVE(run.status) || !run.driver_id) return null;
+    if (run.status !== 'On Trip') {
+      if (run.date !== S().getRefDate()) return { key: 'wait', label: `Starts ${V().formatDayShort(run.date)} at ${run.planned_start}`, disabled: true };
+      return { key: 'start', label: 'Start run', sub: startSub(run.planned_start, stops[0] ? S().getLocationName(stops[0].location_id) : ''), stop: stops[0] || null };
+    }
+    const next = stops.find(s => s.status !== 'Reached');
+    if (!next) return null;
+    return { key: 'reach', label: `Reached ${S().getLocationName(next.location_id)}`, sub: `Planned ${next.planned_time}`, stop: next, last: stops.filter(s => s.status !== 'Reached').length === 1 };
+  }
+
+  function runView(runId) {
+    const run = findRun(runId);
+    if (!run) return null;
+    const { stops, pax } = runStopsAndPax(run);
+    const view = stops.map(s => {
+      const loc = locOf(s.location_id);
+      return {
+        ...s, name: S().getLocationName(s.location_id), maps: mapsHref(loc),
+        on: pax.filter(p => Number(p.pickup_stop_seq) === Number(s.sequence)).map(p => personRow(p.user_id)),
+        off: pax.filter(p => Number(p.dropoff_stop_seq) === Number(s.sequence)).map(p => personRow(p.user_id))
+      };
+    });
+    const delays = run.is_projected ? [] : S().peek('dailyTransportRunDelays').filter(d => d.run_id === run.id).sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at)));
+    return {
+      kind: 'run', run, stops: view, passengers: pax.length, next: runNext(run, view),
+      reached: view.filter(s => s.status === 'Reached').length,
+      delay: delays[0] || null, delays,
+      handovers: (run.assignment_history || []).filter(h => h.type === 'Hand-over'),
+      flag: run.driver_flag || null,
+      vehicle: run.vehicle_id ? S().getById('vehicles', run.vehicle_id) : null
+    };
+  }
+
+  function pointDone(p) { return p.kind === 'task' ? !!(p.completed_at || p.status === 'Completed') : !!(p.reached_at || p.status === 'Reached'); }
+  function isDeliveryTask(t) { return /deliver/i.test(`${t.instructions || ''} ${t.description || ''}`); }
+
+  function tripPoints(job) {
+    return [
+      ...S().peek('jobPickupPoints').filter(p => p.job_id === job.id).map(p => ({ ...p, kind: 'pickup', label: p.instructions || 'Pick-up' })),
+      ...S().peek('jobTasks').filter(t => t.job_id === job.id).map(t => ({ ...t, kind: 'task', label: t.description || t.instructions || 'Task' }))
+    ].sort((a, b) => Number(a.sequence) - Number(b.sequence)).map(p => ({ ...p, name: S().getLocationName(p.location_id), maps: mapsHref(locOf(p.location_id)), done: pointDone(p) }));
+  }
+
+  // What the driver does next on a trip sheet: Start → Reached (pick-ups) / Job Done (tasks, any order; the button offers the
+  // first one) → Waiting or Returning to <place> when the trip asks for it → Finish trip. Goods: a delivery task and Finish
+  // need a proof of delivery (bible Q6).
+  function tripNext(job, points, isGoods) {
+    if (!job || !ACTIVE(job.status)) return null;
+    if (job.status !== 'On Trip') {
+      const at = (job.planned_start || '').slice(11, 16);
+      if (job.date !== S().getRefDate()) return { key: 'wait', label: `Starts ${V().formatDayShort(job.date)} at ${at}`, disabled: true };
+      return { key: 'start', label: 'Start trip', sub: startSub(at, S().getLocationName(job.start_location_id)) };
+    }
+    const pending = points.filter(p => !p.done);
+    if (pending.length) {
+      const p = pending[0];
+      if (p.kind === 'pickup') return { key: 'reach', label: `Reached ${p.name}`, sub: p.label, point: p };
+      return { key: 'task', label: 'Job Done', sub: p.label, point: p, needsPod: isGoods && isDeliveryTask(p) };
+    }
+    if (job.destination_action === 'Wait at Destination' && !job.driver_phase) return { key: 'phase', phase: 'Waiting', label: 'Waiting at destination', sub: S().getLocationName(job.end_location_id) };
+    if (job.destination_action === 'Return to Base' && !job.driver_phase) return { key: 'phase', phase: 'Returning', label: `Returning to ${S().getLocationName(job.return_location_id || job.start_location_id)}`, sub: 'After the drop' };
+    return { key: 'finish', label: 'Finish trip', sub: `Job Done at ${S().getLocationName(job.end_location_id)}`, needsPod: isGoods && !job.pod };
+  }
+
+  function tripView(jobId) {
+    const job = S().getById('jobs', jobId);
+    if (!job) return null;
+    const cat = S().getById('tripTypes', job.trip_type_id);
+    const isGoods = (job.vehicle_class || (cat && cat.classification)) === 'Goods';
+    const points = tripPoints(job);
+    const req = job.vehicle_request_id ? S().getById('vehicleRequests', job.vehicle_request_id) : null;
+    return {
+      kind: 'trip', job, cat, isGoods, icon: categoryIcon(cat),
+      isAirport: !!(cat && (cat.extra_fields || []).includes('flight_details')),
+      points, done: points.filter(p => p.done).length, next: tripNext(job, points, isGoods),
+      start: { name: S().getLocationName(job.start_location_id), maps: mapsHref(locOf(job.start_location_id)) },
+      dest: { name: S().getLocationName(job.end_location_id), maps: mapsHref(locOf(job.end_location_id)) },
+      returnTo: job.destination_action === 'Return to Base' ? S().getLocationName(job.return_location_id || job.start_location_id) : '',
+      delays: S().peek('jobDelays').filter(d => d.job_id === job.id).sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at))),
+      request: req, requester: req ? personRow(req.requester_id) : null,
+      flag: job.driver_flag || null,
+      vehicle: job.vehicle_id ? S().getById('vehicles', job.vehicle_id) : null,
+      endTime: (job.revised_end || job.expected_end || '').slice(11, 16)
+    };
+  }
+
+  // One duty (run or trip) for the Today and Trips lists. Times are minutes relative to the day asked for (OpsService).
+  function dutyView(x) {
+    const base = { kind: x.kind, id: x.id, ref: x.ref, date: x.date, start: x.start, end: x.end, status: x.status, emergency: x.priority === 'Emergency', projected: !!x.is_projected };
+    if (x.kind === 'run') {
+      const v = runView(x.id);
+      const first = v.stops[0]; const last = v.stops[v.stops.length - 1];
+      return { ...base, title: x.run.name, short: shortRunName(x.run), icon: 'bus-front', href: `#/driver/run/${encodeURIComponent(x.id)}`,
+        startText: x.run.planned_start, endText: x.run.planned_end,
+        sub: first ? `${first.name} → ${last.name} · ${v.passengers} passenger${v.passengers === 1 ? '' : 's'}` : `${v.passengers} passengers`,
+        progress: { done: v.reached, total: v.stops.length, unit: 'stops' }, next: v.next, delay: v.delay && String(v.delay.reported_at).slice(0, 10) === x.date ? v.delay : null,
+        nextPlace: (v.stops.find(s => s.status !== 'Reached') || {}).name || '', vehicle: v.vehicle, flag: v.flag };
+    }
+    const v = tripView(x.id);
+    const j = v.job;
+    return { ...base, title: `${v.cat ? v.cat.name : 'Trip'}`, short: v.cat ? v.cat.name : 'Trip', icon: v.icon, href: `#/driver/trip/${encodeURIComponent(x.id)}`,
+      startText: (j.planned_start || '').slice(11, 16), endText: v.endTime, revised: !!j.revised_end,
+      sub: `${v.start.name} → ${v.dest.name}`, progress: v.points.length ? { done: v.done, total: v.points.length, unit: v.points.every(p => p.kind === 'task') ? 'jobs' : 'stops' } : null,
+      next: v.next, delay: v.delays[0] || null, nextPlace: (v.points.find(p => !p.done) || {}).name || v.dest.name, vehicle: v.vehicle, flag: v.flag, isGoods: v.isGoods, phase: j.driver_phase || null };
+  }
+
+  function dutiesFor(driverId, date) {
+    return O().getDriverDuties(driverId, date).filter(x => x.status !== 'Cancelled').map(dutyView);
+  }
+
+  // D01: the driver's day at the demo clock.
+  //   now: the run or trip on the road, else the one due now, else the next one; overdue: open duties whose time has passed
+  //   (the admin Fleet Board shows them as not started); upNext: the rest in time order; done: completed today.
+  function driverToday(userId) {
+    const d = myDriver(userId);
+    if (!d) return null;
+    const ref = S().getRefDate();
+    const nowMin = S().getNowMinutes();
+    const all = dutiesFor(d.id, ref);
+    const open = all.filter(x => ACTIVE(x.status));
+    const nowDuty = open.find(x => x.status === 'On Trip') || open.find(x => x.start <= nowMin && x.end > nowMin) || open.filter(x => x.start > nowMin).sort((a, b) => a.start - b.start)[0] || null;
+    const overdue = open.filter(x => x !== nowDuty && x.end <= nowMin);
+    const upNext = open.filter(x => x !== nowDuty && !overdue.includes(x));
+    const tomorrow = V().addDaysToDate(ref, 1);
+    const tmr = dutiesFor(d.id, tomorrow).filter(x => x.date === tomorrow);
+    const win = O().getDutyWindow(d);
+    const inWindow = !!(win && ((nowMin >= win.start && nowMin < win.end) || (nowMin + 1440 >= win.start && nowMin + 1440 < win.end)));
+    return {
+      driver: S().getDriverWithUser(d.id), status: O().getDriverStatusAt(d.id), onCall: O().getDriverOnCallAt(d.id, ref, nowMin),
+      partTime: S().isPartTime(d), inWindow, beforeWindow: !!(win && nowMin < win.start), window: { start: d.duty_start, end: d.duty_end },
+      weeklyOff: S().isDriverWeeklyOff(d.id, ref), leave: S().hasDriverLeaveOnDate(d.id, ref),
+      now: nowDuty, overdue, upNext, done: all.filter(x => x.status === 'Completed'),
+      tomorrow: { date: tomorrow, runs: tmr.filter(x => x.kind === 'run').length, trips: tmr.filter(x => x.kind === 'trip').length, weeklyOff: S().isDriverWeeklyOff(d.id, tomorrow), leave: S().hasDriverLeaveOnDate(d.id, tomorrow) }
+    };
+  }
+
+  // D02: runs and trips per day for a segment: today | tomorrow | later (the 6 days after tomorrow) | done (last 7 days).
+  function driverTrips(seg, userId) {
+    const d = myDriver(userId);
+    if (!d) return [];
+    const ref = S().getRefDate();
+    const day = (n) => V().addDaysToDate(ref, n);
+    const ofDay = (date) => dutiesFor(d.id, date).filter(x => x.date === date || (date === ref && x.status === 'On Trip'));
+    if (seg === 'tomorrow') return [{ date: day(1), items: ofDay(day(1)) }];
+    if (seg === 'later') return [2, 3, 4, 5, 6, 7].map(n => ({ date: day(n), items: ofDay(day(n)) })).filter(g => g.items.length);
+    if (seg === 'done') return [0, -1, -2, -3, -4, -5, -6].map(n => ({ date: day(n), items: ofDay(day(n)).filter(x => x.status === 'Completed').reverse() })).filter(g => g.items.length);
+    return [{ date: ref, items: ofDay(ref) }];
+  }
+
+  // ---------------------------------------------------------------- Shared checks for driver actions
+  function myRun(c, runId) {
+    let run = findRun(runId);
+    if (run && run.is_projected && run.date === S().getRefDate()) run = E().materializeProjectedRun(run.id);
+    if (!run || run.is_projected || run.driver_id !== c.d.id) return { error: fail('This run is not assigned to you.', 'form') };
+    if (run.status === 'Cancelled') return { error: fail('This run is cancelled.', 'form') };
+    return { run };
+  }
+
+  function myJob(c, jobId) {
+    const job = S().getById('jobs', jobId);
+    if (!job || job.driver_id !== c.d.id) return { error: fail('This trip is not assigned to you.', 'form') };
+    if (job.status === 'Cancelled') return { error: fail(`${tripNo(job)} is cancelled.`, 'form') };
+    return { job };
+  }
+
+  // One duty at a time: a driver who is on the road finishes that first.
+  function otherOnTrip(c, exceptId) {
+    const ref = S().getRefDate();
+    // getDriverDuties can hold a status from earlier in the same tick: re-read each record's live status.
+    const live = (x) => { const r = x.is_projected ? null : S().getById(x.kind === 'run' ? 'dailyTransportRuns' : 'jobs', x.id); return r ? r.status : x.status; };
+    return O().getDriverDuties(c.d.id, ref).find(x => x.id !== exceptId && live(x) === 'On Trip') || null;
+  }
+
+  function delayInput(input) {
+    const reason = norm(input && input.reason);
+    const note = noDot(norm(input && input.note));
+    const minutes = Number(input && input.minutes);
+    if (!reason) return { error: fail('Choose a reason.', 'reason') };
+    if (reason === 'Other' && note.length < 3) return { error: fail('Say what is happening, in a few words.', 'note') };
+    if (!Number.isInteger(minutes) || minutes < 1) return { error: fail('Choose how many minutes.', 'minutes') };
+    if (minutes > 240) return { error: fail('For more than 4 hours, call the office.', 'minutes') };
+    if (note.length > 200) return { error: fail('Keep it under 200 characters.', 'note') };
+    return { reason, note, minutes, text: reason === 'Other' ? note : (note ? `${reason}: ${note}` : reason) };
+  }
+
+  // ---------------------------------------------------------------- Staff runs (D03)
+  // Mirrors daily-transport.js "Driver taps Start": the first stop is reached now and the run goes On Trip.
+  function startRun(runId, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const r = myRun(c, runId); if (r.error) return r.error;
+    const run = r.run;
+    if (run.status === 'On Trip') return fail('This run has already started.', 'form');
+    if (run.status === 'Completed') return fail('This run is already done.', 'form');
+    const at = atOf(opts);
+    if (run.date !== at.date) return fail(`This run is on ${V().formatDayShort(run.date)}. Start it on that day.`, 'form');
+    const busy = otherOnTrip(c, run.id);
+    if (busy) return fail(`Finish ${busy.ref} first.`, 'form');
+    const stops = runStops(run.id);
+    if (!stops.length) return fail('This run has no stops. Call the office.', 'form');
+    const first = stops[0];
+    const loc = S().getLocationName(first.location_id);
+    S().batch(() => {
+      S().update('dailyTransportRunStops', first.id, { actual_time: at.time, status: 'Reached' });
+      const patch = { status: 'On Trip', actual_start: at.time };
+      if (stops.length === 1) { patch.status = 'Completed'; patch.actual_end = at.time; }
+      S().update('dailyTransportRuns', run.id, patch);
+      LOG('Staff Runs', 'Progress', `${run.name}: ${loc} reached at ${at.time}, run started by the driver`, 'run', run.id, []);
+    });
+    return { ok: true, run: S().getById('dailyTransportRuns', run.id), stop: { ...first, name: loc }, time: at.time };
+  }
+
+  // Mirrors the admin's progress modal without updated_by_admin / admin_reason. Stops are reached in order.
+  function reachStop(runId, stopId, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const r = myRun(c, runId); if (r.error) return r.error;
+    const run = r.run;
+    if (run.status === 'Completed') return fail('This run is already done.', 'form');
+    if (run.status !== 'On Trip') return fail('Start the run first.', 'form');
+    const stops = runStops(run.id);
+    const next = stops.find(s => s.status !== 'Reached');
+    if (!next) return fail('Every stop is already reached.', 'form');
+    if (stopId && stopId !== next.id) return fail(`Reach ${S().getLocationName(next.location_id)} first. Stops go in order.`, 'form');
+    const at = atOf(opts);
+    const loc = S().getLocationName(next.location_id);
+    const last = stops.filter(s => s.status !== 'Reached').length === 1;
+    S().batch(() => {
+      S().update('dailyTransportRunStops', next.id, { actual_time: at.time, status: 'Reached' });
+      if (last) S().update('dailyTransportRuns', run.id, { status: 'Completed', actual_end: at.time, ...(run.actual_start ? {} : { actual_start: stops[0].actual_time || at.time }) });
+      LOG('Staff Runs', 'Progress', `${run.name}: ${loc} reached at ${at.time}${last ? '; run completed' : ''}`, 'run', run.id, []);
+    });
+    return { ok: true, run: S().getById('dailyTransportRuns', run.id), stop: { ...next, name: loc }, time: at.time, completed: last };
+  }
+
+  // A dailyTransportRunDelays row in the seed DRD shape. The passengers still to be picked up or dropped are told, each with
+  // their own stop and new time (event run_delay); the admin inbox gets "Delay reported".
+  function reportRunDelay(runId, input, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const r = myRun(c, runId); if (r.error) return r.error;
+    const run = r.run;
+    if (run.status === 'Completed') return fail('This run is already done.', 'form');
+    const at = atOf(opts);
+    if (run.date !== at.date) return fail(`This run is on ${V().formatDayShort(run.date)}. Report a delay on that day.`, 'form');
+    const di = delayInput(input); if (di.error) return di.error;
+    const stops = runStops(run.id);
+    const next = stops.find(s => s.status !== 'Reached');
+    if (!next) return fail('Every stop is already reached.', 'form');
+    const lastReached = [...stops].reverse().find(s => s.status === 'Reached');
+    const near = S().getLocationName((lastReached || next).location_id);
+    const revisedAt = (stop) => hhmm(Math.max(tmin(stop.planned_time) + di.minutes, stop.id === next.id ? at.minutes : 0));
+    const revised = revisedAt(next);
+    const nextName = S().getLocationName(next.location_id);
+    const description = di.reason === 'Other' ? `${di.note} (near ${near})` : `${di.reason} near ${near}${di.note ? '. ' + di.note : ''}`;
+    const pax = S().peek('dailyTransportRunPassengers').filter(p => p.run_id === run.id && Number(p.dropoff_stop_seq) >= Number(next.sequence));
+    const bySeq = {}; stops.forEach(s => { bySeq[Number(s.sequence)] = s; });
+    let rec = null;
+    S().batch(() => {
+      rec = S().create('dailyTransportRunDelays', {
+        run_id: run.id, stop_sequence: next.sequence, event_type: 'Delay', reason: di.reason === 'Other' ? di.note : di.reason, description,
+        estimated_minutes: di.minutes, reported_by: c.name, reported_at: at.stamp, revised_arrival: revised, photo: null
+      }, 'DRD');
+      const title = `${shortRunName(run)} running ~${di.minutes} min late`;
+      pax.forEach(p => {
+        const waiting = Number(p.pickup_stop_seq) >= Number(next.sequence);
+        const stop = bySeq[Number(waiting ? p.pickup_stop_seq : p.dropoff_stop_seq)];
+        const where = stop ? S().getLocationName(stop.location_id) : '';
+        const msg = stop
+          ? (waiting ? `${di.text}. Pick-up at ${where} about ${revisedAt(stop)} (planned ${stop.planned_time}).` : `${di.text}. Arriving at ${where} about ${revisedAt(stop)} (planned ${stop.planned_time}).`)
+          : `${di.text}.`;
+        O().notifyEvent('run_delay', { user_id: p.user_id }, title, msg, { type: 'run', id: run.id });
+      });
+      global.NotificationService.notify('Delay reported', `${run.name} (${run.run_number}), driver ${c.name}: ${lcFirst(di.text)}, about ${di.minutes} min late. ${nextName} now about ${revised}. ${pax.length} passenger${pax.length === 1 ? '' : 's'} told.`, 'run', run.id);
+      LOG('Staff Runs', 'Delay', `${run.name} ${run.date}: driver reported a delay of about ${di.minutes} min (${di.text})`, 'run', run.id, []);
+    });
+    return { ok: true, delay: rec, told: pax.length, revised, stop: { ...next, name: nextName } };
+  }
+
+  // ---------------------------------------------------------------- Trip sheets (D04)
+  function notifyRequester(job, eventKey, title, message) {
+    if (!job.vehicle_request_id) return null;
+    const req = S().getById('vehicleRequests', job.vehicle_request_id);
+    if (!req || !req.requester_id) return null;
+    return O().notifyEvent(eventKey, { user_id: req.requester_id }, title, message, { type: 'job', id: job.id });
+  }
+
+  // Mirrors jobs.js "Driver taps Start".
+  function startTrip(jobId, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const j = myJob(c, jobId); if (j.error) return j.error;
+    const job = j.job;
+    if (job.status === 'On Trip') return fail(`${tripNo(job)} has already started.`, 'form');
+    if (job.status === 'Completed') return fail(`${tripNo(job)} is already done.`, 'form');
+    const at = atOf(opts);
+    if (job.date !== at.date) return fail(`${tripNo(job)} is on ${V().formatDayShort(job.date)}. Start it on that day.`, 'form');
+    const busy = otherOnTrip(c, job.id);
+    if (busy) return fail(`Finish ${busy.ref} first.`, 'form');
+    const tno = tripNo(job);
+    const veh = job.vehicle_id ? S().getById('vehicles', job.vehicle_id) : null;
+    S().batch(() => {
+      S().update('jobs', job.id, { status: 'On Trip', actual_start: `${at.date}T${at.time}` });
+      tripLog(job.id, 'Driver tapped Start', at);
+      notifyRequester(job, 'trip_started', `${tno} has started`, `${c.name} is on the way${veh ? ` in ${veh.registration_number} (${veh.make} ${veh.model})` : ''}: ${S().getLocationName(job.start_location_id)} → ${S().getLocationName(job.end_location_id)}.`);
+      LOG('Trip Sheet', 'Start', `${tno} started by the driver at ${at.time}`, 'job', job.id, []);
+    });
+    return { ok: true, job: S().getById('jobs', job.id), time: at.time };
+  }
+
+  function onTripJobFor(c, coll, pointId) {
+    const p = S().getById(coll, pointId);
+    if (!p) return { error: fail('This stop was not found.', 'form') };
+    const j = myJob(c, p.job_id); if (j.error) return j;
+    if (j.job.status === 'Completed') return { error: fail(`${tripNo(j.job)} is already done.`, 'form') };
+    if (j.job.status !== 'On Trip') return { error: fail('Start the trip first.', 'form') };
+    return { job: j.job, point: p };
+  }
+
+  // Mirrors the trip detail's on-behalf "Mark reached" (jobPickupPoints) without updated_by_admin. Log as seed JSL-0072.
+  function reachPoint(pointId, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const r = onTripJobFor(c, 'jobPickupPoints', pointId); if (r.error) return r.error;
+    if (r.point.reached_at || r.point.status === 'Reached') return { ok: true, already: true, point: r.point };
+    const at = atOf(opts);
+    const loc = S().getLocationName(r.point.location_id);
+    S().batch(() => {
+      S().update('jobPickupPoints', r.point.id, { reached_at: at.time, status: 'Reached' });
+      tripLog(r.job.id, `Driver tapped Reached at ${loc}`, at);
+      LOG('Trip Sheet', 'Progress', `${tripNo(r.job)}: driver reached ${loc} at ${at.time}`, 'job', r.job.id, []);
+    });
+    return { ok: true, point: S().getById('jobPickupPoints', r.point.id), name: loc, time: at.time };
+  }
+
+  const POD_PLACEHOLDER = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" fill="#f1f5f9"/><text x="160" y="105" text-anchor="middle" font-family="Arial" font-size="14" fill="#64748b">Delivery note</text></svg>');
+  const isPlaceholderPod = (pod) => !!(pod && String(pod.photo || '').startsWith('data:image/svg+xml'));
+
+  function podInput(pod) {
+    const photo = norm(pod && pod.photo);
+    const by = norm(pod && (pod.receivedBy || pod.received_by));
+    if (!photo && !by) return { error: fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod') };
+    if (photo && !/^data:image\//.test(photo)) return { error: fail('This file is not a photo.', 'photo') };
+    if (photo.length > 600000) return { error: fail('The photo is too large. Take it again.', 'photo') };
+    if (by.length > 80) return { error: fail('Keep the name under 80 characters.', 'receivedBy') };
+    return { photo, by, note: norm(pod && pod.note).slice(0, 200) };
+  }
+
+  // job.pod in the admin's POD shape ({photo, received_by, note, time}); no photo → the admin's placeholder picture.
+  // New: task_id on the POD, and job.pods with every POD of the trip (a trip with two deliveries has two).
+  function writePod(job, pi, at, taskId) {
+    const pod = { photo: pi.photo || POD_PLACEHOLDER, received_by: pi.by, note: pi.note, time: at.stamp, task_id: taskId || null };
+    const pods = [...(job.pods || (job.pod ? [job.pod] : [])), pod];
+    S().update('jobs', job.id, { pod, pods });
+    tripLog(job.id, `Driver added proof of delivery${pi.photo ? ' (photo)' : ''}${pi.by ? `, received by ${pi.by}` : ''}`, at);
+    return pod;
+  }
+
+  function addPod(jobId, input, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const j = myJob(c, jobId); if (j.error) return j.error;
+    if (!['On Trip', 'Completed'].includes(j.job.status)) return fail('Start the trip first.', 'form');
+    const pi = podInput(input); if (pi.error) return pi.error;
+    const at = atOf(opts);
+    let pod = null;
+    S().batch(() => {
+      pod = writePod(j.job, pi, at, input && input.taskId);
+      LOG('Trip Sheet', 'Update', `${tripNo(j.job)}: proof of delivery added by the driver`, 'job', j.job.id, []);
+    });
+    return { ok: true, pod };
+  }
+
+  // Mirrors the on-behalf "Mark task done" without updated_by_admin. Tasks go in any order. A delivery task on a goods trip
+  // needs a proof of delivery first (input.pod), unless the trip already has one for this task.
+  function completeTask(taskId, input, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const r = onTripJobFor(c, 'jobTasks', taskId); if (r.error) return r.error;
+    const t = r.point;
+    if (t.completed_at || t.status === 'Completed') return { ok: true, already: true, task: t };
+    const cat = S().getById('tripTypes', r.job.trip_type_id);
+    const isGoods = (r.job.vehicle_class || (cat && cat.classification)) === 'Goods';
+    const hasPod = (r.job.pods || []).some(p => p.task_id === t.id);
+    let pi = null;
+    if (input && input.pod) { pi = podInput(input.pod); if (pi.error) return pi.error; }
+    else if (isGoods && isDeliveryTask(t) && !hasPod) return { ...fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod'), needsPod: true };
+    const at = atOf(opts);
+    const loc = S().getLocationName(t.location_id);
+    const label = t.description || t.instructions || 'Task';
+    S().batch(() => {
+      if (pi) writePod(S().getById('jobs', r.job.id), pi, at, t.id);
+      S().update('jobTasks', t.id, { reached_at: at.time, completed_at: at.time, status: 'Completed' });
+      tripLog(r.job.id, `Driver tapped Job Done: ${label} at ${loc}`, at);
+      LOG('Trip Sheet', 'Progress', `${tripNo(r.job)}: driver finished "${label}" at ${loc} at ${at.time}`, 'job', r.job.id, []);
+    });
+    return { ok: true, task: S().getById('jobTasks', t.id), name: loc, label, time: at.time };
+  }
+
+  // Waiting at the destination / Returning to <place> (the trip's destination_action). New job fields: driver_phase, driver_phase_at.
+  function setDestinationPhase(jobId, phase, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const j = myJob(c, jobId); if (j.error) return j.error;
+    const job = j.job;
+    if (job.status !== 'On Trip') return fail(job.status === 'Completed' ? `${tripNo(job)} is already done.` : 'Start the trip first.', 'form');
+    const allowed = job.destination_action === 'Wait at Destination' ? 'Waiting' : job.destination_action === 'Return to Base' ? 'Returning' : null;
+    if (!allowed || phase !== allowed) return fail('This trip ends at the destination.', 'form');
+    if (tripPoints(job).some(p => !p.done)) return fail('Finish the stops and jobs first.', 'form');
+    const at = atOf(opts);
+    const place = phase === 'Waiting' ? S().getLocationName(job.end_location_id) : S().getLocationName(job.return_location_id || job.start_location_id);
+    S().batch(() => {
+      S().update('jobs', job.id, { driver_phase: phase, driver_phase_at: at.stamp });
+      tripLog(job.id, phase === 'Waiting' ? `Driver tapped Waiting at destination (${place})` : `Driver tapped Returning to ${place}`, at);
+      LOG('Trip Sheet', 'Progress', `${tripNo(job)}: driver ${phase === 'Waiting' ? 'waiting at' : 'returning to'} ${place} from ${at.time}`, 'job', job.id, []);
+    });
+    return { ok: true, job: S().getById('jobs', job.id), place, time: at.time };
+  }
+
+  // Mirrors jobs.js "Driver taps Job Done" for the trip: Completed + actual_end, log as seed JSL-0060. A goods trip needs a POD.
+  // Points the driver did not tap stay as they are (the confirm sheet says so).
+  function finishTrip(jobId, input, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const j = myJob(c, jobId); if (j.error) return j.error;
+    const job = j.job;
+    if (job.status === 'Completed') return fail(`${tripNo(job)} is already done.`, 'form');
+    if (job.status !== 'On Trip') return fail('Start the trip first.', 'form');
+    const cat = S().getById('tripTypes', job.trip_type_id);
+    const isGoods = (job.vehicle_class || (cat && cat.classification)) === 'Goods';
+    let pi = null;
+    if (input && input.pod) { pi = podInput(input.pod); if (pi.error) return pi.error; }
+    else if (isGoods && !job.pod) return { ...fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod'), needsPod: true };
+    const at = atOf(opts);
+    const tno = tripNo(job);
+    const left = tripPoints(job).filter(p => !p.done);
+    S().batch(() => {
+      if (pi) writePod(job, pi, at, null);
+      S().update('jobs', job.id, { status: 'Completed', actual_end: `${at.date}T${at.time}` });
+      tripLog(job.id, 'Driver tapped Job Done; trip completed', at);
+      notifyRequester(job, 'trip_completed', `${tno} completed`, `${tno} is completed at ${at.time}: ${S().getLocationName(job.end_location_id)}. ${dot(`Driver ${c.name}`)}`);
+      LOG('Trip Sheet', 'Complete', `${tno} completed by the driver at ${at.time}${left.length ? ` (${left.length} stop(s) not tapped)` : ''}`, 'job', job.id, []);
+    });
+    return { ok: true, job: S().getById('jobs', job.id), time: at.time, notTapped: left.length };
+  }
+
+  // A jobDelays row in the seed JDL shape + job.revised_end; the admin inbox and the requester (if from a request) are told.
+  function reportTripDelay(jobId, input, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const j = myJob(c, jobId); if (j.error) return j.error;
+    const job = j.job;
+    if (job.status === 'Completed') return fail(`${tripNo(job)} is already done.`, 'form');
+    const at = atOf(opts);
+    if (job.date !== at.date) return fail(`${tripNo(job)} is on ${V().formatDayShort(job.date)}. Report a delay on that day.`, 'form');
+    const di = delayInput(input); if (di.error) return di.error;
+    const base = job.revised_end || job.expected_end;
+    const endMin = tmin(base.slice(11, 16)) + di.minutes;
+    const newEnd = `${endMin >= 1440 ? V().addDaysToDate(base.slice(0, 10), 1) : base.slice(0, 10)}T${hhmm(endMin)}`;
+    const tno = tripNo(job);
+    const catName = S().getTripTypeName(job.trip_type_id);
+    let rec = null;
+    S().batch(() => {
+      rec = S().create('jobDelays', { job_id: job.id, reported_at: at.stamp, reason: di.text, estimated_minutes: di.minutes, reported_by: c.name, revised_end: hhmm(endMin), photo: null }, 'JDL');
+      S().update('jobs', job.id, { revised_end: newEnd });
+      tripLog(job.id, `Driver reported delay: ${lcFirst(di.text)}, about ${di.minutes} min (new end ${hhmm(endMin)})`, at);
+      global.NotificationService.notify('Delay reported', `${tno} ${catName}, driver ${c.name}: ${lcFirst(di.text)}. About ${di.minutes} min late; new end time ${hhmm(endMin)}.`, 'job', job.id);
+      notifyRequester(job, 'trip_delay', `${tno} running ~${di.minutes} min late`, `${di.text}. New end time about ${hhmm(endMin)}. ${dot(`Driver ${c.name}`)}`);
+      LOG('Trip Sheet', 'Delay', `${tno}: driver reported a delay of about ${di.minutes} min (${di.text}); new end ${hhmm(endMin)}`, 'job', job.id, []);
+    });
+    return { ok: true, delay: rec, revisedEnd: hhmm(endMin), toldRequester: !!job.vehicle_request_id };
+  }
+
+  // Drivers can't decline (proposal "Declining trips"): a flag tells the office, the duty stays assigned. New field driver_flag.
+  // Admin inbox (severity critical, a new field) + every active production manager (event driver_flag).
+  function flagProblem(kind, id, reason, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const why = noDot(norm(reason));
+    if (why.length < 3) return fail('Say what the problem is.', 'reason');
+    if (why.length > 200) return fail('Keep it under 200 characters.', 'reason');
+    const at = atOf(opts);
+    let rec = null; let ref = ''; let title = ''; let when = ''; let relType = ''; let relId = '';
+    if (kind === 'run') {
+      const r = myRun(c, id); if (r.error) return r.error;
+      if (r.run.status === 'Completed') return fail('This run is already done.', 'form');
+      rec = r.run; ref = r.run.run_number; title = r.run.name; when = `${V().formatDayShort(r.run.date)} ${r.run.planned_start}`; relType = 'run'; relId = r.run.id;
+    } else {
+      const j = myJob(c, id); if (j.error) return j.error;
+      if (j.job.status === 'Completed') return fail(`${tripNo(j.job)} is already done.`, 'form');
+      rec = j.job; ref = tripNo(j.job); title = S().getTripTypeName(j.job.trip_type_id); when = `${V().formatDayShort(j.job.date)} ${(j.job.planned_start || '').slice(11, 16)}`; relType = 'job'; relId = j.job.id;
+    }
+    const word = kind === 'run' ? 'run' : 'trip';
+    const flag = { reason: why, at: at.stamp, by: c.name };
+    S().batch(() => {
+      S().update(kind === 'run' ? 'dailyTransportRuns' : 'jobs', rec.id, { driver_flag: flag });
+      if (kind !== 'run') tripLog(rec.id, `Driver flagged a problem: ${why}`, at);
+      const n = global.NotificationService.notify('Driver flagged a problem', `${c.name} on ${ref} (${title}, ${when}): ${why}. The ${word} stays assigned to ${c.name}; reassign it if needed.`, relType, relId);
+      if (n) S().update('notifications', n.id, { severity: 'critical' });
+      S().peek('users').filter(u => u.status === 'Active' && u.role === 'Production Manager').map(u => u.id)
+        .forEach(pm => O().notifyEvent('driver_flag', { user_id: pm }, `${c.name} flagged ${ref}`, `${why}. ${title}, ${when}. It stays assigned until the office reassigns it.`, { type: relType, id: relId }));
+      LOG(kind === 'run' ? 'Staff Runs' : 'Trip Sheet', 'Flag', `${ref}: driver ${c.name} flagged a problem: ${why}`, relType, relId, []);
+    });
+    return { ok: true, flag };
+  }
+
   global.FieldService = {
     me, myDriver, can, inbox, unreadCount, markRead, markAllRead, now, onDataChange,
     // S02
     APP_ROLES, DEMO_PASSWORD, findUserByEmail, login, logout, changePassword, requestCode, getChallenge, verifyCode, resetPassword, passwordProblem, helpContact,
     myAbsences, markNotTravelling, cancelNotTravelling,
     myTransport, nextRide, runStops,
-    myRequests, validateRequest, submitRequest, cancelRequest, nextRequestNumber, approversFor
+    myRequests, validateRequest, submitRequest, cancelRequest, nextRequestNumber, approversFor,
+    // S03
+    driverToday, driverTrips, runView, tripView, categoryIcon, isPlaceholderPod, isDeliveryTask,
+    startRun, reachStop, reportRunDelay, startTrip, reachPoint, completeTask, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem
   };
 })(window);
