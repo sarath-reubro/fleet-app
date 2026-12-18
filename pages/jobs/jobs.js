@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  const PRIORITIES = ['Normal', 'Emergency'];
+  const PRIORITIES = ['Fixed', 'Flexible', 'Emergency']; // v1.1 (spec 4): Normal is gone
   const DEST_ACTIONS = ['Complete at Destination', 'Wait at Destination', 'Return to Base'];
   const matOptions = () => global.StorageService.peekSettings().materials || ['Other'];
   const unitOptions = () => global.StorageService.peekSettings().units || ['Pieces'];
@@ -475,7 +475,7 @@
         : [{ material: 'Laser-cut steel', custom_material: '', quantity: 1, unit: 'Bundles', weight_kg: '' }]
     } : {
       trip_type_id: initCat ? initCat.id : 'TYP-001',
-      priority: initCat ? (initCat.default_priority || 'Normal') : 'Normal',
+      priority: initCat ? (initCat.default_priority || 'Fixed') : 'Fixed',
       vehicle_class: initCat ? (initCat.classification || 'Passenger') : 'Passenger',
       trip_date: refDate,
       start_time: global.ValidationService.minutesToTime(Math.min(22 * 60, Math.ceil((global.StorageService.getNowMinutes() + 15) / 15) * 15)),
@@ -507,7 +507,7 @@
       if (q('start')) { trip.start_time = q('start'); trip.end_time = global.ValidationService.minutesToTime(tmin(q('start')) + 120); }
       if (q('category')) {
         const qc = initCats.find(c => c.id === q('category'));
-        if (qc) { trip.trip_type_id = qc.id; trip.priority = qc.default_priority || 'Normal'; trip.vehicle_class = qc.classification; }
+        if (qc) { trip.trip_type_id = qc.id; trip.priority = qc.default_priority || 'Fixed'; trip.vehicle_class = qc.classification; }
       }
       if (q('vehicle')) {
         const qv = global.StorageService.getById('vehicles', q('vehicle'));
@@ -515,7 +515,7 @@
           trip.vehicle_id = qv.id;
           if ((qv.vehicle_class || 'Passenger') !== trip.vehicle_class) {
             const alt = initCats.find(c => c.classification === qv.vehicle_class);
-            if (alt) { trip.trip_type_id = alt.id; trip.vehicle_class = alt.classification; trip.priority = alt.default_priority || 'Normal'; }
+            if (alt) { trip.trip_type_id = alt.id; trip.vehicle_class = alt.classification; trip.priority = alt.default_priority || 'Fixed'; }
           }
         }
       }
@@ -564,7 +564,8 @@
             <div class="col-6">
               <label class="form-label fw-semibold">Default Priority*</label>
               <select id="newCatPri" class="form-select">
-                <option value="Normal">Normal</option>
+                <option value="Fixed">Fixed</option>
+                <option value="Flexible">Flexible</option>
                 <option value="Emergency">Emergency</option>
               </select>
             </div>
@@ -1140,7 +1141,7 @@
         sync();
         const nc = getCurrentCategory();
         if (nc) {
-          trip.priority = nc.default_priority || 'Normal';
+          trip.priority = nc.default_priority || 'Fixed';
           trip.vehicle_class = nc.classification;
           if (selectedVeh && (selectedVeh.vehicle_class || 'Passenger') !== nc.classification) {
             trip.vehicle_id = '';
@@ -1585,6 +1586,7 @@
       });
       container.querySelector('#obStart')?.addEventListener('click', () => onBehalf('Mark trip started', (t, why) => {
         S.update('jobs', job.id, { status: 'On Trip', actual_start: `${job.date}T${t}` });
+        if (global.RequestService) global.RequestService.onTripStarted(job.id, { at: `${job.date}T${t}` });
         log(job.id, `Started at ${t}, updated by ${adminLabel()} (${why})`);
         refresh();
       }));
@@ -1592,12 +1594,14 @@
         const coll = b.dataset.kind === 'task' ? 'jobTasks' : 'jobPickupPoints';
         const patch = b.dataset.kind === 'task' ? { reached_at: t, completed_at: t, status: 'Completed', updated_by_admin: true } : { reached_at: t, status: 'Reached', updated_by_admin: true };
         S.update(coll, b.dataset.id, patch);
-        if (job.status === 'Assigned') S.update('jobs', job.id, { status: 'On Trip', actual_start: `${job.date}T${t}` });
+        if (b.dataset.kind === 'task' && global.RequestService) global.RequestService.applyTaskOutcome(b.dataset.id, { outcome: 'done' }, { stamp: `${job.date}T${t}:00`, date: job.date, time: t }, adminLabel());
+        if (job.status === 'Assigned') { S.update('jobs', job.id, { status: 'On Trip', actual_start: `${job.date}T${t}` }); if (global.RequestService) global.RequestService.onTripStarted(job.id, { at: `${job.date}T${t}` }); }
         log(job.id, `${b.dataset.kind === 'task' ? 'Task done' : 'Reached'} at ${t}, updated by ${adminLabel()} (${why})`);
         refresh();
       })));
       container.querySelector('#obDone')?.addEventListener('click', () => onBehalf('Mark job done', (t, why) => {
         S.update('jobs', job.id, { status: 'Completed', actual_end: `${job.date}T${t}` });
+        if (global.RequestService) global.RequestService.onTripFinished(job.id, null, { at: `${job.date}T${t}` });
         log(job.id, `Job Done at ${t}, updated by ${adminLabel()} (${why})`);
         refresh();
       }));
@@ -1622,6 +1626,7 @@
       });
       container.querySelector('#simStart')?.addEventListener('click', () => {
         S.update('jobs', job.id, { status: 'On Trip', actual_start: `${job.date}T${S.getNowTime()}` });
+        if (global.RequestService) global.RequestService.onTripStarted(job.id);
         log(job.id, 'Driver tapped Start');
         refresh();
       });
@@ -1629,6 +1634,7 @@
         S.batch(() => {
           points.forEach(p => S.update(p.kind === 'task' ? 'jobTasks' : 'jobPickupPoints', p.id, p.kind === 'task' ? { reached_at: p.planned_time, completed_at: p.planned_time, status: 'Completed' } : { reached_at: p.planned_time, status: 'Reached' }));
           S.update('jobs', job.id, { status: 'Completed', actual_start: job.actual_start || job.planned_start, actual_end: job.revised_end || job.expected_end });
+          if (global.RequestService) global.RequestService.onTripFinished(job.id, null, { at: job.revised_end || job.expected_end });
         });
         log(job.id, 'Driver tapped Job Done; trip completed');
         refresh();

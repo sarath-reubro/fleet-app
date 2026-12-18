@@ -375,6 +375,7 @@
 
   // ================================================================== A07 Me
   function profileFields(u) {
+    if (u.role === 'Department Head') return [['Employee ID', u.employee_id], ['Department', u.department || '—'], ['Designation', u.designation]];
     if (u.role === 'Employee') {
       const grp = S().getUserGroup(u.id);
       const pairs = [['Employee ID', u.employee_id], ['Department', u.department], ['Designation', u.designation]];
@@ -401,9 +402,9 @@
     render: (ctx) => {
       const u = ctx.user;
       const items = [];
-      if (F().can('own_transport', u.id) && u.role !== 'Employee') items.push({ icon: 'bus-front', title: 'My transport', sub: 'Your bus or van, pick-up stop and times', href: '#/my-transport' });
+      if (F().can('own_transport', u.id) && u.role !== 'Department Head') items.push({ icon: 'bus-front', title: 'My transport', sub: 'Your bus or van, pick-up stop and times', href: '#/my-transport' });
       // Employees have a Requests tab; production managers request from their Requests tab (S05).
-      if (F().can('request_vehicle', u.id) && !['Employee', 'Production Manager'].includes(u.role)) items.push({ icon: 'car-front', title: 'Request a vehicle', sub: 'Your requests and their status', href: '#/requests' });
+      if (F().can('request_vehicle', u.id) && !['Department Head', 'Production Manager'].includes(u.role)) items.push({ icon: 'car-front', title: 'Request a vehicle', sub: 'Your requests and their status', href: '#/requests' });
       if (u.role === 'Driver' && global.App.canOpen('#/driver/hours')) items.push({ icon: 'clock-history', title: 'My hours', sub: 'Driving and production hours', href: '#/driver/hours' });
       if (u.role === 'Driver' && global.App.canOpen('#/driver/sheet')) items.push({ icon: 'file-earmark-text', title: 'Daily trip sheet', sub: 'Your day on one page: print or share', href: '#/driver/sheet' });
       if (u.role === 'Driver' && F().can('view_daily_chart', u.id)) items.push({ icon: 'table', title: 'Daily chart', href: '#/fleet/chart' });

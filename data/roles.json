@@ -18,5 +18,10 @@
     "id": "ROLE-MGT",
     "name": "Management",
     "fixed": true
+  },
+  {
+    "id": "ROLE-DH",
+    "name": "Department Head",
+    "fixed": true
   }
 ]

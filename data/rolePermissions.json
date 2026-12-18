@@ -5,14 +5,36 @@
     "permissions": {
       "create_trips": true,
       "approve_requests": true,
+      "release_drivers": true,
+      "request_vehicle": true,
+      "request_any_department": true,
+      "arrange_outside": true,
       "view_fleet_board": true,
+      "view_live_map": true,
       "view_daily_chart": true,
       "view_reports": true,
-      "request_vehicle": true,
       "own_transport": true,
       "driver_functions": false,
-      "report_issues": true,
-      "release_drivers": true
+      "report_issues": true
+    }
+  },
+  {
+    "id": "RP-DH",
+    "role": "Department Head",
+    "permissions": {
+      "create_trips": false,
+      "approve_requests": false,
+      "release_drivers": false,
+      "request_vehicle": true,
+      "request_any_department": false,
+      "arrange_outside": true,
+      "view_fleet_board": true,
+      "view_live_map": false,
+      "view_daily_chart": false,
+      "view_reports": false,
+      "own_transport": true,
+      "driver_functions": false,
+      "report_issues": false
     }
   },
   {
@@ -21,30 +43,17 @@
     "permissions": {
       "create_trips": false,
       "approve_requests": false,
+      "release_drivers": false,
+      "request_vehicle": false,
+      "request_any_department": false,
+      "arrange_outside": false,
       "view_fleet_board": false,
+      "view_live_map": false,
       "view_daily_chart": true,
       "view_reports": false,
-      "request_vehicle": false,
       "own_transport": true,
       "driver_functions": true,
-      "report_issues": true,
-      "release_drivers": false
-    }
-  },
-  {
-    "id": "RP-EMP",
-    "role": "Employee",
-    "permissions": {
-      "create_trips": false,
-      "approve_requests": false,
-      "view_fleet_board": false,
-      "view_daily_chart": false,
-      "view_reports": false,
-      "request_vehicle": true,
-      "own_transport": true,
-      "driver_functions": false,
-      "report_issues": false,
-      "release_drivers": false
+      "report_issues": true
     }
   },
   {
@@ -53,14 +62,36 @@
     "permissions": {
       "create_trips": false,
       "approve_requests": false,
+      "release_drivers": false,
+      "request_vehicle": true,
+      "request_any_department": true,
+      "arrange_outside": false,
       "view_fleet_board": true,
+      "view_live_map": true,
       "view_daily_chart": true,
       "view_reports": true,
-      "request_vehicle": true,
       "own_transport": true,
       "driver_functions": false,
-      "report_issues": false,
-      "release_drivers": false
+      "report_issues": false
+    }
+  },
+  {
+    "id": "RP-EMP",
+    "role": "Employee",
+    "permissions": {
+      "create_trips": false,
+      "approve_requests": false,
+      "release_drivers": false,
+      "request_vehicle": false,
+      "request_any_department": false,
+      "arrange_outside": false,
+      "view_fleet_board": false,
+      "view_live_map": false,
+      "view_daily_chart": false,
+      "view_reports": false,
+      "own_transport": true,
+      "driver_functions": false,
+      "report_issues": false
     }
   }
 ]

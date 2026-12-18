@@ -1,0 +1,24 @@
+[
+  {
+    "id": "CUS-001",
+    "vehicle_id": "VEH-004",
+    "driver_id": "DRV-005",
+    "location_id": "LOC-005",
+    "kind": "overnight",
+    "from": "2026-12-03T00:50:00",
+    "to": "2026-12-03T09:00:00",
+    "note": "Kept at LV-2 after the night emergency (TRP-1019); back at MSPV in the morning.",
+    "break_id": null
+  },
+  {
+    "id": "CUS-002",
+    "vehicle_id": "VEH-001",
+    "driver_id": "DRV-001",
+    "location_id": "LOC-005",
+    "kind": "break",
+    "from": "2026-12-03T09:30:00",
+    "to": null,
+    "note": "Rest break after the morning bus run.",
+    "break_id": "BRK-003"
+  }
+]

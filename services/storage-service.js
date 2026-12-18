@@ -1,8 +1,8 @@
 (function (global) {
   'use strict';
 
-  // v2: final prototype dataset (client's real operation). A new key so old browser data is not mixed in.
-  const STORAGE_KEY = 'fdms_prototype_db_v2';
+  // v1.1 prototype (seed 3.2.0): its own key (fdms11_), so v1.0 and v1.1 can share one origin without touching each other.
+  const STORAGE_KEY = 'fdms11_prototype_db';
 
   const DEFAULT_SETTINGS = {
     company: { name: 'MSPV', tagline: 'Fleet & Driver Management', address: 'P.O. Box 120046, Dubai, United Arab Emirates', phone: '', email: '', logo: null },
@@ -24,7 +24,10 @@
       { name: 'Permanent', description: 'Full-time driver. Offered for trips during duty hours.', default_start: '07:00', default_end: '16:00' },
       { name: 'Part-time (production)', description: 'Production employee who drives the staff bus. Works in production between runs; offered for other trips only as a last resort.', default_start: '05:00', default_end: '14:00' }
     ],
-    scheduled_reports: []
+    scheduled_reports: [],
+    // v1.1 (data model 3.2)
+    nearby_km: 3, change_answer_minutes: 10, arrival_radius_m: 150, location_interval_s: 60, location_retention_days: 90,
+    employees_on_no_run_check: false, break_types: ['Lunch', 'Tea', 'Prayer', 'Rest', 'Other']
   };
 
   let cache = null;
@@ -44,7 +47,9 @@
     if (!db) return db;
     ensureArrays(db, ['vehicleIssues', 'vehicleReplacements', 'driverReleases', 'onCallCallouts', 'employeeAbsences',
       'vehicleServices', 'documentTypes', 'notificationTemplates', 'notificationDeliveries', 'rolePermissions', 'driverLeaves',
-      'vehicleOdometerLogs', 'driverAvailabilityLogs']);
+      'vehicleOdometerLogs', 'driverAvailabilityLogs',
+      // v1.1 (data model 3.2)
+      'departments', 'vehicleTypes', 'requestEvents', 'outsideBookings', 'tripChangeRequests', 'driverBreaks', 'vehicleCustodyLogs', 'bringBackRequests', 'locationPings']);
     if (!db.settings) db.settings = clone(DEFAULT_SETTINGS);
     for (const k of Object.keys(DEFAULT_SETTINGS)) {
       if (db.settings[k] === undefined) db.settings[k] = clone(DEFAULT_SETTINGS[k]);
@@ -167,12 +172,13 @@
 
   function nextId(collection, prefix) {
     let maxNum = 0;
+    let width = 3; // v1.1: a new id keeps the width of the collection's ids (JOB-0044 after JOB-0043, not JOB-044)
     const re = new RegExp('^' + prefix + '-(\\d+)$');
     for (const it of peek(collection)) {
       const m = String(it.id || '').match(re);
-      if (m) maxNum = Math.max(maxNum, parseInt(m[1], 10));
+      if (m) { maxNum = Math.max(maxNum, parseInt(m[1], 10)); width = Math.max(width, m[1].length); }
     }
-    return `${prefix}-${String(maxNum + 1).padStart(3, '0')}`;
+    return `${prefix}-${String(maxNum + 1).padStart(width, '0')}`;
   }
 
   let seqCounter = 0;
@@ -258,13 +264,13 @@
   }
 
   // A reset can restore identical JSON. Give it a separate event so every open phone still logs out.
-  const RESET_KEY = 'fdms_prototype_reset';
+  const RESET_KEY = 'fdms11_prototype_reset';
   function resetDemoData() {
     shadow = null;
     cache = migrateDb(clone(global.FDMS_SEED_DATA || {}));
     version++;
     flush();
-    Object.keys(localStorage).filter(key => key.startsWith('fdms_app_outbox:'))
+    Object.keys(localStorage).filter(key => key.startsWith('fdms11_app_outbox:'))
       .forEach(key => localStorage.removeItem(key));
     localStorage.setItem(RESET_KEY, String(Number(localStorage.getItem(RESET_KEY) || 0) + 1));
     window.dispatchEvent(new Event(RESET_KEY));
@@ -283,6 +289,9 @@
       documentTypes: clone(seed.documentTypes || []),
       notificationTemplates: clone(seed.notificationTemplates || []),
       rolePermissions: clone(seed.rolePermissions || []),
+      // v1.1: the built-in General department and the vehicle-type list stay, like the other lookups
+      departments: (seed.departments || []).filter(d => d.is_system),
+      vehicleTypes: clone(seed.vehicleTypes || []),
       settings: clone(db.settings || DEFAULT_SETTINGS),
       meta: { ...(db.meta || {}), cleared_all: true }
     };
@@ -291,7 +300,8 @@
       'dailyTransportRuns', 'dailyTransportRunStops', 'dailyTransportRunPassengers', 'dailyTransportRunDelays', 'jobs', 'jobPickupPoints',
       'jobTasks', 'jobStatusLogs', 'jobDelays', 'vehicleRequests', 'vehicleIssues', 'vehicleOdometerLogs', 'driverAvailabilityLogs',
       'notifications', 'activityLogs', 'vehicleReplacements', 'driverReleases', 'onCallCallouts', 'employeeAbsences', 'vehicleServices',
-      'notificationDeliveries'].forEach(k => { cleared[k] = []; });
+      'notificationDeliveries', 'requestEvents', 'outsideBookings', 'tripChangeRequests', 'driverBreaks', 'vehicleCustodyLogs', 'bringBackRequests',
+      'locationPings'].forEach(k => { cleared[k] = []; });
     cache = migrateDb(cleared);
     version++;
     flush();

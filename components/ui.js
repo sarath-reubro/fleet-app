@@ -12,8 +12,8 @@
 
   const BADGE_MAP = {
     success: ['active', 'completed', 'approved', 'published', 'valid', 'free', 'available', 'reached', 'on time', 'motorable', 'closed', 'done', 'released', 'sent', 'assigned driver', 'covered'],
-    info: ['on trip', 'on duty', 'assigned', 'in progress', 'draft', 'passenger', 'goods', 'driving', 'due now', 'booked now', 'cover driver', 'cover', 'scheduled', 'regular'],
-    warning: ['pending', 'pending assignment', 'expiring soon', 'expiring today', 'unassigned', 'delayed', 'on leave', 'on call', 'partially assigned', 'minor', 'open', 'overtime', 'late', 'needs cover'],
+    info: ['on trip', 'on duty', 'assigned', 'in progress', 'draft', 'passenger', 'goods', 'driving', 'due now', 'booked now', 'cover driver', 'cover', 'scheduled', 'regular', 'booked'],
+    warning: ['pending', 'pending assignment', 'expiring soon', 'expiring today', 'unassigned', 'delayed', 'on leave', 'on call', 'partially assigned', 'minor', 'open', 'overtime', 'late', 'needs cover', 'change requested', 'partly done', 'on break', 'to arrange', 'on hold'],
     danger: ['inactive', 'cancelled', 'rejected', 'expired', 'restricted', 'suspended', 'resigned', 'terminated', 'under maintenance', 'insurance expired', 'registration expired', 'out of service', 'retired', 'unavailable', 'blocked', 'emergency', 'not motorable', 'major', 'critical', 'needs driver', 'driver unavailable', 'not started', 'in workshop', 'no eligible cover', 'needs vehicle'],
     purple: ['in production', 'changed for this day', 'by hand', 'production']
   };

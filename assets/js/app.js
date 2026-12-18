@@ -125,7 +125,7 @@
   // Mobile app (Dec 2026): live refresh. When another tab or frame (the mobile app) changes the shared
   // demo data, re-render the open screen after 400 ms. Skipped while a modal is open or after the user
   // has typed or changed a field on this screen since it was rendered (only the top-bar badges refresh then).
-  const SHARED_DB_KEY = 'fdms_prototype_db_v2';
+  const SHARED_DB_KEY = 'fdms11_prototype_db';
   let formTouchedSinceRender = false;
   let liveRefreshTimer = null;
   function markFormTouched(e) {

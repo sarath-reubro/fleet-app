@@ -185,7 +185,7 @@
         assignment_history: [], overrides: { driver: false, vehicle: false, times: false, passengers: false },
         planned_start: plan.planned_start, planned_end: plan.planned_end, actual_start: null, actual_end: null,
         status: plan.driver_id ? 'Assigned' : 'Unassigned', passenger_count: plan.passengers.length, absent_count: plan.absent_count,
-        cancel_reason: ''
+        cancel_reason: '', expected_passengers: tt.expected_passengers ?? null // v1.1: runs without names use the expected count
       }, 'RUN');
       writeStops(run.id, plan);
       writePassengers(run.id, plan);
@@ -300,7 +300,8 @@
       original_driver_id: plan.regular_driver_id, driver_reason: plan.driver_reason,
       assignment_history: [], overrides: {},
       planned_start: plan.planned_start, planned_end: plan.planned_end, actual_start: null, actual_end: null,
-      status: plan.driver_id ? 'Assigned' : 'Unassigned', passenger_count: plan.passengers.length, absent_count: plan.absent_count, cancel_reason: ''
+      status: plan.driver_id ? 'Assigned' : 'Unassigned', passenger_count: plan.passengers.length, absent_count: plan.absent_count, cancel_reason: '',
+      expected_passengers: tt.expected_passengers ?? null
     };
   }
 

@@ -12,7 +12,8 @@
     "valid_to": null,
     "status": "Active",
     "remarks": "From Jayesh's schedule of 16 Nov 2026",
-    "route_id": "RT-001"
+    "route_id": "RT-001",
+    "expected_passengers": null
   },
   {
     "id": "TT-002",
@@ -27,7 +28,8 @@
     "valid_to": null,
     "status": "Active",
     "remarks": "From Jayesh's schedule of 16 Nov 2026",
-    "route_id": "RT-001"
+    "route_id": "RT-001",
+    "expected_passengers": null
   },
   {
     "id": "TT-003",
@@ -42,7 +44,8 @@
     "valid_to": null,
     "status": "Active",
     "remarks": "From Jayesh's schedule of 16 Nov 2026",
-    "route_id": "RT-008"
+    "route_id": "RT-008",
+    "expected_passengers": null
   },
   {
     "id": "TT-004",
@@ -57,7 +60,8 @@
     "valid_to": null,
     "status": "Active",
     "remarks": "From Jayesh's schedule of 16 Nov 2026",
-    "route_id": "RT-002"
+    "route_id": "RT-002",
+    "expected_passengers": null
   },
   {
     "id": "TT-005",
@@ -72,6 +76,23 @@
     "valid_to": "2027-03-09",
     "status": "Active",
     "remarks": "Example of a Ramadan timetable. Confirm the real Ramadan timings with the company.",
-    "route_id": "RT-001"
+    "route_id": "RT-001",
+    "expected_passengers": null
+  },
+  {
+    "id": "TT-006",
+    "code": "TT006",
+    "name": "HiAce midday – ARES half-day staff (no names)",
+    "vehicle_id": "VEH-002",
+    "run_type": "Other",
+    "timetable_type": "Regular",
+    "replaces_timetable_id": null,
+    "alternate_reason": "",
+    "valid_from": "2026-11-01",
+    "valid_to": null,
+    "status": "Active",
+    "remarks": "v1.1 demo: a run with no employee names. The expected passengers drive the seat check.",
+    "route_id": "RT-006",
+    "expected_passengers": 12
   }
 ]

@@ -132,5 +132,193 @@
     ],
     "text": "Welcome to MSPV Transport. Your login: {email}. Temporary password: {password}.",
     "active": true
+  },
+  {
+    "id": "NT-13",
+    "event": "request_submitted",
+    "name": "New request for the planners",
+    "recipients": "Production managers, administrators",
+    "channels": [
+      "Push"
+    ],
+    "text": "{request_no} from {department}: {category}, {priority}, {when}.",
+    "active": true
+  },
+  {
+    "id": "NT-14",
+    "event": "emergency_request",
+    "name": "Emergency request",
+    "recipients": "Production managers, administrators",
+    "channels": [
+      "Push"
+    ],
+    "text": "EMERGENCY {request_no} from {department}: {category} at {place} now.",
+    "active": true
+  },
+  {
+    "id": "NT-15",
+    "event": "request_changed",
+    "name": "Request changed by the requester",
+    "recipients": "Production managers",
+    "channels": [
+      "Push"
+    ],
+    "text": "{department} changed {request_no}: {change}. Keep the plan or plan again.",
+    "active": true
+  },
+  {
+    "id": "NT-16",
+    "event": "request_cancelled",
+    "name": "Request cancelled",
+    "recipients": "Driver, production managers",
+    "channels": [
+      "Push"
+    ],
+    "text": "{department} cancelled {request_no}: {reason}.",
+    "active": true
+  },
+  {
+    "id": "NT-17",
+    "event": "task_cancelled_by_requester",
+    "name": "Task cancelled during the trip",
+    "recipients": "Driver, production managers",
+    "channels": [
+      "Push"
+    ],
+    "text": "{department} cancelled: skip the {activity} at {place}.",
+    "active": true
+  },
+  {
+    "id": "NT-18",
+    "event": "trip_updated",
+    "name": "Trip updated: new stop added",
+    "recipients": "Driver",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no} updated: {change}.",
+    "active": true
+  },
+  {
+    "id": "NT-19",
+    "event": "driver_change_asked",
+    "name": "Driver asks for a change",
+    "recipients": "Requester (production managers see it)",
+    "channels": [
+      "Push"
+    ],
+    "text": "{driver} asks: {change} on {trip_no}. Approve or reject.",
+    "active": true
+  },
+  {
+    "id": "NT-20",
+    "event": "driver_change_escalated",
+    "name": "Driver change not answered: decide now",
+    "recipients": "Production managers, administrators",
+    "channels": [
+      "Push"
+    ],
+    "text": "No answer from {requester} in {minutes} min. Decide now: {change} on {trip_no}.",
+    "active": true
+  },
+  {
+    "id": "NT-21",
+    "event": "driver_change_decided",
+    "name": "Driver change approved or rejected",
+    "recipients": "Driver, requester",
+    "channels": [
+      "Push"
+    ],
+    "text": "{decision}: {change} on {trip_no}.",
+    "active": true
+  },
+  {
+    "id": "NT-22",
+    "event": "outside_to_arrange",
+    "name": "Outside vehicle to arrange",
+    "recipients": "Arranger",
+    "channels": [
+      "Push",
+      "Email"
+    ],
+    "text": "Please arrange {count} {vehicle_type}: {from} → {to}, {when} ({department}).",
+    "active": true
+  },
+  {
+    "id": "NT-23",
+    "event": "outside_booked",
+    "name": "Outside vehicle booked",
+    "recipients": "Requester, production managers",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no}: {supplier} {vehicle_number}, driver {driver} ({phone}).",
+    "active": true
+  },
+  {
+    "id": "NT-24",
+    "event": "bring_back",
+    "name": "Bring the vehicle back",
+    "recipients": "Driver",
+    "channels": [
+      "Push"
+    ],
+    "text": "Please bring {vehicle} to {place} now.",
+    "active": true
+  },
+  {
+    "id": "NT-25",
+    "event": "bring_back_answer",
+    "name": "Driver answered: bring the vehicle back",
+    "recipients": "Production manager who asked",
+    "channels": [
+      "Push"
+    ],
+    "text": "{driver}: {answer}.",
+    "active": true
+  },
+  {
+    "id": "NT-26",
+    "event": "task_partly_done",
+    "name": "Task partly done or not done",
+    "recipients": "Requester",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no}: {activity} at {place} {outcome}: {remark}.",
+    "active": true
+  },
+  {
+    "id": "NT-27",
+    "event": "request_closed",
+    "name": "Request closed as Partly done",
+    "recipients": "Requester",
+    "channels": [
+      "Push"
+    ],
+    "text": "{request_no} closed as Partly done. Use Request again for what is left.",
+    "active": true
+  },
+  {
+    "id": "NT-28",
+    "event": "trip_started",
+    "name": "Trip started (to the requesters)",
+    "recipients": "Requesters on the trip",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no} has started: {driver}, {vehicle}.",
+    "active": true
+  },
+  {
+    "id": "NT-29",
+    "event": "trip_completed",
+    "name": "Trip completed (to the requesters)",
+    "recipients": "Requesters on the trip",
+    "channels": [
+      "Push"
+    ],
+    "text": "{trip_no} is completed at {time}.",
+    "active": true
   }
 ]

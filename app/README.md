@@ -1,14 +1,16 @@
 # MSPV Transport: mobile app prototype
 
-A clickable HTML prototype of the MSPV Transport mobile app, for the client demo and as the UI reference for the native Android and iOS builds. One app serves four roles: **Driver, Employee, Production Manager and Management**. There is no admin role in the app: administrators use the web panel.
+A clickable HTML prototype of the MSPV Transport mobile app, for the client demo and as the UI reference for the native Android and iOS builds. One app serves four roles: **Driver, Department Head, Production Manager and Management** (v1.1; employees are records without a login). There is no admin role in the app: administrators use the web panel.
 
-It has no backend. It reads and writes the **same browser data as the admin panel** (`localStorage['fdms_prototype_db_v2']`), so a tap on the phone shows in the admin panel within about a second, and the reverse.
+It has no backend. It reads and writes the **same browser data as the admin panel** (`localStorage['fdms11_prototype_db']`), so a tap on the phone shows in the admin panel within about a second, and the reverse.
 
-Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status S07.** Employees can see their transport and request a vehicle. Drivers can run staff runs and trips, capture proof of delivery, report delays and issues, enter odometer readings, use the trip sheet and work offline. Production managers can create and manage trips, review requests, check the fleet and chart, and release a driver from production. Management can review live operations, use the view-only Fleet and Daily chart, and open four reports.
+**v1.1 status R1:** the data and rules follow spec v1.1 (see `../DEMO_DATA_v3.2.md` and `DATA_CONTRACT.md`); department heads log in and use the v1.0 requester screens, a view-only Fleet and Me until R8 rebuilds the app screens. The text below describes v1.0 (S07) except where marked.
+
+Built session by session from `Internal/Mobile_App_Prototype_Bible.md`. **Status S07 (v1.0).** Employees can see their transport and request a vehicle. Drivers can run staff runs and trips, capture proof of delivery, report delays and issues, enter odometer readings, use the trip sheet and work offline. Production managers can create and manage trips, review requests, check the fleet and chart, and release a driver from production. Management can review live operations, use the view-only Fleet and Daily chart, and open four reports.
 
 ## Open it
 - From the file manager: open `app/index.html` in Chrome (the admin panel is `index.html` one folder up).
-- Or serve the prototype folder: `cd FDMS_Admin_Panel_Prototype_Final && python3 -m http.server 8080`, then
+- Or serve the prototype folder: `cd FDMS_Prototype_v1.1 && python3 -m http.server 8080`, then
   - the phone: `http://localhost:8080/app/`
   - the admin panel: `http://localhost:8080/` (login `admin@fdms-demo.example` / `Demo@123`)
 
@@ -27,22 +29,24 @@ Follow [Part B of the client demo script](../DEMO_SCRIPT.md#part-b-the-mobile-ap
 - **Foldable** switches between the 393 × 852 phone and a 720 × 860 unfolded frame. The switch survives reloads in the same app slot, like Offline. At 600 px of app width, Home uses two columns and Trips, PM Requests, Fleet, Daily chart and Alerts keep the list next to the selected detail.
 
 ## Logging in
-- **Email + password** on the login screen. Every app user's password is `Demo@123` until they change it in the app (Me → Change password, or Forgot password). Examples: `vinod.thomas@mspv.example`, `sudheesh.das@mspv.example`.
+- **Email + password** on the login screen. Every app user's password is `Demo@123` until they change it in the app (Me → Change password, or Forgot password). Examples (v1.1): `shaji@mspv.example`, `priya@mspv.example`. Employees cannot log in ("This account has no app access").
 - **Forgot password:** the code is shown in a yellow "Demo code" note (no email is sent).
 - **5 wrong passwords lock the account** for the rest of the day, as in the admin panel. Unlock it in the admin panel → Users → Actions → Unlock account, or Reset.
 - A user with `must_change_password` (e.g. created in the admin's Users page) must choose a password first.
 - The presenter panel's persona buttons skip the form.
 
-## Personas (bible Part 4, checked against seed 3.1.0)
+## Personas (v1.1, seed 3.2.0)
 | Persona | User | Role |
 |---|---|---|
 | Sreejith P.C. | USR-125 / DRV-004 | Driver, permanent, 06:30–15:30 |
 | Joshy | USR-126 / DRV-005 | Driver, permanent, 10:30–19:30 |
 | Anandu V.S. | USR-123 / DRV-002 | Driver, part-time, 12:30–21:30 |
 | Sreejith K.V., Mansoor | USR-122, USR-124 | Drivers, part-time, 05:00–14:00 |
-| Vinod Thomas | USR-001 | Employee (Grinder) |
-| Sudheesh Das | USR-108 | Employee (Planning engineer), REQ-0030 pending |
-| Anil | USR-119 | Production manager, own REQ-0031 pending |
+| Shaji Thomas, Liju Joseph | USR-128, USR-129 | Department heads, Store (stories 1–4) |
+| Priya Menon | USR-130 | Department head, Accounts (stories 1, 5) |
+| Suresh Babu | USR-136 | Department head, Production (story 8; REQ-0029, REQ-0031) |
+| Arun Kumar, Nikhil Raj, Ramesh Pillai | USR-131, 132, 134 | Department heads, Design, IT, Logistics (REQ-0030) |
+| Anil | USR-119 | Production manager |
 | Jayesh M. | USR-118 | Production manager |
 | Benzine Sylvester | USR-120 | Management |
 | Srinivas | USR-121 | Management |
@@ -52,7 +56,7 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 
 | Role | Tabs | Home |
 |---|---|---|
-| Employee | Home · Requests (`request_vehicle`) · Me | `#/home` |
+| Department Head (v1.1) | Home · Requests (`request_vehicle`) · Fleet (`view_fleet_board`, view only) · Me | `#/home` |
 | Driver | Today · Trips · Vehicle (`driver_functions`) · Me | `#/driver/today` |
 | Production manager | Home · Trips · Requests (`approve_requests` or `request_vehicle`) · Fleet (`view_fleet_board`) · Me | `#/pm/home` |
 | Management | Home · Fleet (`view_fleet_board`) · Reports (`view_reports`) · Me | `#/mgmt/home` |
@@ -110,9 +114,9 @@ Permissions from admin **Settings → Roles & permissions** decide the optional 
 ## Code
 - `index.html`: the phone frame, presenter panel and script order (bible Part 2.2). It loads `../data/seed-data.js` and the shared `../services/*.js`, never the admin's `authentication-service.js`, `assets/js/app.js`, `components/` or `pages/`.
 - `css/app.css`: design tokens and every component (bible Part 3).
-- `js/core/auth-shim.js`: the app session (`sessionStorage['fdms_app_session:<slot>']`, slot from `?slot=`, default `main`) and an `AuthService` stand-in so logs name the app user.
+- `js/core/auth-shim.js`: the app session (`sessionStorage['fdms11_app_session:<slot>']`, slot from `?slot=`, default `main`) and an `AuthService` stand-in so logs name the app user.
 - `js/core/session.js`: `AppSession.user()`, `loginAs()` (presenter), `loginWithPassword()` (form), `logout()`.
-- `js/core/offline.js` (S04): the Offline switch, the outbox (`localStorage['fdms_app_outbox:<slot>']`), "Waiting to send", sending in order when back online.
+- `js/core/offline.js` (S04): the Offline switch, the outbox (`localStorage['fdms11_app_outbox:<slot>']`), "Waiting to send", sending in order when back online.
 - `js/core/push.js`: simulated push. A new delivery for the logged-in user shows a banner (emergency: full-screen alert); a tap opens the related screen.
 - `js/core/router.js`: `App.route(pattern, {title, tab, roles, perm, header, screen, render, mount})`, the role guard, tabs per role, back stack, scroll restore, re-render on data change, and the "Updated, tap to refresh" pill.
 - `js/core/ui.js`: the component kit (`UI.*`).

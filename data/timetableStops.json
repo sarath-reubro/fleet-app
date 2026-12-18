@@ -520,5 +520,41 @@
     "planned_time": "09:40",
     "activity": "End",
     "remarks": "Arrive MSPV"
+  },
+  {
+    "id": "TTS-006-01",
+    "timetable_id": "TT-006",
+    "sequence": 1,
+    "location_id": "LOC-001",
+    "planned_time": "12:40",
+    "activity": "Start",
+    "remarks": "Depart MSPV"
+  },
+  {
+    "id": "TTS-006-02",
+    "timetable_id": "TT-006",
+    "sequence": 2,
+    "location_id": "LOC-002",
+    "planned_time": "13:00",
+    "activity": "Pickup",
+    "remarks": "Half-day shift going home"
+  },
+  {
+    "id": "TTS-006-03",
+    "timetable_id": "TT-006",
+    "sequence": 3,
+    "location_id": "LOC-005",
+    "planned_time": "13:15",
+    "activity": "Drop-off",
+    "remarks": "Half-day shift"
+  },
+  {
+    "id": "TTS-006-04",
+    "timetable_id": "TT-006",
+    "sequence": 4,
+    "location_id": "LOC-001",
+    "planned_time": "13:25",
+    "activity": "End",
+    "remarks": "Arrive MSPV"
   }
 ]

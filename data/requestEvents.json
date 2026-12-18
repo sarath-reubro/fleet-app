@@ -1,0 +1,418 @@
+[
+  {
+    "id": "REV-0001",
+    "request_id": "REQ-0021",
+    "time": "2026-11-27T09:00:00",
+    "status": "Pending",
+    "event": "Requested by Ramesh Pillai (Logistics)",
+    "by": "Ramesh Pillai"
+  },
+  {
+    "id": "REV-0002",
+    "request_id": "REQ-0022",
+    "time": "2026-11-27T11:00:00",
+    "status": "Pending",
+    "event": "Requested by Fathima Rahman (Procurement)",
+    "by": "Fathima Rahman"
+  },
+  {
+    "id": "REV-0003",
+    "request_id": "REQ-0023",
+    "time": "2026-11-28T10:00:00",
+    "status": "Pending",
+    "event": "Requested by Shaji Thomas (Store)",
+    "by": "Shaji Thomas"
+  },
+  {
+    "id": "REV-0004",
+    "request_id": "REQ-0024",
+    "time": "2026-11-30T11:05:00",
+    "status": "Pending",
+    "event": "Requested by Priya Menon (Accounts)",
+    "by": "Priya Menon"
+  },
+  {
+    "id": "REV-0005",
+    "request_id": "REQ-0025",
+    "time": "2026-11-30T13:58:00",
+    "status": "Pending",
+    "event": "Requested by Arun Kumar (Design)",
+    "by": "Arun Kumar"
+  },
+  {
+    "id": "REV-0006",
+    "request_id": "REQ-0026",
+    "time": "2026-12-01T09:30:00",
+    "status": "Pending",
+    "event": "Requested by Shaji Thomas (Store)",
+    "by": "Shaji Thomas"
+  },
+  {
+    "id": "REV-0007",
+    "request_id": "REQ-0025",
+    "time": "2026-11-30T14:06:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1030 for 30 Dec 14:05 (Joshy, DXB 10002) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0008",
+    "request_id": "REQ-0025",
+    "time": "2026-11-30T14:08:00",
+    "status": "In progress",
+    "event": "TRP-1030 started (Joshy)",
+    "by": "Joshy"
+  },
+  {
+    "id": "REV-0009",
+    "request_id": "REQ-0025",
+    "time": "2026-11-30T15:16:00",
+    "status": "Completed",
+    "event": "Every task is done",
+    "by": "System"
+  },
+  {
+    "id": "REV-0010",
+    "request_id": "REQ-0023",
+    "time": "2026-11-28T11:30:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1031 for 01 Dec 09:00 (outside vehicle) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0011",
+    "request_id": "REQ-0023",
+    "time": "2026-11-28T14:00:00",
+    "status": "Approved",
+    "event": "Outside vehicle booked: Emirates Trailer Hire LLC, DXB T 23145",
+    "by": "Shaji Thomas"
+  },
+  {
+    "id": "REV-0012",
+    "request_id": "REQ-0023",
+    "time": "2026-12-01T11:40:00",
+    "status": "Completed",
+    "event": "Every task is done",
+    "by": "System"
+  },
+  {
+    "id": "REV-0013",
+    "request_id": "REQ-0026",
+    "time": "2026-12-01T16:10:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1032 for 02 Dec 15:30 (Joshy, DXB 10005) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0014",
+    "request_id": "REQ-0026",
+    "time": "2026-12-02T15:33:00",
+    "status": "In progress",
+    "event": "TRP-1032 started (Joshy)",
+    "by": "Joshy"
+  },
+  {
+    "id": "REV-0015",
+    "request_id": "REQ-0026",
+    "time": "2026-12-02T16:20:00",
+    "status": "In progress",
+    "event": "Purchase at Hardware Market, Al Quoz: partly done (9 of 10 items; the cutter is out of stock)",
+    "by": "Joshy"
+  },
+  {
+    "id": "REV-0016",
+    "request_id": "REQ-0026",
+    "time": "2026-12-02T16:52:00",
+    "status": "Partly done",
+    "event": "Closed with a task partly done or not done",
+    "by": "System"
+  },
+  {
+    "id": "REV-0017",
+    "request_id": "REQ-0024",
+    "time": "2026-11-30T15:20:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1033 for 01 Dec 10:30 (Sreejith P.C., DXB 10004) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0018",
+    "request_id": "REQ-0024",
+    "time": "2026-12-01T10:31:00",
+    "status": "In progress",
+    "event": "TRP-1033 started (Sreejith P.C.)",
+    "by": "Sreejith P.C."
+  },
+  {
+    "id": "REV-0019",
+    "request_id": "REQ-0024",
+    "time": "2026-12-01T11:41:00",
+    "status": "Completed",
+    "event": "Every task is done",
+    "by": "System"
+  },
+  {
+    "id": "REV-0020",
+    "request_id": "REQ-0022",
+    "time": "2026-11-27T14:10:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1034 for 28 Dec 10:00 (Sreejith P.C., DXB 10005) by Anil",
+    "by": "Anil"
+  },
+  {
+    "id": "REV-0021",
+    "request_id": "REQ-0022",
+    "time": "2026-11-28T10:02:00",
+    "status": "In progress",
+    "event": "TRP-1034 started (Sreejith P.C.)",
+    "by": "Sreejith P.C."
+  },
+  {
+    "id": "REV-0022",
+    "request_id": "REQ-0022",
+    "time": "2026-11-28T11:08:00",
+    "status": "Completed",
+    "event": "Every task is done",
+    "by": "System"
+  },
+  {
+    "id": "REV-0023",
+    "request_id": "REQ-0021",
+    "time": "2026-11-27T15:00:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1039 for 28 Dec 14:00 (Joshy, DXB 10005) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0024",
+    "request_id": "REQ-0021",
+    "time": "2026-11-28T14:01:00",
+    "status": "In progress",
+    "event": "TRP-1039 started (Joshy)",
+    "by": "Joshy"
+  },
+  {
+    "id": "REV-0025",
+    "request_id": "REQ-0021",
+    "time": "2026-11-28T15:24:00",
+    "status": "Completed",
+    "event": "Every task is done",
+    "by": "System"
+  },
+  {
+    "id": "REV-0026",
+    "request_id": "REQ-0032",
+    "time": "2026-12-03T09:00:00",
+    "status": "Pending",
+    "event": "Requested by Shaji Thomas (Store)",
+    "by": "Shaji Thomas"
+  },
+  {
+    "id": "REV-0027",
+    "request_id": "REQ-0032",
+    "time": "2026-12-03T09:20:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1040 for 03 Dec 10:00 (Joshy, DXB 10005) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0028",
+    "request_id": "REQ-0032",
+    "time": "2026-12-03T10:02:00",
+    "status": "In progress",
+    "event": "TRP-1040 started (Joshy)",
+    "by": "Joshy"
+  },
+  {
+    "id": "REV-0029",
+    "request_id": "REQ-0032",
+    "time": "2026-12-03T10:26:00",
+    "status": "In progress",
+    "event": "Joshy asks to move the purchase to Al Noor Tools main store, Ras Al Khor (the main store is in another area)",
+    "by": "Joshy"
+  },
+  {
+    "id": "REV-0030",
+    "request_id": "REQ-0033",
+    "time": "2026-12-03T09:05:00",
+    "status": "Pending",
+    "event": "Requested by Priya Menon (Accounts)",
+    "by": "Priya Menon"
+  },
+  {
+    "id": "REV-0031",
+    "request_id": "REQ-0034",
+    "time": "2026-12-03T09:20:00",
+    "status": "Pending",
+    "event": "Requested by Nikhil Raj (IT)",
+    "by": "Nikhil Raj"
+  },
+  {
+    "id": "REV-0032",
+    "request_id": "REQ-0035",
+    "time": "2026-12-03T09:25:00",
+    "status": "Pending",
+    "event": "Requested by Arun Kumar (Design)",
+    "by": "Arun Kumar"
+  },
+  {
+    "id": "REV-0033",
+    "request_id": "REQ-0036",
+    "time": "2026-12-03T09:35:00",
+    "status": "Pending",
+    "event": "Requested by Ramesh Pillai (Logistics)",
+    "by": "Ramesh Pillai"
+  },
+  {
+    "id": "REV-0034",
+    "request_id": "REQ-0035",
+    "time": "2026-12-03T09:30:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1041 for 04 Dec 08:00 (outside vehicle) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0035",
+    "request_id": "REQ-0035",
+    "time": "2026-12-03T10:15:00",
+    "status": "Approved",
+    "event": "Outside vehicle booked: Gulf Heavy Transport LLC, DXB 45821, driver Harjit Singh",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0036",
+    "request_id": "REQ-0036",
+    "time": "2026-12-03T09:40:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1042 for 07 Dec 07:30 (outside vehicle) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0037",
+    "request_id": "REQ-0033",
+    "time": "2026-12-03T09:45:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1043 for 03 Dec 14:35 (Joshy, DXB 10005) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0038",
+    "request_id": "REQ-0034",
+    "time": "2026-12-03T09:45:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1043 for 03 Dec 14:35 (Joshy, DXB 10005) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0039",
+    "request_id": "REQ-0037",
+    "time": "2026-12-03T09:50:00",
+    "status": "Pending",
+    "event": "Requested by Fathima Rahman (Procurement)",
+    "by": "Fathima Rahman"
+  },
+  {
+    "id": "REV-0040",
+    "request_id": "REQ-0038",
+    "time": "2026-12-03T09:55:00",
+    "status": "Pending",
+    "event": "Requested by Deepak Mohan (Electrical Engineering)",
+    "by": "Deepak Mohan"
+  },
+  {
+    "id": "REV-0041",
+    "request_id": "REQ-0039",
+    "time": "2026-12-03T10:00:00",
+    "status": "Pending",
+    "event": "Requested by Liju Joseph (Store)",
+    "by": "Liju Joseph"
+  },
+  {
+    "id": "REV-0042",
+    "request_id": "REQ-0040",
+    "time": "2026-12-03T10:05:00",
+    "status": "Pending",
+    "event": "Requested by Shaji Thomas (Store)",
+    "by": "Shaji Thomas"
+  },
+  {
+    "id": "REV-0043",
+    "request_id": "REQ-0041",
+    "time": "2026-12-03T10:10:00",
+    "status": "Pending",
+    "event": "Requested by Priya Menon (Accounts)",
+    "by": "Priya Menon"
+  },
+  {
+    "id": "REV-0044",
+    "request_id": "REQ-0042",
+    "time": "2026-12-03T10:20:00",
+    "status": "Pending",
+    "event": "Requested by Shaji Thomas (Store)",
+    "by": "Shaji Thomas"
+  },
+  {
+    "id": "REV-0045",
+    "request_id": "REQ-0029",
+    "time": "2026-12-02T15:10:00",
+    "status": "Pending",
+    "event": "Requested by Suresh Babu (Production) for Sudheesh Menon",
+    "by": "Suresh Babu"
+  },
+  {
+    "id": "REV-0046",
+    "request_id": "REQ-0029",
+    "time": "2026-12-02T17:05:00",
+    "status": "Approved",
+    "event": "Planned on TRP-1023 for 03 Dec 14:00 (Sreejith P.C., DXB 10004) by Jayesh M.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0047",
+    "request_id": "REQ-0030",
+    "time": "2026-12-02T16:30:00",
+    "status": "Pending",
+    "event": "Requested by Ramesh Pillai (Logistics) for Sudheesh Das",
+    "by": "Ramesh Pillai"
+  },
+  {
+    "id": "REV-0048",
+    "request_id": "REQ-0031",
+    "time": "2026-12-03T08:55:00",
+    "status": "Pending",
+    "event": "Requested by Suresh Babu (Production) for Anil",
+    "by": "Suresh Babu"
+  },
+  {
+    "id": "REV-0049",
+    "request_id": "REQ-0028",
+    "time": "2026-12-02T08:30:00",
+    "status": "Pending",
+    "event": "Requested by Suresh Babu (Production) for Kamal Ahmed",
+    "by": "Suresh Babu"
+  },
+  {
+    "id": "REV-0050",
+    "request_id": "REQ-0028",
+    "time": "2026-12-02T11:20:00",
+    "status": "Rejected",
+    "event": "Rejected by Jayesh M.: Company vehicles are for work trips only.",
+    "by": "Jayesh M."
+  },
+  {
+    "id": "REV-0051",
+    "request_id": "REQ-0027",
+    "time": "2026-12-01T10:00:00",
+    "status": "Pending",
+    "event": "Requested by Arun Kumar (Design) for Sunil Gurung",
+    "by": "Arun Kumar"
+  },
+  {
+    "id": "REV-0052",
+    "request_id": "REQ-0027",
+    "time": "2026-12-01T13:40:00",
+    "status": "Cancelled",
+    "event": "Cancelled by the requester: a colleague is giving a lift.",
+    "by": "Arun Kumar"
+  }
+]

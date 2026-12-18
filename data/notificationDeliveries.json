@@ -14,7 +14,7 @@
   {
     "id": "NDL-002",
     "event": "request_approved",
-    "to": "Sudheesh",
+    "to": "Suresh Babu",
     "channels": [
       "Push",
       "Email"
@@ -22,7 +22,8 @@
     "title": "Request REQ-0029 approved",
     "message": "Your request REQ-0029 is approved. Driver Sreejith P.C., vehicle DXB 10004 Hyundai Accent.",
     "time": "2026-12-02T17:05:00",
-    "status": "Sent"
+    "status": "Sent",
+    "to_user_id": "USR-136"
   },
   {
     "id": "NDL-003",
@@ -47,5 +48,366 @@
     "message": "Insurance for DXB 10005 Toyota Hilux expires on 15 Dec 2026.",
     "time": "2026-12-01T08:00:00",
     "status": "Sent"
+  },
+  {
+    "id": "NDL-005",
+    "event": "task_partly_done",
+    "to": "Shaji Thomas",
+    "to_user_id": "USR-128",
+    "channels": [
+      "Push"
+    ],
+    "title": "TRP-1032: purchase partly done",
+    "message": "Purchase at Hardware Market, Al Quoz partly done: 9 of 10 items; the cutter is out of stock.",
+    "time": "2026-12-02T16:20:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0026"
+  },
+  {
+    "id": "NDL-006",
+    "event": "request_closed",
+    "to": "Shaji Thomas",
+    "to_user_id": "USR-128",
+    "channels": [
+      "Push"
+    ],
+    "title": "REQ-0026 is partly done",
+    "message": "REQ-0026 closed as Partly done. Use Request again for the tile cutter.",
+    "time": "2026-12-02T16:52:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0026"
+  },
+  {
+    "id": "NDL-007",
+    "event": "request_approved",
+    "to": "Shaji Thomas",
+    "to_user_id": "USR-128",
+    "channels": [
+      "Push"
+    ],
+    "title": "Request REQ-0032 approved",
+    "message": "Planned for Thu 03 Dec 10:00 on TRP-1040: Joshy (+971 50 801 5025), DXB 10005 Toyota Hilux.",
+    "time": "2026-12-03T09:20:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0032"
+  },
+  {
+    "id": "NDL-008",
+    "event": "request_approved",
+    "to": "Priya Menon",
+    "to_user_id": "USR-130",
+    "channels": [
+      "Push"
+    ],
+    "title": "Request REQ-0033 approved",
+    "message": "Planned for Thu 03 Dec 14:35 on TRP-1043 with another department's task: Joshy, DXB 10005 Toyota Hilux.",
+    "time": "2026-12-03T09:45:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0033"
+  },
+  {
+    "id": "NDL-009",
+    "event": "request_approved",
+    "to": "Nikhil Raj",
+    "to_user_id": "USR-132",
+    "channels": [
+      "Push"
+    ],
+    "title": "Request REQ-0034 approved",
+    "message": "Planned for Thu 03 Dec 14:35 on TRP-1043 with another department's task: Joshy, DXB 10005 Toyota Hilux.",
+    "time": "2026-12-03T09:45:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0034"
+  },
+  {
+    "id": "NDL-010",
+    "event": "outside_to_arrange",
+    "to": "Ramesh Pillai",
+    "to_user_id": "USR-134",
+    "channels": [
+      "Push",
+      "Email"
+    ],
+    "title": "Please arrange 1 taxi",
+    "message": "Please arrange 1 taxi: Sharjah International Airport (SHJ) → Premier Inn (DIP), Mon 07 Dec 07:30 (Logistics). TRP-1042.",
+    "time": "2026-12-03T09:40:00",
+    "status": "Sent",
+    "related_type": "job",
+    "related_id": "JOB-0042"
+  },
+  {
+    "id": "NDL-011",
+    "event": "request_approved",
+    "to": "Arun Kumar",
+    "to_user_id": "USR-131",
+    "channels": [
+      "Push"
+    ],
+    "title": "Request REQ-0035 approved",
+    "message": "Approved with an outside 10-ton truck on TRP-1041, arranged by Jayesh M.",
+    "time": "2026-12-03T09:30:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0035"
+  },
+  {
+    "id": "NDL-012",
+    "event": "outside_booked",
+    "to": "Arun Kumar",
+    "to_user_id": "USR-131",
+    "channels": [
+      "Push"
+    ],
+    "title": "TRP-1041: outside vehicle booked",
+    "message": "TRP-1041: Gulf Heavy Transport LLC DXB 45821, driver Harjit Singh (+971 55 000 4582), Fri 04 Dec 08:00.",
+    "time": "2026-12-03T10:15:00",
+    "status": "Sent",
+    "related_type": "job",
+    "related_id": "JOB-0041"
+  },
+  {
+    "id": "NDL-013",
+    "event": "trip_started",
+    "to": "Shaji Thomas",
+    "to_user_id": "USR-128",
+    "channels": [
+      "Push"
+    ],
+    "title": "TRP-1040 has started",
+    "message": "Joshy is on the way in DXB 10005 (Toyota Hilux (1-ton pickup)): MSPV → Al Noor Tools, Al Quoz.",
+    "time": "2026-12-03T10:02:00",
+    "status": "Sent",
+    "related_type": "job",
+    "related_id": "JOB-0040"
+  },
+  {
+    "id": "NDL-014",
+    "event": "driver_change_asked",
+    "to": "Shaji Thomas",
+    "to_user_id": "USR-128",
+    "channels": [
+      "Push"
+    ],
+    "title": "Joshy asks for a change on TRP-1040",
+    "message": "The purchase is at another place: Al Noor Tools main store, Ras Al Khor (the main store is in another area). Approve or reject by 10:36.",
+    "time": "2026-12-03T10:26:00",
+    "status": "Sent",
+    "related_type": "tripChangeRequest",
+    "related_id": "TCR-001"
+  },
+  {
+    "id": "NDL-015",
+    "event": "driver_change_asked",
+    "to": "Jayesh M.",
+    "to_user_id": "USR-118",
+    "channels": [
+      "Push"
+    ],
+    "title": "FYI: Joshy asks Store for a change on TRP-1040",
+    "message": "Waiting for Shaji Thomas (Store) until 10:36; after that you can decide.",
+    "time": "2026-12-03T10:26:00",
+    "status": "Sent",
+    "related_type": "tripChangeRequest",
+    "related_id": "TCR-001"
+  },
+  {
+    "id": "NDL-016",
+    "event": "driver_change_asked",
+    "to": "Anil",
+    "to_user_id": "USR-119",
+    "channels": [
+      "Push"
+    ],
+    "title": "FYI: Joshy asks Store for a change on TRP-1040",
+    "message": "Waiting for Shaji Thomas (Store) until 10:36; after that you can decide.",
+    "time": "2026-12-03T10:26:00",
+    "status": "Sent",
+    "related_type": "tripChangeRequest",
+    "related_id": "TCR-001"
+  },
+  {
+    "id": "NDL-017",
+    "event": "request_submitted",
+    "to": "Jayesh M.",
+    "to_user_id": "USR-118",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0037",
+    "message": "REQ-0037 from Procurement: Local Purchase, Flexible, Fri 04 Dec by 16:00.",
+    "time": "2026-12-03T09:50:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0037"
+  },
+  {
+    "id": "NDL-018",
+    "event": "request_submitted",
+    "to": "Anil",
+    "to_user_id": "USR-119",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0037",
+    "message": "REQ-0037 from Procurement: Local Purchase, Flexible, Fri 04 Dec by 16:00.",
+    "time": "2026-12-03T09:50:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0037"
+  },
+  {
+    "id": "NDL-019",
+    "event": "request_submitted",
+    "to": "Jayesh M.",
+    "to_user_id": "USR-118",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0038",
+    "message": "REQ-0038 from Electrical Engineering: Office Duty, Fixed, Mon 07 Dec 11:00.",
+    "time": "2026-12-03T09:55:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0038"
+  },
+  {
+    "id": "NDL-020",
+    "event": "request_submitted",
+    "to": "Anil",
+    "to_user_id": "USR-119",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0038",
+    "message": "REQ-0038 from Electrical Engineering: Office Duty, Fixed, Mon 07 Dec 11:00.",
+    "time": "2026-12-03T09:55:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0038"
+  },
+  {
+    "id": "NDL-021",
+    "event": "request_submitted",
+    "to": "Jayesh M.",
+    "to_user_id": "USR-118",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0039",
+    "message": "REQ-0039 from Store: Local Purchase, Flexible, Mon 07 Dec to Tue 08 Dec 17:00.",
+    "time": "2026-12-03T10:00:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0039"
+  },
+  {
+    "id": "NDL-022",
+    "event": "request_submitted",
+    "to": "Anil",
+    "to_user_id": "USR-119",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0039",
+    "message": "REQ-0039 from Store: Local Purchase, Flexible, Mon 07 Dec to Tue 08 Dec 17:00.",
+    "time": "2026-12-03T10:00:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0039"
+  },
+  {
+    "id": "NDL-023",
+    "event": "request_submitted",
+    "to": "Jayesh M.",
+    "to_user_id": "USR-118",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0040",
+    "message": "REQ-0040 from Store: Steel Collection, Fixed, Fri 04 Dec 10:00. Outside: Store arranges (Trailer).",
+    "time": "2026-12-03T10:05:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0040"
+  },
+  {
+    "id": "NDL-024",
+    "event": "request_submitted",
+    "to": "Anil",
+    "to_user_id": "USR-119",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0040",
+    "message": "REQ-0040 from Store: Steel Collection, Fixed, Fri 04 Dec 10:00. Outside: Store arranges (Trailer).",
+    "time": "2026-12-03T10:05:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0040"
+  },
+  {
+    "id": "NDL-025",
+    "event": "request_submitted",
+    "to": "Jayesh M.",
+    "to_user_id": "USR-118",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0041",
+    "message": "REQ-0041 from Accounts: Office Duty, Fixed, Fri 04 Dec 10:00.",
+    "time": "2026-12-03T10:10:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0041"
+  },
+  {
+    "id": "NDL-026",
+    "event": "request_submitted",
+    "to": "Anil",
+    "to_user_id": "USR-119",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0041",
+    "message": "REQ-0041 from Accounts: Office Duty, Fixed, Fri 04 Dec 10:00.",
+    "time": "2026-12-03T10:10:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0041"
+  },
+  {
+    "id": "NDL-027",
+    "event": "request_submitted",
+    "to": "Jayesh M.",
+    "to_user_id": "USR-118",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0042",
+    "message": "REQ-0042 from Store: Local Purchase, Flexible, Fri 04 Dec by 17:00.",
+    "time": "2026-12-03T10:20:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0042"
+  },
+  {
+    "id": "NDL-028",
+    "event": "request_submitted",
+    "to": "Anil",
+    "to_user_id": "USR-119",
+    "channels": [
+      "Push"
+    ],
+    "title": "New request REQ-0042",
+    "message": "REQ-0042 from Store: Local Purchase, Flexible, Fri 04 Dec by 17:00.",
+    "time": "2026-12-03T10:20:00",
+    "status": "Sent",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0042"
   }
 ]

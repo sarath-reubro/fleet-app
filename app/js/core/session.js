@@ -4,7 +4,7 @@
   // App session on top of AppAuth (auth-shim.js). The password check, lockout and password changes are FieldService actions (S02);
   // this file only keeps who is logged in on this phone.
   const S = () => global.StorageService;
-  const APP_ROLES = ['Employee', 'Driver', 'Production Manager', 'Management'];
+  const APP_ROLES = ['Department Head', 'Driver', 'Production Manager', 'Management']; // v1.1: no Employee login
 
   // The logged-in user, re-read from the shared data every time. A user who was deleted, made inactive
   // or given a role the app does not serve is logged out.
@@ -12,7 +12,7 @@
     const id = global.AppAuth.read() && global.AppAuth.read().user_id;
     if (!id) return null;
     const u = S().getById('users', id);
-    if (!u || u.status !== 'Active' || !APP_ROLES.includes(u.role)) { global.AppAuth.clear(); return null; }
+    if (!u || u.status !== 'Active' || u.app_access === false || !APP_ROLES.includes(u.role)) { global.AppAuth.clear(); return null; }
     return u;
   }
 
@@ -24,7 +24,7 @@
   // Presenter panel: one click logs in as that person (no password; the demo password is Demo@123).
   function loginAs(userId, via) {
     const u = S().getById('users', userId);
-    if (!u || u.status !== 'Active' || !APP_ROLES.includes(u.role)) return false;
+    if (!u || u.status !== 'Active' || u.app_access === false || !APP_ROLES.includes(u.role)) return false;
     global.AppAuth.write({ user_id: u.id, via: via || 'presenter', at: S().nowTimestamp() });
     return true;
   }

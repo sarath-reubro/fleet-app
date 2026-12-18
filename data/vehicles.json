@@ -26,7 +26,8 @@
     "last_service_km": 174800,
     "last_service_date": "2026-07-20",
     "next_service_km": 184940,
-    "next_service_date": "2027-01-20"
+    "next_service_date": "2027-01-20",
+    "vehicle_type_id": "VT-01"
   },
   {
     "status": "Active",
@@ -55,7 +56,8 @@
     "last_service_km": 88200,
     "last_service_date": "2026-09-02",
     "next_service_km": 98200,
-    "next_service_date": "2027-03-02"
+    "next_service_date": "2027-03-02",
+    "vehicle_type_id": "VT-02"
   },
   {
     "status": "Under Maintenance",
@@ -84,7 +86,8 @@
     "last_service_km": 39980,
     "last_service_date": "2026-12-03",
     "next_service_km": 49980,
-    "next_service_date": "2027-12-03"
+    "next_service_date": "2027-12-03",
+    "vehicle_type_id": "VT-03"
   },
   {
     "status": "Active",
@@ -113,7 +116,8 @@
     "last_service_km": 28500,
     "last_service_date": "2026-06-10",
     "next_service_km": 38500,
-    "next_service_date": "2027-06-10"
+    "next_service_date": "2027-06-10",
+    "vehicle_type_id": "VT-03"
   },
   {
     "status": "Active",
@@ -142,7 +146,8 @@
     "last_service_km": 52300,
     "last_service_date": "2026-08-15",
     "next_service_km": 62300,
-    "next_service_date": "2027-02-15"
+    "next_service_date": "2027-02-15",
+    "vehicle_type_id": "VT-04"
   },
   {
     "status": "Active",
@@ -171,6 +176,7 @@
     "last_service_km": 58100,
     "last_service_date": "2026-09-25",
     "next_service_km": 68100,
-    "next_service_date": "2027-03-25"
+    "next_service_date": "2027-03-25",
+    "vehicle_type_id": "VT-05"
   }
 ]

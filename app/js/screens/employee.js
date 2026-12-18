@@ -38,7 +38,8 @@
   }
 
   global.App.route('/home', {
-    title: 'Home', screen: 'E01', tab: 'home', header: 'home', roles: ['Employee'],
+    // v1.1: E01 is removed from the spec; department heads use it as their interim home until H01 (R8).
+    title: 'Home', screen: 'E01', tab: 'home', header: 'home', roles: ['Department Head'],
     homeHeader: (ctx) => global.Screens.homeHeaderFor(ctx),
     render: (ctx) => {
       const u = ctx.user;

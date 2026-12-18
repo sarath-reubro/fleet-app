@@ -2,7 +2,9 @@
   "reference_date": "2026-12-03",
   "demo_time": "10:30",
   "clock_mode": "demo",
-  "prototype_version": "3.1.0",
+  "prototype_version": "3.2.0",
+  "data_model": "3.2",
   "timezone": "Asia/Dubai",
-  "planning_days": 7
+  "planning_days": 7,
+  "coordinates_note": "Map coordinates are approximate demo values, not surveyed positions. Places added for v1.1 are demo places."
 }

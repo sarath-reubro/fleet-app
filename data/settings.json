@@ -62,6 +62,7 @@
     "Hospital",
     "Hotel",
     "Supplier",
+    "Bank",
     "Office",
     "Other"
   ],
@@ -109,5 +110,18 @@
       "format": "Excel",
       "active": true
     }
+  ],
+  "nearby_km": 3,
+  "change_answer_minutes": 10,
+  "arrival_radius_m": 150,
+  "location_interval_s": 60,
+  "location_retention_days": 90,
+  "employees_on_no_run_check": false,
+  "break_types": [
+    "Lunch",
+    "Tea",
+    "Prayer",
+    "Rest",
+    "Other"
   ]
 }

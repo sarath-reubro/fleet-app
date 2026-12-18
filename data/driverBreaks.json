@@ -1,0 +1,41 @@
+[
+  {
+    "vehicle_id": null,
+    "location_id": "LOC-005",
+    "ended_at": "2026-12-02T15:05:00",
+    "end_vehicle_place": null,
+    "end_location_id": null,
+    "status": "Ended",
+    "id": "BRK-001",
+    "driver_id": "DRV-005",
+    "date": "2026-12-02",
+    "break_type": "Lunch",
+    "started_at": "2026-12-02T14:22:00"
+  },
+  {
+    "vehicle_id": null,
+    "location_id": "LOC-001",
+    "ended_at": "2026-12-02T13:10:00",
+    "end_vehicle_place": null,
+    "end_location_id": null,
+    "status": "Ended",
+    "id": "BRK-002",
+    "driver_id": "DRV-004",
+    "date": "2026-12-02",
+    "break_type": "Lunch",
+    "started_at": "2026-12-02T12:30:00"
+  },
+  {
+    "vehicle_id": "VEH-001",
+    "location_id": "LOC-005",
+    "ended_at": null,
+    "end_vehicle_place": null,
+    "end_location_id": null,
+    "status": "On break",
+    "id": "BRK-003",
+    "driver_id": "DRV-001",
+    "date": "2026-12-03",
+    "break_type": "Rest",
+    "started_at": "2026-12-03T09:30:00"
+  }
+]

@@ -20,7 +20,7 @@
   {
     "id": "NTF-003",
     "title": "New request",
-    "message": "REQ-0031 Steel Collection from Anil for 4 Dec 14:00.",
+    "message": "REQ-0031 Steel Collection from Suresh Babu (Production) for 4 Dec 14:00.",
     "timestamp": "2026-12-03T08:55:00",
     "read": false,
     "related_type": "vehicleRequest",
@@ -43,5 +43,50 @@
     "read": true,
     "related_type": "job",
     "related_id": "JOB-0019"
+  },
+  {
+    "id": "NTF-006",
+    "title": "Driver asks for a change",
+    "message": "Joshy asks Store to move the purchase on TRP-1040 to Al Noor Tools main store, Ras Al Khor. Store has until 10:36 to answer.",
+    "timestamp": "2026-12-03T10:26:00",
+    "read": false,
+    "related_type": "tripChangeRequest",
+    "related_id": "TCR-001"
+  },
+  {
+    "id": "NTF-007",
+    "title": "New request",
+    "message": "REQ-0042 Local Purchase from Store (Flexible, Fri 04 Dec by 17:00).",
+    "timestamp": "2026-12-03T10:20:00",
+    "read": false,
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0042"
+  },
+  {
+    "id": "NTF-008",
+    "title": "New request",
+    "message": "REQ-0041 Office Duty from Accounts (Fixed, Fri 04 Dec 10:00).",
+    "timestamp": "2026-12-03T10:10:00",
+    "read": false,
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0041"
+  },
+  {
+    "id": "NTF-009",
+    "title": "New request",
+    "message": "REQ-0040 Steel Collection from Store (Fixed, Fri 04 Dec 10:00). Outside: Store arranges a trailer.",
+    "timestamp": "2026-12-03T10:05:00",
+    "read": false,
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0040"
+  },
+  {
+    "id": "NTF-010",
+    "title": "Outside vehicle booked",
+    "message": "TRP-1041 Design: Gulf Heavy Transport LLC DXB 45821 for Fri 04 Dec 08:00.",
+    "timestamp": "2026-12-03T10:15:00",
+    "read": false,
+    "related_type": "job",
+    "related_id": "JOB-0041"
   }
 ]

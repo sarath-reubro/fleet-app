@@ -76,14 +76,14 @@
   };
 
   function openCategoryModal(cat, onDone) {
-    const c = cat || { name: '', classification: 'Passenger', default_priority: 'Normal', extra_fields: ['passenger_details'], status: 'Active' };
+    const c = cat || { name: '', classification: 'Passenger', default_priority: 'Fixed', is_emergency: false, extra_fields: ['passenger_details'], status: 'Active' };
     const { modalEl, modal } = global.UI.showModal({
       title: cat ? `Edit ${cat.name}` : 'Add trip category',
       bodyHtml: `
         <div class="row g-3">
           <div class="col-md-6"><label class="form-label fw-semibold" for="tcName">Name*</label><input id="tcName" class="form-control" value="${esc(c.name)}"></div>
           <div class="col-md-3"><label class="form-label fw-semibold" for="tcClass">Vehicle class*</label><select id="tcClass" class="form-select">${['Passenger', 'Goods'].map(x => `<option ${c.classification === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
-          <div class="col-md-3"><label class="form-label fw-semibold" for="tcPri">Priority</label><select id="tcPri" class="form-select">${['Normal', 'Emergency'].map(x => `<option ${c.default_priority === x ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
+          <div class="col-md-3"><label class="form-label fw-semibold" for="tcPri">Priority</label><select id="tcPri" class="form-select">${['Fixed', 'Flexible', 'Emergency'].map(x => `<option ${(c.default_priority === x || (x === 'Fixed' && c.default_priority === 'Normal')) ? 'selected' : ''}>${x}</option>`).join('')}</select></div>
           <div class="col-12"><label class="form-label fw-semibold">Details asked for this category</label>
             ${Object.entries(FIELD_LABELS).map(([k, l]) => `<div class="form-check"><input type="checkbox" class="form-check-input tc-f" id="tcf_${k}" value="${k}" ${(c.extra_fields || []).includes(k) ? 'checked' : ''}><label class="form-check-label" for="tcf_${k}">${esc(l)}</label></div>`).join('')}
           </div>
@@ -95,7 +95,7 @@
       const name = modalEl.querySelector('#tcName').value.trim();
       if (!name) { global.UI.toast('Enter a name.', 'danger'); return; }
       if (S().peek('tripTypes').some(t => t.name.toLowerCase() === name.toLowerCase() && (!cat || t.id !== cat.id))) { global.UI.toast('A category with this name exists.', 'danger'); return; }
-      const rec = { name, classification: modalEl.querySelector('#tcClass').value, default_priority: modalEl.querySelector('#tcPri').value, extra_fields: [...modalEl.querySelectorAll('.tc-f:checked')].map(x => x.value), status: c.is_protected ? 'Active' : modalEl.querySelector('#tcSt').value };
+      const rec = { name, classification: modalEl.querySelector('#tcClass').value, default_priority: modalEl.querySelector('#tcPri').value, is_emergency: modalEl.querySelector('#tcPri').value === 'Emergency', extra_fields: [...modalEl.querySelectorAll('.tc-f:checked')].map(x => x.value), status: c.is_protected ? 'Active' : modalEl.querySelector('#tcSt').value };
       if (cat) S().update('tripTypes', cat.id, rec);
       else S().create('tripTypes', { ...rec, code: name.toUpperCase().replace(/[^A-Z]+/g, '_').slice(0, 14), is_protected: false }, 'TYP');
       adminLog(cat ? 'Update' : 'Create', `${cat ? 'Updated' : 'Added'} trip category ${name}`);
@@ -113,7 +113,7 @@
         <div class="enterprise-card"><div class="table-responsive"><table class="table table-enterprise align-middle mb-0">
           <thead><tr><th>Category</th><th>Vehicle class</th><th>Priority</th><th>Details asked</th><th>Trips</th><th>Status</th><th></th></tr></thead>
           <tbody>${cats.map(c => `<tr>
-            <td class="fw-semibold">${esc(c.name)}${c.is_protected ? ' <span class="small text-muted">(system)</span>' : ''}</td><td>${global.UI.statusBadge(c.classification)}</td><td>${c.default_priority === 'Emergency' ? global.UI.statusBadge('Emergency') : 'Normal'}</td>
+            <td class="fw-semibold">${esc(c.name)}${c.is_protected ? ' <span class="small text-muted">(system)</span>' : ''}</td><td>${global.UI.statusBadge(c.classification)}</td><td>${c.default_priority === 'Emergency' ? global.UI.statusBadge('Emergency') : global.UI.esc(c.default_priority || 'Fixed')}</td>
             <td class="small">${(c.extra_fields || []).map(f => esc((FIELD_LABELS[f] || f).split(' ')[0] + (f === 'flight_details' ? ' (flight)' : ''))).join(', ')}</td>
             <td class="tabular">${S().peek('jobs').filter(j => j.trip_type_id === c.id).length}</td><td>${global.UI.statusBadge(c.status)}</td>
             <td class="text-end"><button type="button" class="btn btn-sm btn-outline-primary tc-edit" data-id="${c.id}">Edit</button></td></tr>`).join('')}</tbody>
@@ -209,14 +209,20 @@
   });
 
   // ---------------- Roles & permissions ----------------
+  // v1.1: rows and wording as spec 3 (three new rows); the Department Head column comes from rolePermissions (RP-DH).
   const PERMS = [
-    ['create_trips', 'Create and assign trip sheets'], ['approve_requests', 'Approve trip requests'], ['release_drivers', 'Release part-time drivers from production'],
-    ['view_fleet_board', 'See the fleet board and dispatch calendar'], ['view_daily_chart', 'See the daily transport chart'], ['view_reports', 'See reports'],
-    ['request_vehicle', 'Request a vehicle'], ['own_transport', 'Staff transport (accommodation ↔ worksite) and own pick-up times'], ['driver_functions', 'Driver functions: Start, Reached, Job Done, odometer, availability'],
+    ['create_trips', 'Create and assign trips (any department or General)'], ['approve_requests', 'Approve and plan requests'], ['release_drivers', 'Release part-time drivers from production'],
+    ['request_vehicle', 'Request a vehicle (own department)'], ['request_any_department', 'Request for any department (new)'],
+    ['arrange_outside', 'Arrange outside vehicles (new; a department head arranging for its own request needs the production manager\'s approval first)'],
+    ['view_fleet_board', 'See the fleet board (view only for department heads and management; the dispatch calendar is in the web panel)'],
+    ['view_live_map', 'See the live map (new; department heads always see their own trips)'], ['view_daily_chart', 'See the daily transport chart'], ['view_reports', 'See reports'],
+    ['own_transport', 'Staff transport (accommodation ↔ worksite) and own pick-up times'], ['driver_functions', 'Driver functions: Start, Reached, Job Done, odometer, availability'],
     ['report_issues', 'Report vehicle issues']
   ];
   global.Router.register('/settings/roles', ({ container }) => {
-    const rp = S().getAll('rolePermissions');
+    // Spec 3: the four app roles only. Employees have no login; their row stays in the data (own_transport keeps them on
+    // staff transport in the user form) but is not shown, so Save never touches it.
+    const rp = S().getAll('rolePermissions').filter(r => r.role !== 'Employee');
     container.innerHTML = `
       ${global.UI.pageHeader({ title: 'Roles & permissions', subtitle: 'What each app role can do. Administrators use this web panel and can do everything.', breadcrumbs: crumbs('Roles & permissions') })}
       <div class="enterprise-card"><div class="table-responsive"><table class="table table-enterprise align-middle mb-0">

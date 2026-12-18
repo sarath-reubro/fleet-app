@@ -1,0 +1,65 @@
+[
+  {
+    "id": "VT-01",
+    "name": "Bus",
+    "vehicle_class": "Passenger",
+    "outside_only": false,
+    "status": "Active"
+  },
+  {
+    "id": "VT-02",
+    "name": "Van",
+    "vehicle_class": "Passenger",
+    "outside_only": false,
+    "status": "Active"
+  },
+  {
+    "id": "VT-03",
+    "name": "Car / Sedan",
+    "vehicle_class": "Passenger",
+    "outside_only": false,
+    "status": "Active"
+  },
+  {
+    "id": "VT-04",
+    "name": "Pickup",
+    "vehicle_class": "Goods",
+    "outside_only": false,
+    "status": "Active"
+  },
+  {
+    "id": "VT-05",
+    "name": "Light truck",
+    "vehicle_class": "Goods",
+    "outside_only": false,
+    "status": "Active"
+  },
+  {
+    "id": "VT-06",
+    "name": "Trailer",
+    "vehicle_class": "Goods",
+    "outside_only": true,
+    "status": "Active"
+  },
+  {
+    "id": "VT-07",
+    "name": "10-ton truck",
+    "vehicle_class": "Goods",
+    "outside_only": true,
+    "status": "Active"
+  },
+  {
+    "id": "VT-08",
+    "name": "Taxi",
+    "vehicle_class": "Passenger",
+    "outside_only": true,
+    "status": "Active"
+  },
+  {
+    "id": "VT-09",
+    "name": "Other",
+    "vehicle_class": null,
+    "outside_only": true,
+    "status": "Active"
+  }
+]

@@ -7,7 +7,7 @@
 
   const S = () => global.StorageService;
   const F = () => global.FieldService;
-  const KEY = () => 'fdms_app_seen:' + ((global.AppAuth && global.AppAuth.slot) || 'main');
+  const KEY = () => 'fdms11_app_seen:' + ((global.AppAuth && global.AppAuth.slot) || 'main');
 
   function load() { try { return JSON.parse(global.sessionStorage.getItem(KEY()) || 'null'); } catch (e) { return null; } }
   function save(v) { global.sessionStorage.setItem(KEY(), JSON.stringify(v)); }

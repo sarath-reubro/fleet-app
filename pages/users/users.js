@@ -1,7 +1,9 @@
 (function (global) {
   'use strict';
 
-  const ROLES = ['Employee', 'Driver', 'Production Manager', 'Management'];
+  const ROLES = ['Employee', 'Department Head', 'Driver', 'Production Manager', 'Management']; // v1.1: Department Head added
+  // v1.1: employees are records without a login (email optional, app_access false); every other role logs in to the app.
+  const deptIdFor = (name) => { const n = String(name || '').trim().toLowerCase(); const d = n ? global.StorageService.peek('departments').find(x => !x.is_system && x.name.toLowerCase() === n) : null; return d ? d.id : null; };
   const USER_STATUSES = ['Active', 'Inactive', 'Suspended', 'Resigned', 'Terminated'];
   const SHIFTS = ['Day', 'Night', 'General'];
   const driverTypes = () => (global.StorageService.peekSettings().driver_types || []).map(t => t.name);
@@ -98,6 +100,7 @@
   }
 
   function openCredentialsDialog(user) {
+    if (!user.email || user.app_access === false) { global.UI.toast(`${user.first_name} has no app login. Employees are records only in v1.1.`, 'warning'); return; }
     const isFirst = !!user.must_change_password;
     const bodyHtml = `
       <div class="mb-3">
@@ -153,7 +156,7 @@
         if (state.group !== 'All' && (!grp || grp.id !== state.group)) return false;
         if (state.query) {
           const q = state.query.toLowerCase();
-          if (!`${u.employee_id} ${u.first_name} ${u.last_name} ${u.email}`.toLowerCase().includes(q)) return false;
+          if (!`${u.employee_id} ${u.first_name} ${u.last_name} ${u.email || ''}`.toLowerCase().includes(q)) return false;
         }
         return true;
       });
@@ -441,8 +444,8 @@
               <input type="text" class="form-control" id="usrEmpId" value="${global.UI.esc(usr.employee_id)}">
             </div>
             <div class="col-md-4">
-              <label class="form-label fw-semibold">Email*</label>
-              <input type="email" class="form-control" id="usrEmail" value="${global.UI.esc(usr.email)}" required>
+              <label class="form-label fw-semibold" for="usrEmail">Email <span class="small text-muted fw-normal">(needed for an app login; employees have none)</span></label>
+              <input type="email" class="form-control" id="usrEmail" value="${global.UI.esc(usr.email)}">
             </div>
             <div class="col-md-3">
               <label class="form-label fw-semibold" id="phoneLabel">Phone</label>
@@ -670,12 +673,12 @@
       const status = document.getElementById('usrStatusSel').value;
       const errEl = document.getElementById('usrFormErr');
 
-      if (!first_name || !global.ValidationService.isEmail(email)) {
-        errEl.textContent = 'First name and a valid Email are required.';
+      if (!first_name || (role !== 'Employee' && !global.ValidationService.isEmail(email)) || (email && !global.ValidationService.isEmail(email))) {
+        errEl.textContent = role === 'Employee' ? 'First name is required, and the email must be valid if you give one.' : 'First name and a valid Email are required.';
         errEl.classList.remove('d-none');
         return;
       }
-      if (!global.ValidationService.isUnique('users', 'email', email, existing?.id || null)) {
+      if (email && !global.ValidationService.isUnique('users', 'email', email, existing?.id || null)) {
         errEl.textContent = 'A user with this email already exists.';
         errEl.classList.remove('d-none');
         return;
@@ -752,7 +755,8 @@
       }
 
       const userPayload = {
-        role, first_name, last_name, employee_id, email, phone, department, designation, status,
+        role, first_name, last_name, employee_id, email: email || null, phone, department, designation, status,
+        department_id: deptIdFor(department), app_access: role !== 'Employee',
         photo: selectedPhoto, transport_required, accommodation_id, worksite_id, shift, can_request_vehicle
       };
 
@@ -914,12 +918,12 @@
           let valid = true;
           const msgs = [];
           if (!first) { valid = false; msgs.push('First name required'); }
-          if (!global.ValidationService.isEmail(email)) { valid = false; msgs.push('Invalid email format'); }
+          if ((selectedRole !== 'Employee' || email) && !global.ValidationService.isEmail(email)) { valid = false; msgs.push('Invalid email format'); }
           if (selectedRole === 'Employee' && !empId) { valid = false; msgs.push('Employee ID required'); }
           if (selectedRole === 'Driver' && !phone) { valid = false; msgs.push('Phone required for Driver'); }
 
-          const dupUser = existingUsers.find(u => u.email.toLowerCase() === email.toLowerCase() || (empId && u.employee_id === empId));
-          if (dupUser || seenEmails.has(email.toLowerCase()) || (empId && seenIds.has(empId))) {
+          const dupUser = existingUsers.find(u => (email && String(u.email || '').toLowerCase() === email.toLowerCase()) || (empId && u.employee_id === empId));
+          if (dupUser || (email && seenEmails.has(email.toLowerCase())) || (empId && seenIds.has(empId))) {
             valid = false;
             msgs.push(dupMode === 'Skip existing' ? 'Employee ID / Email already exists (skipped)' : 'Duplicate rejected');
           }
@@ -988,10 +992,11 @@
             employee_id: v.employee_id,
             first_name: v.first_name,
             last_name: v.last_name,
-            email: v.email,
+            email: v.email || null,
             phone: v.phone,
             role: selectedRole,
             department: v.department || 'Operations',
+            department_id: deptIdFor(v.department), app_access: selectedRole !== 'Employee',
             designation: v.designation || selectedRole,
             status: 'Active',
             transport_required: global.StorageService.roleCan(selectedRole, 'own_transport') ? v.transport_required : false,

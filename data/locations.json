@@ -9,8 +9,12 @@
     "address": "",
     "status": "Active",
     "notes": "Main work site and vehicle base",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.987,
+    "longitude": 55.172,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-002",
@@ -22,8 +26,12 @@
     "address": "",
     "status": "Active",
     "notes": "Second work site",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.93,
+    "longitude": 55.065,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-003",
@@ -35,8 +43,12 @@
     "address": "",
     "status": "Active",
     "notes": "Staff accommodation",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.956,
+    "longitude": 54.99,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-004",
@@ -48,8 +60,12 @@
     "address": "",
     "status": "Active",
     "notes": "Staff accommodation, DIC",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.8985,
+    "longitude": 55.118,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-005",
@@ -61,8 +77,12 @@
     "address": "",
     "status": "Active",
     "notes": "Staff accommodation, DIC",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.905,
+    "longitude": 55.129,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-006",
@@ -74,8 +94,12 @@
     "address": "",
     "status": "Active",
     "notes": "Staff accommodation, DIC",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.893,
+    "longitude": 55.109,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-007",
@@ -87,8 +111,12 @@
     "address": "",
     "status": "Active",
     "notes": "Office staff accommodation",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.959,
+    "longitude": 55.195,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-008",
@@ -100,8 +128,12 @@
     "address": "",
     "status": "Active",
     "notes": "Office staff accommodation, DIC",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.915,
+    "longitude": 55.14,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-009",
@@ -113,8 +145,12 @@
     "address": "",
     "status": "Active",
     "notes": "Guest hotel, Dubai Investments Park",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.9905,
+    "longitude": 55.1795,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-010",
@@ -126,8 +162,12 @@
     "address": "",
     "status": "Active",
     "notes": "Guest hotel, Dubai Investments Park",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.982,
+    "longitude": 55.166,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-011",
@@ -139,8 +179,12 @@
     "address": "",
     "status": "Active",
     "notes": "",
-    "latitude": null,
-    "longitude": null
+    "latitude": 25.2528,
+    "longitude": 55.3644,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-012",
@@ -152,8 +196,12 @@
     "address": "",
     "status": "Active",
     "notes": "",
-    "latitude": null,
-    "longitude": null
+    "latitude": 24.433,
+    "longitude": 54.6511,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-013",
@@ -165,8 +213,12 @@
     "address": "",
     "status": "Active",
     "notes": "",
-    "latitude": null,
-    "longitude": null
+    "latitude": 25.3286,
+    "longitude": 55.5172,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-014",
@@ -178,8 +230,12 @@
     "address": "",
     "status": "Active",
     "notes": "Sample hospital: add the hospitals the company uses",
-    "latitude": null,
-    "longitude": null
+    "latitude": 25.048,
+    "longitude": 55.138,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-015",
@@ -191,8 +247,12 @@
     "address": "",
     "status": "Active",
     "notes": "Sample steel supplier",
-    "latitude": null,
-    "longitude": null
+    "latitude": 25.115,
+    "longitude": 55.2,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-016",
@@ -204,8 +264,12 @@
     "address": "",
     "status": "Active",
     "notes": "Sample repair workshop",
-    "latitude": null,
-    "longitude": null
+    "latitude": 25.19,
+    "longitude": 55.35,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
   },
   {
     "id": "LOC-017",
@@ -217,7 +281,79 @@
     "address": "",
     "status": "Active",
     "notes": "Local purchase",
-    "latitude": null,
-    "longitude": null
+    "latitude": 25.1385,
+    "longitude": 55.2265,
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null
+  },
+  {
+    "id": "LOC-018",
+    "alias": "",
+    "city": "Dubai",
+    "status": "Active",
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null,
+    "name": "Al Quoz Bank Branch",
+    "type": "Bank",
+    "short_code": "AQB",
+    "address": "Al Quoz Industrial Area 3, Dubai",
+    "notes": "Demo place (v1.1): a bank branch 1.2 km from Hardware Market, Al Quoz.",
+    "latitude": 25.1463,
+    "longitude": 55.2346
+  },
+  {
+    "id": "LOC-019",
+    "alias": "",
+    "city": "Dubai",
+    "status": "Active",
+    "google_place_id": "demo-gp-al-noor-tools-al-quoz",
+    "source": "google",
+    "needs_check": true,
+    "merged_into_id": null,
+    "name": "Al Noor Tools, Al Quoz",
+    "type": "Supplier",
+    "short_code": "ANT",
+    "address": "Al Quoz Industrial Area 3, Dubai",
+    "notes": "Demo place (v1.1). Added from REQ-0032 with the Google search; check it.",
+    "latitude": 25.144,
+    "longitude": 55.219
+  },
+  {
+    "id": "LOC-020",
+    "alias": "",
+    "city": "Dubai",
+    "status": "Active",
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null,
+    "name": "Karama Bank Branch",
+    "type": "Bank",
+    "short_code": "KRB",
+    "address": "Karama, Dubai",
+    "notes": "Demo place (v1.1).",
+    "latitude": 25.246,
+    "longitude": 55.303
+  },
+  {
+    "id": "LOC-021",
+    "alias": "",
+    "city": "Dubai",
+    "status": "Active",
+    "google_place_id": null,
+    "source": "seed",
+    "needs_check": false,
+    "merged_into_id": null,
+    "name": "Karama IT Services",
+    "type": "Supplier",
+    "short_code": "KIT",
+    "address": "Karama, Dubai",
+    "notes": "Demo place (v1.1): laptop repair.",
+    "latitude": 25.2432,
+    "longitude": 55.3062
   }
 ]

@@ -10,10 +10,13 @@
   const F = () => global.FieldService;
 
   // Tabs per role (Part 3.3). perm: any-of list from Settings → Roles & permissions (Part 2.9).
+  // v1.1: employees no longer log in. Department heads use the old requester screens (Home E01, A11/A12) and a read-only
+  // Fleet tab until R8 builds H01 Department home.
   const ROLE_TABS = {
-    'Employee': [
+    'Department Head': [
       { key: 'home', label: 'Home', icon: 'house-door', iconActive: 'house-door-fill', href: '#/home' },
       { key: 'requests', label: 'Requests', icon: 'card-checklist', iconActive: 'card-checklist', href: '#/requests', perm: ['request_vehicle'] },
+      { key: 'fleet', label: 'Fleet', icon: 'grid', iconActive: 'grid-fill', href: '#/fleet/vehicles', perm: ['view_fleet_board'] },
       { key: 'me', label: 'Me', icon: 'person-circle', iconActive: 'person-circle', href: '#/me' }
     ],
     'Driver': [

@@ -5328,5 +5328,57 @@
     "remarks": "MSPV night shift",
     "pickup_count": 0,
     "dropoff_count": 10
+  },
+  {
+    "id": "DRS-00411",
+    "run_id": "RUN-0041",
+    "sequence": 1,
+    "location_id": "LOC-001",
+    "activity": "Start",
+    "planned_time": "12:40",
+    "actual_time": null,
+    "status": "Pending",
+    "remarks": "Depart MSPV",
+    "pickup_count": 0,
+    "dropoff_count": 0
+  },
+  {
+    "id": "DRS-00412",
+    "run_id": "RUN-0041",
+    "sequence": 2,
+    "location_id": "LOC-002",
+    "activity": "Pickup",
+    "planned_time": "13:00",
+    "actual_time": null,
+    "status": "Pending",
+    "remarks": "Half-day shift going home",
+    "pickup_count": 0,
+    "dropoff_count": 0
+  },
+  {
+    "id": "DRS-00413",
+    "run_id": "RUN-0041",
+    "sequence": 3,
+    "location_id": "LOC-005",
+    "activity": "Drop-off",
+    "planned_time": "13:15",
+    "actual_time": null,
+    "status": "Pending",
+    "remarks": "Half-day shift",
+    "pickup_count": 0,
+    "dropoff_count": 0
+  },
+  {
+    "id": "DRS-00414",
+    "run_id": "RUN-0041",
+    "sequence": 4,
+    "location_id": "LOC-001",
+    "activity": "End",
+    "planned_time": "13:25",
+    "actual_time": null,
+    "status": "Pending",
+    "remarks": "Arrive MSPV",
+    "pickup_count": 0,
+    "dropoff_count": 0
   }
 ]

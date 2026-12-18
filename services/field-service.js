@@ -9,7 +9,7 @@
   // The admin panel does not load this file.
 
   const S = () => global.StorageService;
-  const DB_KEY = 'fdms_prototype_db_v2';
+  const DB_KEY = 'fdms11_prototype_db';
 
   // The logged-in app user's id comes from the app's auth shim (app/js/core/auth-shim.js). Null in the admin panel.
   function currentUserId() {
@@ -32,7 +32,7 @@
   const USER_FLAGS = { request_vehicle: 'can_request_vehicle', own_transport: 'transport_required' };
   function can(perm, userId) {
     const u = userById(userId || currentUserId());
-    if (!u || u.status !== 'Active') return false;
+    if (!u || u.status !== 'Active' || u.app_access === false) return false;
     if (!S().roleCan(u.role, perm)) return false;
     const flag = USER_FLAGS[perm];
     return flag ? u[flag] !== false : true;
@@ -104,7 +104,9 @@
   const V = () => global.ValidationService;
   const E = () => global.DailyTransportEngine;
   const stamp = () => S().nowTimestamp();
-  const APP_ROLES = ['Employee', 'Driver', 'Production Manager', 'Management'];
+  // v1.1: employees no longer log in (records only, app_access false); department heads do.
+  const APP_ROLES = ['Department Head', 'Driver', 'Production Manager', 'Management'];
+  const RS = () => global.RequestService;
   const fail = (error, field) => ({ ok: false, error, field: field || null });
   const norm = (v) => String(v || '').trim();
   const nameOf = (u) => (u ? fullName(u) : '');
@@ -137,7 +139,8 @@
     if (!password) return fail('Enter your password.', 'password');
     const u = findUserByEmail(email);
     if (!u) return fail('Wrong email or password.', 'password');
-    if (!APP_ROLES.includes(u.role)) return fail('This account is for the web panel. Use the admin panel to log in.', 'form');
+    // v1.1: employees are records without a login (app_access false); no app role is web-panel only.
+    if (u.app_access === false || !APP_ROLES.includes(u.role)) return fail('This account has no app access. Ask your administrator.', 'form');
     if (u.status !== 'Active') return fail('Your account is not active. Contact your administrator.', 'form');
     if (u.locked_until) return { ...fail(`Your account is locked after ${MAX_ATTEMPTS} wrong passwords. Ask your administrator to unlock it.`, 'form'), locked: true };
     if (passwordOf(u.id) !== password) {
@@ -178,7 +181,7 @@
   }
 
   // Forgot password: email → 6-digit code → new password. The code lives in this phone's sessionStorage (as the admin's OTP).
-  function codeKey() { return 'fdms_app_otp:' + ((global.AppAuth && global.AppAuth.slot) || 'main'); }
+  function codeKey() { return 'fdms11_app_otp:' + ((global.AppAuth && global.AppAuth.slot) || 'main'); }
   function readChallenge() { try { return JSON.parse(global.sessionStorage.getItem(codeKey()) || 'null'); } catch (e) { return null; } }
   function writeChallenge(ch) { global.sessionStorage.setItem(codeKey(), JSON.stringify(ch)); }
 
@@ -381,6 +384,8 @@
   // ---------------------------------------------------------------- Vehicle requests (fields as seed REQ-0030 / REQ-0031)
   function myRequests(userId) {
     const uid = userId || currentUserId();
+    const u = userById(uid);
+    if (u && u.role === 'Department Head' && RS()) return RS().requestsFor(RS().actorUser(uid));
     return S().peek('vehicleRequests').filter(r => r.requester_id === uid).map(r => ({ ...r }))
       .sort((a, b) => (b._created_seq || 0) - (a._created_seq || 0));
   }
@@ -480,39 +485,30 @@
     let created = null;
     S().batch(() => {
       created = S().create('vehicleRequests', rec, 'REQ');
+      // v1.1: the department, priority, start and the one task at the drop (RequestService), so the planners see it as any request.
+      if (RS()) { RS().adoptLegacyRequest(num, RS().actorUser(u.id)); created = S().getById('vehicleRequests', num); }
+      const emergency = !!cat.is_emergency;
       const msg = `${name} asks for ${cat.name} on ${day} at ${form.time}: ${from} → ${to}.`;
-      global.NotificationService.notify('New vehicle request', `${num} from ${name}: ${cat.name} on ${day} at ${form.time}, ${from} → ${to}.`, 'vehicleRequest', num);
-      approversFor(u.id).forEach(pm => global.OpsService.notifyEvent('request_submitted', { user_id: pm.id }, `New request ${num}`, msg, { type: 'vehicleRequest', id: num }));
+      global.NotificationService.notify(emergency ? 'EMERGENCY request' : 'New vehicle request', `${num} from ${name}: ${cat.name} on ${day} at ${form.time}, ${from} → ${to}.`, 'vehicleRequest', num);
+      approversFor(u.id).forEach(pm => global.OpsService.notifyEvent(emergency ? 'emergency_request' : 'request_submitted', { user_id: pm.id }, emergency ? `EMERGENCY ${num}` : `New request ${num}`, msg, { type: 'vehicleRequest', id: num }));
       global.ActivityLogService.log('Vehicle Requests', 'Create', `${name} requested ${num}: ${cat.name} on ${form.date} ${form.time}, ${from} → ${to}`, 'vehicleRequest', num, []);
     });
     return { ok: true, request: created };
   }
 
-  // Pending → cancelled. Approved → cancelled with its trip, exactly as the admin's "The requester asked to cancel"
-  // (pages/vehicle-requests/vehicle-requests.js, the detail's Cancel request). A trip on the road or done cannot be cancelled here.
+  // v1.1: the spec 5 table (RequestService.cancelRequest). Pending: cancelled at once. Approved, not started: its stops leave
+  // the trip and a trip left with nothing is cancelled. In progress: the trip carries on, the driver gets an urgent "skip".
+  // The requester or a head of the request's department may cancel.
   function cancelRequest(requestId, reason) {
     const r = S().getById('vehicleRequests', requestId);
     const u = me();
-    if (!r || !u || r.requester_id !== u.id) return fail('This request was not found.', 'form');
-    if (!['Pending', 'Approved'].includes(r.status)) return fail(`This request is already ${r.status.toLowerCase()}.`, 'form');
-    const why = norm(reason);
-    if (!why) return fail('Choose a reason.', 'reason');
-    const linkedJob = r.linked_job_id ? S().getById('jobs', r.linked_job_id) : null;
-    if (linkedJob && ['On Trip', 'Completed'].includes(linkedJob.status)) return fail(`The trip is ${linkedJob.status === 'On Trip' ? 'already on the road' : 'already done'}. Call the driver or a production manager.`, 'form');
-    const name = nameOf(u);
-    const tripNo = linkedJob ? (linkedJob.trip_number || linkedJob.job_number) : '';
-    S().batch(() => {
-      S().update('vehicleRequests', r.id, { status: 'Cancelled', cancel_reason: why });
-      if (linkedJob && !['Completed', 'Cancelled', 'On Trip'].includes(linkedJob.status)) {
-        S().update('jobs', linkedJob.id, { status: 'Cancelled', cancel_reason: `Request cancelled: ${why}` });
-        S().create('jobStatusLogs', { job_id: linkedJob.id, time: stamp(), event: `Cancelled because request ${r.request_number} was cancelled: ${why}` }, 'JSL');
-        global.OpsService.notifyEvent('trip_cancelled', { driver_id: linkedJob.driver_id }, `${tripNo} cancelled`, `${tripNo} is cancelled: ${why}`, { type: 'job', id: linkedJob.id });
-      }
-      global.ActivityLogService.log('Vehicle Requests', 'Cancel', `Cancelled ${r.request_number}: ${why}`, 'vehicleRequest', r.id, []);
-      global.NotificationService.notify('Vehicle request cancelled', `${r.request_number} cancelled by ${name}: ${why}${tripNo ? `. Trip ${tripNo} is cancelled and the driver is told.` : ''}`, 'vehicleRequest', r.id);
-      approversFor(u.id).forEach(pm => global.OpsService.notifyEvent('request_cancelled', { user_id: pm.id }, `${r.request_number} cancelled`, `${name} cancelled ${r.request_number}: ${why}${tripNo ? ` (trip ${tripNo} cancelled)` : ''}.`, { type: 'vehicleRequest', id: r.id }));
-    });
-    return { ok: true, request: S().getById('vehicleRequests', r.id), tripCancelled: !!(linkedJob && linkedJob.status !== 'Cancelled') };
+    if (!r || !u) return fail('This request was not found.', 'form');
+    const actor = RS().actorUser(u.id);
+    if (!RS().actsForRequester(actor, r)) return fail('This request was not found.', 'form');
+    if (!norm(reason)) return fail('Choose a reason.', 'reason');
+    const res = RS().cancelRequest(r.id, reason, actor);
+    if (!res.ok) return { ...res, field: res.field || 'form' };
+    return { ok: true, request: res.request, tripCancelled: res.tripsCancelled.length > 0, mode: res.mode };
   }
 
 // ================================================================== S03 Driver I: today, trips, runs and trip sheets
@@ -634,13 +630,13 @@
     };
   }
 
-  function pointDone(p) { return p.kind === 'task' ? !!(p.completed_at || p.status === 'Completed') : !!(p.reached_at || p.status === 'Reached'); }
+  function pointDone(p) { return p.kind === 'task' ? !!(p.completed_at || p.status === 'Completed' || p.status === 'Cancelled') : !!(p.reached_at || p.status === 'Reached'); }
   function isDeliveryTask(t) { return /deliver/i.test(`${t.instructions || ''} ${t.description || ''}`); }
 
   function tripPoints(job) {
     return [
       ...S().peek('jobPickupPoints').filter(p => p.job_id === job.id).map(p => ({ ...p, kind: 'pickup', label: p.instructions || 'Pick-up' })),
-      ...S().peek('jobTasks').filter(t => t.job_id === job.id).map(t => ({ ...t, kind: 'task', label: t.description || t.instructions || 'Task' }))
+      ...S().peek('jobTasks').filter(t => t.job_id === job.id && !t.trip_point).map(t => ({ ...t, kind: 'task', label: t.status === 'Cancelled' ? `Cancelled by the requester: ${t.description || t.instructions || 'Task'}` : (t.description || t.instructions || 'Task') }))
     ].sort((a, b) => Number(a.sequence) - Number(b.sequence)).map(p => ({ ...p, name: S().getLocationName(p.location_id), maps: mapsHref(locOf(p.location_id)), done: pointDone(p) }));
   }
 
@@ -879,6 +875,7 @@
 
   // ---------------------------------------------------------------- Trip sheets (D04)
   function notifyRequester(job, eventKey, title, message) {
+    if (RS()) { const sent = RS().notifyTripRequesters(job, eventKey, title, message, { type: 'job', id: job.id }); return sent.length ? sent[0] : null; }
     if (!job.vehicle_request_id) return null;
     const req = S().getById('vehicleRequests', job.vehicle_request_id);
     if (!req || !req.requester_id) return null;
@@ -901,6 +898,7 @@
     S().batch(() => {
       S().update('jobs', job.id, { status: 'On Trip', actual_start: `${at.date}T${at.time}` });
       tripLog(job.id, 'Driver tapped Start', at);
+      if (RS()) RS().onTripStarted(job.id, { at: at.stamp });
       notifyRequester(job, 'trip_started', `${tno} has started`, `${c.name} is on the way${veh ? ` in ${veh.registration_number} (${veh.make} ${veh.model})` : ''}: ${S().getLocationName(job.start_location_id)} → ${S().getLocationName(job.end_location_id)}.`);
       LOG('Trip Sheet', 'Start', `${tno} started by the driver at ${at.time}`, 'job', job.id, []);
     });
@@ -981,13 +979,19 @@
     let pi = null;
     if (input && input.pod) { pi = podInput(input.pod); if (pi.error) return pi.error; }
     else if (isGoods && isDeliveryTask(t) && !hasPod) return { ...fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod'), needsPod: true };
+    const outcome = (input && input.outcome) || 'done';
+    if (input && input.outcome) {
+      if (!RS().OUTCOMES[outcome]) return fail('Choose Done, Partly done or Not done.', 'outcome');
+      if (outcome !== 'done' && norm(input.remark).length < 3) return fail('Say what was not done, for example "9 of 10 items; the cutter is out of stock".', 'remark');
+    }
     const at = atOf(opts);
     const loc = S().getLocationName(t.location_id);
     const label = t.description || t.instructions || 'Task';
     S().batch(() => {
       if (pi) writePod(S().getById('jobs', r.job.id), pi, at, t.id);
       S().update('jobTasks', t.id, { reached_at: at.time, completed_at: at.time, status: 'Completed' });
-      tripLog(r.job.id, `Driver tapped Job Done: ${label} at ${loc}`, at);
+      if (RS()) RS().applyTaskOutcome(t.id, { outcome, remark: input && input.remark, photo: input && input.photo }, at, c.name);
+      tripLog(r.job.id, `Driver tapped Job Done: ${label} at ${loc}${outcome !== 'done' ? ` (${RS().OUTCOMES[outcome].toLowerCase()}: ${norm(input.remark)})` : ''}`, at);
       LOG('Trip Sheet', 'Progress', `${tripNo(r.job)}: driver finished "${label}" at ${loc} at ${at.time}`, 'job', r.job.id, []);
     });
     return { ok: true, task: S().getById('jobTasks', t.id), name: loc, label, time: at.time };
@@ -1032,6 +1036,8 @@
       if (pi) writePod(job, pi, at, null);
       S().update('jobs', job.id, { status: 'Completed', actual_end: `${at.date}T${at.time}` });
       tripLog(job.id, 'Driver tapped Job Done; trip completed', at);
+      // v1.1: the trip's end point gets the outcome given at Finish (default Done); request stops never tapped are Not done.
+      if (RS()) RS().onTripFinished(job.id, input && input.outcome ? { outcome: input.outcome, remark: input.remark } : null, { at: at.stamp });
       notifyRequester(job, 'trip_completed', `${tno} completed`, `${tno} is completed at ${at.time}: ${S().getLocationName(job.end_location_id)}. ${dot(`Driver ${c.name}`)}`);
       LOG('Trip Sheet', 'Complete', `${tno} completed by the driver at ${at.time}${left.length ? ` (${left.length} stop(s) not tapped)` : ''}`, 'job', job.id, []);
     });
@@ -1638,7 +1644,7 @@
           assignment_history: history, overrides: { ...(run.overrides || {}), driver: true } });
       });
       const job = S().create('jobs', {
-        trip_type_id: category.id, vehicle_class: category.classification, priority: form.priority === 'Emergency' ? 'Emergency' : 'Normal',
+        trip_type_id: category.id, vehicle_class: category.classification, priority: form.priority === 'Emergency' ? 'Emergency' : (['Fixed', 'Flexible'].includes(form.priority) ? form.priority : (category.default_priority || 'Fixed')),
         source_type: 'Direct Job', vehicle_request_id: null, repeat_series_id: null, date: form.trip_date,
         planned_start: dates.start, expected_end: dates.end, vehicle_id: form.vehicle_id, driver_id: form.driver_id,
         passenger_count: goods ? 0 : Number(form.passenger_count || 1), passenger_name: goods ? '' : norm(form.passenger_name),
@@ -1647,7 +1653,10 @@
         start_location_id: form.start_location_id, end_location_id: form.end_location_id, destination_action: form.destination_action,
         return_location_id: form.destination_action === 'Return to Base' ? form.return_location_id : null, instructions: norm(form.instructions),
         attachment: form.attachment || '', status: 'Assigned', job_number: number, trip_number: number,
-        revised_end: null, actual_start: null, actual_end: null, created_by: actor, cancel_reason: ''
+        revised_end: null, actual_start: null, actual_end: null, created_by: actor, cancel_reason: '',
+        // v1.1: a trip made directly by a planner belongs to General (company) until a department is chosen (R8 form)
+        department_id: (S().peek('departments').find(d => d.is_system) || {}).id || null, vehicle_mode: 'company',
+        vehicle_type_id: (S().getById('vehicles', form.vehicle_id) || {}).vehicle_type_id || null
       }, 'JOB');
       tripLog(job.id, `Trip Assigned by ${actor} (${driverName})`, at);
       (form.stops || []).forEach((s, index) => {
@@ -1758,7 +1767,7 @@
     return S().batch(() => {
       const job = S().create('jobs', {
         job_number: number, trip_number: number, trip_type_id: request.trip_type_id, vehicle_class: classification,
-        priority: category?.default_priority || 'Normal', source_type: 'Vehicle Request', vehicle_request_id: request.id,
+        priority: request.priority || category?.default_priority || 'Fixed', source_type: 'Vehicle Request', vehicle_request_id: request.id,
         date: start.slice(0, 10), planned_start: start, expected_end: end, revised_end: null, actual_start: null, actual_end: null,
         vehicle_id: vehicleId, driver_id: driverId, passenger_count: classification === 'Goods' ? 0 : Number(form.passengers || 1),
         goods_items: request.goods_items || [], total_weight_kg: pmWeight(request.goods_items),
@@ -1767,8 +1776,10 @@
         instructions: request.instructions || request.purpose || '', attachment: '', status: 'Assigned', created_by: actor, cancel_reason: ''
       }, 'JOB');
       tripLog(job.id, `Trip created & assigned via Vehicle Request ${request.request_number} approval by ${actor}`, at);
-      const reviewed = S().update('vehicleRequests', request.id, { status: 'Approved', reviewed_by: actor, reviewed_at: at.stamp,
+      S().update('vehicleRequests', request.id, { status: 'Approved', reviewed_by: actor, reviewed_at: at.stamp,
         approval_remarks: norm(form.remarks), linked_job_id: job.id });
+      if (RS()) RS().attachLegacyApproval(request.id, job.id, { name: actor }, { at: at.stamp });
+      const reviewed = S().getById('vehicleRequests', request.id);
       global.NotificationService.notify('Vehicle request approved', `${request.request_number} approved by ${actor}. Linked trip ${number} created.`, 'vehicleRequest', request.id);
       global.NotificationService.notify('Trip Assigned', `${number} assigned to ${driver.full_name}.`, 'job', job.id);
       O().notifyEvent('request_approved', { user_id: request.requester_id }, `Request ${request.request_number} approved`,
@@ -1791,7 +1802,8 @@
     const { request } = result;
     const actor = pmActor();
     return S().batch(() => {
-      const reviewed = S().update('vehicleRequests', request.id, { status: 'Rejected', rejection_reason: why, reviewed_by: actor, reviewed_at: atOf(opts).stamp });
+      const reviewed = S().update('vehicleRequests', request.id, { status: 'Rejected', rejection_reason: why, reviewed_by: actor, reviewed_at: atOf(opts).stamp, closed_at: atOf(opts).stamp });
+      if (RS()) RS().addRequestEvent(request.id, 'Rejected', `Rejected by ${actor}: ${why}`, actor, { at: atOf(opts).stamp });
       global.NotificationService.notify('Vehicle request rejected', `${request.request_number} was rejected by ${actor}: ${why}`, 'vehicleRequest', request.id);
       O().notifyEvent('request_rejected', { user_id: request.requester_id }, `Request ${request.request_number} rejected`, why, { type: 'vehicleRequest', id: request.id });
       LOG('Vehicle Requests', 'Reject', `Rejected ${request.request_number}: ${why}`, 'vehicleRequest', request.id, [{ field: 'Status', previous: 'Pending', updated: 'Rejected' }]);

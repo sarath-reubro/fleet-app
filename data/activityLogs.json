@@ -42,5 +42,60 @@
     "related_type": "leave",
     "related_id": "LV-002",
     "changes": []
+  },
+  {
+    "id": "ACT-005",
+    "time": "2026-12-03T09:20:00",
+    "admin_name": "Jayesh M.",
+    "module": "Vehicle Requests",
+    "action": "Approve",
+    "description": "Approved REQ-0032 and planned TRP-1040 (Joshy, DXB 10005)",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0032",
+    "changes": []
+  },
+  {
+    "id": "ACT-006",
+    "time": "2026-12-03T09:30:00",
+    "admin_name": "Jayesh M.",
+    "module": "Vehicle Requests",
+    "action": "Approve",
+    "description": "Approved REQ-0035 with an outside 10-ton truck (TRP-1041), arranged by Jayesh M.",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0035",
+    "changes": []
+  },
+  {
+    "id": "ACT-007",
+    "time": "2026-12-03T09:40:00",
+    "admin_name": "Jayesh M.",
+    "module": "Vehicle Requests",
+    "action": "Approve",
+    "description": "Approved REQ-0036 with an outside taxi (TRP-1042), arranged by Ramesh Pillai (Logistics)",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0036",
+    "changes": []
+  },
+  {
+    "id": "ACT-008",
+    "time": "2026-12-03T09:45:00",
+    "admin_name": "Jayesh M.",
+    "module": "Vehicle Requests",
+    "action": "Approve",
+    "description": "Combined REQ-0033 and REQ-0034 into TRP-1043 (Joshy, DXB 10005)",
+    "related_type": "vehicleRequest",
+    "related_id": "REQ-0033",
+    "changes": []
+  },
+  {
+    "id": "ACT-009",
+    "time": "2026-12-03T10:15:00",
+    "admin_name": "Jayesh M.",
+    "module": "Outside Vehicles",
+    "action": "Update",
+    "description": "Booked OUT-002 for TRP-1041: Gulf Heavy Transport LLC, DXB 45821",
+    "related_type": "outsideBooking",
+    "related_id": "OUT-002",
+    "changes": []
   }
 ]

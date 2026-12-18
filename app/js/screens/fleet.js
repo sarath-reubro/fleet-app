@@ -9,7 +9,7 @@
   const A = () => global.App;
   const P = () => global.PMScreens;
   const esc = value => U().esc(value);
-  const fleetRoles = ['Production Manager', 'Management'];
+  const fleetRoles = ['Production Manager', 'Management', 'Department Head']; // v1.1: heads see the board read-only (spec 3)
   const selections = new Map();
   const chartPath = '#/fleet/chart';
 
@@ -86,7 +86,7 @@
   }
 
   function vehicles(ctx) {
-    const readOnly = ctx.role === 'Management';
+    const readOnly = ctx.role === 'Management' || ctx.role === 'Department Head';
     const list = S().peek('vehicles').filter(v => !['Retired', 'Inactive'].includes(v.status));
     const rows = [];
     const content = list.map(v => {
@@ -116,7 +116,7 @@
   }
 
   function drivers(ctx) {
-    const readOnly = ctx.role === 'Management';
+    const readOnly = ctx.role === 'Management' || ctx.role === 'Department Head';
     const rows = [];
     const list = S().getAllDriversWithUsers().filter(d => d.account_status === 'Active');
     const content = list.map(d => {
@@ -221,7 +221,7 @@
     return `<div class="screen-pad pm-screen">
       ${ctx.role !== 'Driver' ? fleetTabs('chart') : ''}
       ${P().dayPicker(date, chartPath)}
-      ${ctx.role === 'Management' ? '' : `<div class="pm-grid">
+      ${['Management', 'Department Head'].includes(ctx.role) ? '' : `<div class="pm-grid">
         ${U().btnPrimary('Print / PDF', { icon: 'printer', attrs: { 'data-pm-chart-print': true } })}
         <a class="btn btn-secondary" href="https://wa.me/?text=${encodeURIComponent(chartShare(chart))}" target="_blank" rel="noopener" data-pm-chart-share>${U().icon('whatsapp')}<span>Share</span></a>
       </div>`}

@@ -4,7 +4,8 @@
     "name": "Employee Transport",
     "code": "EMPLOYEE_TRANS",
     "classification": "Passenger",
-    "default_priority": "Normal",
+    "default_priority": "Fixed",
+    "is_emergency": false,
     "extra_fields": [
       "passenger_details",
       "route"
@@ -17,7 +18,8 @@
     "name": "Hospital Drop",
     "code": "HOSPITAL_DROP",
     "classification": "Passenger",
-    "default_priority": "Normal",
+    "default_priority": "Fixed",
+    "is_emergency": false,
     "extra_fields": [
       "passenger_details",
       "hospital_details"
@@ -30,7 +32,8 @@
     "name": "Hospital Pick-up",
     "code": "HOSPITAL_PICK_",
     "classification": "Passenger",
-    "default_priority": "Normal",
+    "default_priority": "Fixed",
+    "is_emergency": false,
     "extra_fields": [
       "passenger_details",
       "hospital_details"
@@ -44,6 +47,7 @@
     "code": "EMERGENCY_HOSP",
     "classification": "Passenger",
     "default_priority": "Emergency",
+    "is_emergency": true,
     "extra_fields": [
       "passenger_details",
       "hospital_details"
@@ -56,7 +60,8 @@
     "name": "Airport Drop",
     "code": "AIRPORT_DROP",
     "classification": "Passenger",
-    "default_priority": "Normal",
+    "default_priority": "Fixed",
+    "is_emergency": false,
     "extra_fields": [
       "passenger_details",
       "flight_details"
@@ -69,7 +74,8 @@
     "name": "Airport Pick-up",
     "code": "AIRPORT_PICK_U",
     "classification": "Passenger",
-    "default_priority": "Normal",
+    "default_priority": "Fixed",
+    "is_emergency": false,
     "extra_fields": [
       "passenger_details",
       "flight_details"
@@ -82,7 +88,8 @@
     "name": "Local Purchase",
     "code": "LOCAL_PURCHASE",
     "classification": "Goods",
-    "default_priority": "Normal",
+    "default_priority": "Flexible",
+    "is_emergency": false,
     "extra_fields": [
       "material_details",
       "quantity_details"
@@ -95,7 +102,8 @@
     "name": "Steel Delivery",
     "code": "STEEL_DELIVERY",
     "classification": "Goods",
-    "default_priority": "Normal",
+    "default_priority": "Flexible",
+    "is_emergency": false,
     "extra_fields": [
       "material_details",
       "quantity_details"
@@ -108,7 +116,8 @@
     "name": "Steel Collection",
     "code": "STEEL_COLLECTI",
     "classification": "Goods",
-    "default_priority": "Normal",
+    "default_priority": "Flexible",
+    "is_emergency": false,
     "extra_fields": [
       "material_details",
       "quantity_details"
@@ -121,7 +130,8 @@
     "name": "Office Duty",
     "code": "OFFICE_DUTY",
     "classification": "Passenger",
-    "default_priority": "Normal",
+    "default_priority": "Fixed",
+    "is_emergency": false,
     "extra_fields": [
       "passenger_details"
     ],

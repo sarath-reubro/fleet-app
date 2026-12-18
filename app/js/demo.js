@@ -12,13 +12,14 @@
     document.getElementById('phone-' + slot).contentWindow.postMessage({ demo: action, userId }, origin);
   }
 
-  const roles = ['Driver', 'Employee', 'Production Manager', 'Management'];
+  // v1.1: employees have no app login (app_access false); the department heads log in instead.
+  const roles = ['Department Head', 'Driver', 'Production Manager', 'Management'];
   for (const picker of pickers) {
     picker.add(new Option('Choose persona', ''));
     for (const role of roles) {
       const group = document.createElement('optgroup');
       group.label = role;
-      const users = global.FDMS_SEED_DATA.users.filter(u => u.status === 'Active' && u.role === role);
+      const users = global.FDMS_SEED_DATA.users.filter(u => u.status === 'Active' && u.role === role && u.app_access !== false);
       users.sort((a, b) => a.first_name.localeCompare(b.first_name) || a.last_name.localeCompare(b.last_name));
       for (const user of users) group.append(new Option([user.first_name, user.last_name].filter(Boolean).join(' '), user.id));
       picker.append(group);

@@ -4,10 +4,10 @@
   // The app's stand-in for the admin's AuthService (bible Part 2.4).
   // Loaded BEFORE activity-log-service.js and ops-service.js, so that every log line and release written
   // from the phone names the app user ("Anil (app)"), never the admin.
-  // The app session lives in sessionStorage under fdms_app_session:<slot> (slot from ?slot=, default "main"),
-  // so two phones in one tab (demo.html) can be different people. It never touches the admin's fdms_demo_session.
+  // The app session lives in sessionStorage under fdms11_app_session:<slot> (slot from ?slot=, default "main"),
+  // so two phones in one tab (demo.html) can be different people. It never touches the admin's fdms11_demo_session.
 
-  const PREFIX = 'fdms_app_session:';
+  const PREFIX = 'fdms11_app_session:';
   const slotRaw = new URLSearchParams(global.location.search).get('slot') || 'main';
   const SLOT = slotRaw.replace(/[^A-Za-z0-9_-]/g, '') || 'main';
   const KEY = PREFIX + SLOT;

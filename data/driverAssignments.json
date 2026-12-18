@@ -128,5 +128,24 @@
     "covers_driver_id": "DRV-005",
     "remarks": "Cover for Joshy (annual leave)",
     "_created_seq": 1700000000010
+  },
+  {
+    "id": "DA-008",
+    "timetable_id": "TT-006",
+    "driver_id": "DRV-002",
+    "from_date": "2026-11-01",
+    "to_date": "2027-03-31",
+    "assignment_days_mode": "Selected days",
+    "weekdays": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "status": "Published",
+    "assignment_type": "Regular",
+    "remarks": "Midday HiAce run before the evening bus (Monday to Friday)",
+    "_created_seq": 1700000000085
   }
 ]

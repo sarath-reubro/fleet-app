@@ -11,13 +11,14 @@
   // Part 4 personas, in the order the demo uses them. Every note on screen is computed from the live data.
   const PERSONAS = [
     { group: 'Drivers', ids: ['USR-125', 'USR-126', 'USR-123', 'USR-122', 'USR-124'] },
-    { group: 'Employees', ids: ['USR-001', 'USR-108'] },
+    // v1.1: employees no longer log in; the department heads do (Shaji and Liju share Store).
+    { group: 'Department heads', ids: ['USR-128', 'USR-129', 'USR-130', 'USR-136', 'USR-131', 'USR-132', 'USR-134'] },
     { group: 'Production managers', ids: ['USR-119', 'USR-118'] },
     { group: 'Management', ids: ['USR-120'] }
   ];
   const PERSONA_IDS = PERSONAS.flatMap(g => g.ids);
-  const FOLDABLE_KEY = 'fdms_app_foldable:' + global.AppAuth.slot;
-  const COLLAPSE_KEY = 'fdms_app_presenter_collapsed';
+  const FOLDABLE_KEY = 'fdms11_app_foldable:' + global.AppAuth.slot;
+  const COLLAPSE_KEY = 'fdms11_app_presenter_collapsed';
 
   let el = null; let scrim = null; let armedReset = null; let lastPush = null;
 
@@ -36,9 +37,9 @@
 
   function note(u) {
     if (u.role === 'Driver') return driverNote(u);
-    if (u.role === 'Employee') {
-      const mine = pendingRequests().filter(r => r.requester_id === u.id).map(r => r.request_number || r.id);
-      return `${u.designation || 'Employee'}${mine.length ? ' · ' + mine.join(', ') + ' pending' : ''}`;
+    if (u.role === 'Department Head') {
+      const mine = pendingRequests().filter(r => r.department_id && r.department_id === u.department_id).map(r => r.request_number || r.id);
+      return `${u.designation || 'Department head'}${mine.length ? ' · ' + mine.join(', ') + ' pending' : ''}`;
     }
     if (u.role === 'Production Manager') {
       const toApprove = pendingRequests().filter(r => r.requester_id !== u.id).length;
@@ -57,7 +58,7 @@
 
   function skeleton() {
     return `<div class="pp-head">
-        <div class="pp-title">Presenter<small>Demo controls · not part of the app</small></div>
+        <div class="pp-title">Presenter <span class="pp-version" data-proto-version title="Prototype v1.1 (seed 3.2.0), after the 15 Dec client review">v1.1</span><small>Demo controls · not part of the app</small></div>
         <div style="display:flex;gap:6px">
           <button type="button" class="pp-iconbtn pp-collapse" data-pp="collapse" title="Collapse or expand the panel" aria-label="Collapse panel"><i class="bi bi-layout-sidebar-inset-reverse"></i></button>
           <button type="button" class="pp-iconbtn pp-close" data-pp="close" aria-label="Close panel"><i class="bi bi-x-lg"></i></button>
@@ -163,7 +164,7 @@
   function clearAfterReset() {
     if (global.AppOffline) global.AppOffline.discard();
     global.AppAuth.clearAll();
-    Object.keys(global.sessionStorage).filter(k => k.startsWith('fdms_app_seen:') || k.startsWith('fdms_app_otp:')).forEach(k => global.sessionStorage.removeItem(k));
+    Object.keys(global.sessionStorage).filter(k => k.startsWith('fdms11_app_seen:') || k.startsWith('fdms11_app_otp:')).forEach(k => global.sessionStorage.removeItem(k));
     U().closeAllSheets();
     document.querySelectorAll('.push, .emergency').forEach(node => node.remove());
     global.App.go('#/login', { replace: true });

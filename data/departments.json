@@ -1,0 +1,74 @@
+[
+  {
+    "id": "DEP-00",
+    "name": "General (company)",
+    "status": "Active",
+    "is_system": true,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": "Built in. Only the requesting department of a trip or request; never offered for people."
+  },
+  {
+    "id": "DEP-01",
+    "name": "Accounts",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  },
+  {
+    "id": "DEP-02",
+    "name": "Logistics",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  },
+  {
+    "id": "DEP-03",
+    "name": "Procurement",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  },
+  {
+    "id": "DEP-04",
+    "name": "IT",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  },
+  {
+    "id": "DEP-05",
+    "name": "Design",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  },
+  {
+    "id": "DEP-06",
+    "name": "Electrical Engineering",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  },
+  {
+    "id": "DEP-07",
+    "name": "Production",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  },
+  {
+    "id": "DEP-08",
+    "name": "Store",
+    "status": "Active",
+    "is_system": false,
+    "created_at": "2026-12-17T09:00:00",
+    "notes": ""
+  }
+]

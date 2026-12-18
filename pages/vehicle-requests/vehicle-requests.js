@@ -144,7 +144,7 @@
         trip_number: tripNum,
         trip_type_id: req.trip_type_id,
         vehicle_class: vClass,
-        priority: cat ? (cat.default_priority || 'Normal') : 'Normal',
+        priority: req.priority || (cat ? (cat.default_priority || 'Fixed') : 'Fixed'),
         source_type: 'Vehicle Request',
         vehicle_request_id: req.id,
         date: sDt.slice(0, 10),
@@ -185,6 +185,8 @@
         approval_remarks: remarks || 'Approved by Admin',
         linked_job_id: createdTrip.id
       });
+      // v1.1: the request's stop joins the trip, the trip gets department / priority / vehicle mode, the timeline records it
+      if (global.RequestService) global.RequestService.attachLegacyApproval(req.id, createdTrip.id, { name: adminName });
 
       const drvName = global.StorageService.getDriverWithUser(did)?.full_name || '';
       global.NotificationService.notify('Vehicle request approved', `${req.request_number} approved by ${adminName}. Linked trip ${tripNum} created.`, 'vehicleRequest', req.id);
@@ -465,13 +467,9 @@
           title: `Cancel ${r.request_number}?`, message: `The requester asked to cancel${linkedJob && !['Completed', 'Cancelled', 'On Trip'].includes(linkedJob.status) ? '; the linked trip ' + tripNo + ' is cancelled too and the driver is told' : ''}.`,
           confirmLabel: 'Cancel request', confirmClass: 'btn-danger', requireReason: true,
           onConfirm: reason => {
-            global.StorageService.update('vehicleRequests', r.id, { status: 'Cancelled', cancel_reason: reason });
-            if (linkedJob && !['Completed', 'Cancelled', 'On Trip'].includes(linkedJob.status)) {
-              global.StorageService.update('jobs', linkedJob.id, { status: 'Cancelled', cancel_reason: `Request cancelled: ${reason}` });
-              global.StorageService.create('jobStatusLogs', { job_id: linkedJob.id, time: global.StorageService.nowTimestamp(), event: `Cancelled because request ${r.request_number} was cancelled: ${reason}` }, 'JSL');
-              global.OpsService.notifyEvent('trip_cancelled', { driver_id: linkedJob.driver_id }, `${tripNo} cancelled`, `${tripNo} is cancelled: ${reason}`);
-            }
-            global.ActivityLogService.log('Vehicle Requests', 'Cancel', `Cancelled ${r.request_number}: ${reason}`, 'vehicleRequest', r.id, []);
+            // v1.1: the spec 5 cancel table (services/request-service.js)
+            const res = global.RequestService.cancelRequest(r.id, `The requester asked to cancel: ${reason}`, global.RequestService.actorAdmin());
+            if (!res.ok) { global.UI.toast(res.error, 'danger'); return; }
             global.AppUI.refreshTopbarBadges();
             global.UI.toast('Request cancelled.');
             renderDetail();

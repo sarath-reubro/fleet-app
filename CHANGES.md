@@ -208,3 +208,40 @@ The mobile app prototype lives in `app/` and shares this panel's browser data (`
 - `components/header/header.js` also disables Prototype tools → Reset on its first click, so a double click opens one confirmation.
 - The demo page, app home-screen assets, demo script and deployment guide ship with the combined admin and app prototype.
 - Phone approvals leave optional remarks empty unless the PM entered one. This keeps the actual PM reviewer and any typed remark in the shared fields.
+
+## Version 1.1 (change rollout, Dec 2026)
+
+v1.1 is a separate prototype built beside the frozen v1.0 (`FDMS_Admin_Panel_Prototype_Final`, commit `6c21c62`). It follows `Internal/Change Specification v1.1 (Final).md`, session by session, as in `Internal/Change Rollout Bible.md`. Its browser data uses its own keys (`fdms11_…`), so v1.0 and v1.1 can run on the same origin without touching each other's data or logins. The admin login and the app's presenter panel carry a "v1.1" tag.
+
+### R1 (17–18 Dec 2026): data model 3.2, seed 3.2.0, shared rules
+The data and the rules change here. The screens stay the v1.0 screens, kept working; the new screens come in R7 (web panel) and R8 (app).
+- **Seed 3.2.0** (`Deliverables/.build-prototype-seed-v1.1.js`, data model 3.2):
+  - departments with the built-in General (company);
+  - nine department heads (USR-128..136), who log in to the app;
+  - employees as records without a login (`email` null, `app_access` false);
+  - vehicle types, including outside-only ones;
+  - one task entity for requests and trips (`jobTasks`), with priorities Emergency / Fixed / Flexible;
+  - the request timeline, outside bookings, driver change requests, breaks, vehicle custody, bring-back requests and GPS pings;
+  - expected passengers on a run without names;
+  - the nine demo stories set at 10:30.
+
+  The ids and how to play each story are in `DEMO_DATA_v3.2.md`.
+- **Shared rules:** the new `services/request-service.js` (`RequestService`) is used by the panel and the app:
+  - requests by department: create, edit (Change requested), cancel by state, Request again;
+  - planning: new trip or combined, add to a trip, outside vehicle (planner-picked or the head's own), keep the plan or plan again, Can go with, Suggest order, the driver's day;
+  - Job Done outcomes and request closing;
+  - the driver's change at the site, with escalation after 10 minutes;
+  - breaks, custody and "bring it back";
+  - outside bookings;
+  - location helpers.
+
+  The actions, as endpoint ideas for the API, are in `app/DATA_CONTRACT.md`, "v1.1 shared rules", and every collection and field is in its "Collections and fields".
+- **Changed services:** `ops-service.js` (On break status, breaks out of production hours, outside trips are not duties, the "employees on no run" switch, expected passengers), `field-service.js` (Department Head in, Employee out; Start, Job Done with an outcome and Finish close requests; cancel by the spec 5 table), `storage-service.js` (new collections and settings; new ids keep the collection's width), `trip-sheet-service.js` (expected passengers on runs).
+- **Old screens kept working:**
+  - Department Head tabs Home / Requests / Fleet (view only) / Me, on the v1.0 requester screens until R8;
+  - the presenter panel and `app/demo.html` list heads instead of employees;
+  - priorities Fixed / Flexible / Emergency in the trip forms and categories (v1.0 "Normal" reads as Fixed);
+  - Settings → Roles shows the four app roles in the spec 3 rows;
+  - the user form makes email optional for employees and writes `department_id` and `app_access`;
+  - the admin's approve, cancel and on-behalf driver actions call the shared rules.
+- **Checks:** `.app-verify-v1.1/rules/run-all.mjs` (data and rule scripts). The v1.0 flows are copied in `.app-verify-v1.1/flows`, adapted to seed 3.2.0. Four that log in as an employee passenger are kept for R8.

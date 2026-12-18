@@ -3,7 +3,7 @@
 
   // Offline mode, simulated (bible S04 item 7). The presenter's Offline switch (or the drawer on a phone) takes this phone
   // "off the network":
-  //   - driver actions still work on the phone, but they go to an outbox, localStorage['fdms_app_outbox:<slot>'], with the
+  //   - driver actions still work on the phone, but they go to an outbox, localStorage['fdms11_app_outbox:<slot>'], with the
   //     time of the tap; the shared demo data is NOT written, so the admin panel doesn't see them yet;
   //   - the phone shows them at once: StorageService runs in "shadow" mode (writes stay in this tab's memory) and every fresh
   //     load re-applies the outbox on top of the shared data;
@@ -17,8 +17,8 @@
   const esc = (v) => global.UI.esc(v);
 
   const SLOT = (global.AppAuth && global.AppAuth.slot) || 'main';
-  const OUTBOX_KEY = 'fdms_app_outbox:' + SLOT;
-  const FLAG_KEY = 'fdms_app_offline:' + SLOT;
+  const OUTBOX_KEY = 'fdms11_app_outbox:' + SLOT;
+  const FLAG_KEY = 'fdms11_app_offline:' + SLOT;
 
   // FieldService writes that go to the outbox, with the position of their opts argument ({at}); -1: no time (read receipts).
   const QUEUED = {

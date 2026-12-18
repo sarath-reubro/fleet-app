@@ -1,8 +1,8 @@
 (function (global) {
   'use strict';
 
-  const SESSION_KEY = 'fdms_demo_session';
-  const OTP_KEY = 'fdms_demo_otp_challenge';
+  const SESSION_KEY = 'fdms11_demo_session';
+  const OTP_KEY = 'fdms11_demo_otp_challenge';
 
   function getSession() {
     const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);

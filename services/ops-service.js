@@ -28,6 +28,15 @@
 
   function overlap(a1, a2, b1, b2) { return Math.max(0, Math.min(a2, b2) - Math.max(a1, b1)); }
 
+  // v1.1: a run's passenger count is its names when it has them, else the timetable's expected number (spec 12).
+  function runPassengerCount(run) {
+    if (!run) return 0;
+    if (run.passenger_count > 0) return run.passenger_count;
+    if (run.expected_passengers !== undefined && run.expected_passengers !== null) return run.expected_passengers;
+    const tt = run.timetable_id ? S().peek('timetables').find(t => t.id === run.timetable_id) : null;
+    return tt && tt.expected_passengers ? tt.expected_passengers : 0;
+  }
+
   // ---------------- Duties ----------------
   function jobWindow(j, dateStr) {
     const sDate = (j.planned_start || '').slice(0, 10);
@@ -47,7 +56,7 @@
     const shift = S().daysBetween(dateStr, r.date) * 1440;
     return {
       kind: 'run', id: r.id, ref: r.run_number, title: r.name, date: r.date, driver_id: r.driver_id, vehicle_id: r.vehicle_id,
-      start: w.start + shift, end: w.end + shift, status: r.status, is_projected: !!r.is_projected, priority: 'Normal',
+      start: w.start + shift, end: w.end + shift, status: r.status, is_projected: !!r.is_projected, priority: 'Fixed',
       actual_start: r.actual_start, actual_end: r.actual_end, timetable_id: r.timetable_id, run: r
     };
   }
@@ -75,6 +84,7 @@
       });
       S().peek('jobs').forEach(j => {
         if (j.status === 'Cancelled' || !j.date || j.date < prev || j.date > next) return;
+        if (j.vehicle_mode === 'outside') return; // v1.1: outside vehicles are no duty of our drivers or vehicles
         const d = dutyFromJob(j, dateStr);
         if (d && d.end > 0 && d.start < 1440 * 2) out.push(d);
       });
@@ -144,6 +154,13 @@
         const endMin = driving.job && driving.job.revised_end ? (jobWindow({ ...driving.job, expected_end: driving.job.revised_end }, date) || driving).end : driving.end;
         return { code: 'driving', label: 'Driving', tone: 'info', until: hm(endMin), detail: `${driving.ref} · ${driving.title}`, duty: driving, next };
       }
+      const brk = date === S().getRefDate() ? currentBreakOf(driverId, now) : null;
+      if (brk) {
+        const veh = brk.vehicle_id ? S().peek('vehicles').find(v => v.id === brk.vehicle_id) : null;
+        const since = (brk.started_at || '').slice(11, 16);
+        return { code: 'break', label: 'On break', tone: 'warning', since, until: next ? hm(next.start) : null,
+          detail: `${brk.break_type} since ${since} at ${S().getLocationName(brk.location_id)}${veh ? `, with ${veh.registration_number} ${veh.model.replace(/\s*\(.*\)$/, '')}` : ''}${nextTxt ? `. ${nextTxt}` : ''}`, break: brk, next };
+      }
       const due = open.find(x => x.start <= now && x.end > now);
       if (due) {
         const late = now - due.start > (S().peekSettings().late_start_minutes || 15);
@@ -166,6 +183,23 @@
       const offUntil = [dutyLater, next ? next.start : null].filter(x => x !== null).sort((a, b) => a - b)[0];
       return { code: 'off_duty', label: 'Off duty', tone: 'secondary', until: offUntil !== undefined ? hm(offUntil) : null, detail: [win ? `Duty hours ${d.duty_start}–${d.duty_end}` : '', nextTxt].filter(Boolean).join('. '), next };
     });
+  }
+
+  // v1.1: the driver's open break at the demo clock (driverBreaks; spec 10).
+  function currentBreakOf(driverId, nowMin) {
+    const ref = S().getRefDate();
+    return S().peek('driverBreaks').find(b => b.driver_id === driverId && (b.started_at || '').slice(0, 10) === ref && tm((b.started_at || '').slice(11, 16)) <= nowMin
+      && (!b.ended_at ? b.status === 'On break' : tm(b.ended_at.slice(11, 16)) > nowMin)) || null;
+  }
+  // v1.1: break minutes of a driver on a date inside [from, to) minutes, capped at the demo clock for an open break.
+  function breakMinutesIn(driverId, dateStr, from, to) {
+    const ref = S().getRefDate();
+    const cap = dateStr === ref ? S().getNowMinutes() : 1440;
+    return S().peek('driverBreaks').filter(b => b.driver_id === driverId && (b.started_at || '').slice(0, 10) === dateStr).reduce((sum, b) => {
+      const s = tm(b.started_at.slice(11, 16));
+      const e = b.ended_at ? (b.ended_at.slice(0, 10) === dateStr ? tm(b.ended_at.slice(11, 16)) : 1440) : cap;
+      return sum + Math.max(0, Math.min(e, to) - Math.max(s, from));
+    }, 0);
   }
 
   function getVehicleStatusAt(vehicleId, dateStr, timeHHMM) {
@@ -234,7 +268,9 @@
       const oc = getDriverOnCallAt(d.id, date, start);
       if (oc) { tags.push('On call'); rank -= emergency ? 3 : 1; }
       if (vehicleId && (d.assigned_vehicle_ids || []).includes(vehicleId)) { tags.push('Usual vehicle'); rank -= 0.5; }
-      return { driver: d, ok: reasons.length === 0, reasons, tags, rank, needsRelease: partTime && within && !released };
+      const brk = date === S().getRefDate() ? currentBreakOf(d.id, S().getNowMinutes()) : null;
+      if (brk) { tags.push(`On break since ${(brk.started_at || '').slice(11, 16)}`); rank += 1; }
+      return { driver: d, ok: reasons.length === 0, reasons, tags, rank, needsRelease: partTime && within && !released, onBreak: !!brk };
     }).sort((a, b) => (b.ok - a.ok) || (a.rank - b.rank) || a.driver.full_name.localeCompare(b.driver.full_name));
   }
 
@@ -546,7 +582,7 @@
   function getDriverDaySummary(driverId, dateStr) {
     const d = S().peek('driverProfiles').find(x => x.id === driverId);
     const ref = S().getRefDate();
-    const res = { date: dateStr, driving: 0, inWindow: 0, overtime: 0, production: 0, available: 0, leave: false, weeklyOff: false, trips: 0 };
+    const res = { date: dateStr, driving: 0, inWindow: 0, overtime: 0, production: 0, available: 0, breaks: 0, leave: false, weeklyOff: false, trips: 0 };
     if (!d || dateStr > ref) return res;
     res.leave = !!S().hasDriverLeaveOnDate(driverId, dateStr);
     res.weeklyOff = S().isDriverWeeklyOff(driverId, dateStr);
@@ -563,19 +599,21 @@
       if (win && !res.leave && !res.weeklyOff) res.inWindow += overlap(s, e, win.start, win.end);
     });
     res.overtime = res.driving - res.inWindow;
+    res.breaks = breakMinutesIn(driverId, dateStr, 0, Math.min(1440, nowCap));
     if (win && !res.leave && !res.weeklyOff) {
       const winMins = Math.max(0, Math.min(win.end, nowCap) - win.start);
-      const free = Math.max(0, winMins - res.inWindow);
+      const breaksInWindow = breakMinutesIn(driverId, dateStr, win.start, Math.min(win.end, nowCap));
+      const free = Math.max(0, winMins - res.inWindow - breaksInWindow);
       if (S().isPartTime(d)) res.production = free; else res.available = free;
     }
     return res;
   }
 
   function getDriverRangeSummary(driverId, fromDate, toDate) {
-    const tot = { driving: 0, overtime: 0, production: 0, available: 0, trips: 0, leaveDays: 0, weeklyOffDays: 0, days: [] };
+    const tot = { driving: 0, overtime: 0, production: 0, available: 0, breaks: 0, trips: 0, leaveDays: 0, weeklyOffDays: 0, days: [] };
     V().eachDate(fromDate, toDate).forEach(d => {
       const s = getDriverDaySummary(driverId, d);
-      tot.driving += s.driving; tot.overtime += s.overtime; tot.production += s.production; tot.available += s.available; tot.trips += s.trips;
+      tot.driving += s.driving; tot.overtime += s.overtime; tot.production += s.production; tot.available += s.available; tot.breaks += s.breaks; tot.trips += s.trips;
       if (s.leave) tot.leaveDays++;
       if (s.weeklyOff) tot.weeklyOffDays++;
       tot.days.push(s);
@@ -630,6 +668,7 @@
       // 3. Trips needing driver/vehicle
       S().peek('jobs').forEach(j => {
         if (!j.date || j.date < ref || j.date > end || ['Completed', 'Cancelled'].includes(j.status)) return;
+        if (j.vehicle_mode === 'outside') return; // v1.1: booked by an arranger, never assigned to our drivers
         const link = `#/trip-sheets/detail/${j.id}`;
         const isToday = j.date === ref;
         const t = (j.planned_start || '').slice(11, 16);
@@ -665,7 +704,7 @@
         });
       });
 
-      // 5. Employees on no run
+      // 5. Employees on no run (v1.1: off unless Settings → employees_on_no_run_check; names are optional, spec 12)
       const activeTts = new Set(S().peek('timetables').filter(t => t.status === 'Active').map(t => t.id));
       const mappedGroups = new Set(S().peek('timetablePassengers').filter(p => activeTts.has(p.timetable_id) && p.group_id).map(p => p.group_id));
       const mappedUsers = new Set(S().peek('timetablePassengers').filter(p => activeTts.has(p.timetable_id) && p.user_id).map(p => p.user_id));
@@ -673,7 +712,7 @@
         if (mappedUsers.has(u.id)) return false;
         return !S().peek('employeeGroupMembers').some(m => m.user_id === u.id && E().membershipActive(m, ref) && mappedGroups.has(m.group_id));
       });
-      if (unmapped.length) {
+      if (unmapped.length && st.employees_on_no_run_check === true) {
         add({ id: 'unmapped', category: 'Employees not on any run', severity: 'warning', date: ref, time: '', title: `${unmapped.length} staff need transport but are on no run`, detail: unmapped.slice(0, 4).map(u => `${u.first_name} ${u.last_name} (${S().getLocationName(u.accommodation_id)})`).join(', ') + (unmapped.length > 4 ? '…' : ''), action: { label: 'Review', hash: '#/users?transport=unmapped' } });
       }
 
@@ -733,6 +772,8 @@
     windowOf, overlap, getDutiesForDate, getDriverDuties, getVehicleDuties, jobWindow, shiftWindow, getOnCallAt, getDriverOnCallAt,
     getReleaseAt, getDutyWindow, getDriverStatusAt, getVehicleStatusAt, findConflicts, suggestDrivers, suggestVehicles,
     getDriverAffectedDuties, getVehicleAffectedDuties, maxPaxOnboard, applyDriverCover, releaseLeaveCovers, applyVehicleReplacement,
-    endVehicleReplacements, createRelease, logCallout, notifyEvent, getDriverDaySummary, getDriverRangeSummary, getAttentionItems, getAttentionCounts
+    endVehicleReplacements, createRelease, logCallout, notifyEvent, getDriverDaySummary, getDriverRangeSummary, getAttentionItems, getAttentionCounts,
+    // v1.1
+    currentBreakOf, breakMinutesIn, runPassengerCount
   };
 })(window);

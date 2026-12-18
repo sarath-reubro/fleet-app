@@ -140,9 +140,10 @@
   // Same words as the admin; colours from Part 3.1.
   const TONES = {
     success: ['completed', 'approved', 'free', 'available', 'active', 'reached', 'done', 'valid', 'motorable', 'resolved', 'sent', 'on duty'],
-    warning: ['pending', 'delayed', 'expiring', 'expiring soon', 'expiring today', 'under maintenance', 'in workshop', 'unassigned', 'late', 'waiting', 'open', 'in production', 'needs attention'],
+    warning: ['pending', 'delayed', 'expiring', 'expiring soon', 'expiring today', 'under maintenance', 'in workshop', 'unassigned', 'late', 'waiting', 'open', 'in production', 'needs attention',
+      'change requested', 'partly done', 'on break', 'to arrange', 'on hold'],
     danger: ['emergency', 'cancelled', 'rejected', 'not motorable', 'expired', 'restricted', 'blocked', 'critical', 'failed', 'on leave'],
-    info: ['on trip', 'assigned', 'in progress', 'started', 'returning', 'on call', 'busy']
+    info: ['on trip', 'assigned', 'in progress', 'started', 'returning', 'on call', 'busy', 'booked']
   };
   function chipTone(status) {
     const s = String(status || '').trim().toLowerCase();

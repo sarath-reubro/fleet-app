@@ -48,7 +48,7 @@
     draft = {
       key,
       form: {
-        trip_type_id: '', priority: 'Normal', trip_date: ctx.query.get('date') || S().getRefDate(),
+        trip_type_id: '', priority: 'Fixed', trip_date: ctx.query.get('date') || S().getRefDate(),
         start_time: V().minutesToTime(Math.min(22 * 60, round)),
         end_time: V().minutesToTime(Math.min(23 * 60 + 45, round + 120)),
         start_location_id: locs[0]?.id || '', end_location_id: locs[1]?.id || '', return_location_id: '',
@@ -142,7 +142,7 @@
       ${select(form, 'end_location_id', isGoods(cat) ? 'Delivery location' : 'Destination', locations, { required: true })}
       ${select(form, 'destination_action', 'At the destination', F().PM_DESTINATIONS)}
       ${form.destination_action === 'Return to Base' ? select(form, 'return_location_id', 'Return location', locations, { placeholder: 'Choose location', required: true }) : ''}
-      ${select(form, 'priority', 'Priority', ['Normal', 'Emergency'], { required: true })}`;
+      ${select(form, 'priority', 'Priority', ['Fixed', 'Flexible', 'Emergency'], { required: true })}`;
   }
 
   function onCall(form, models) {
@@ -218,7 +218,7 @@
     if (form.trip_type_id !== id) {
       const previous = category(form.trip_type_id);
       form.trip_type_id = id;
-      form.priority = cat.default_priority || 'Normal';
+      form.priority = cat.default_priority || 'Fixed';
       if (!previous || isGoods(previous) !== isGoods(cat)) form.stops = [];
       if (isGoods(cat) && (!previous || !isGoods(previous))) form.goods_items = [newGoods(cat, true)];
       const vehicle = S().getById('vehicles', form.vehicle_id);

@@ -40,7 +40,9 @@
   }
 
   function segmentOf(r) {
-    if (r.status === 'Pending') return 'pending';
+    // v1.1 statuses: Change requested waits like Pending; In progress is on the road; Partly done is closed (past).
+    if (r.status === 'Pending' || r.status === 'Change requested') return 'pending';
+    if (r.status === 'In progress') return 'approved';
     if (r.status === 'Approved') {
       const j = linkedJob(r);
       if (j && ['Completed', 'Cancelled'].includes(j.status)) return 'past';
@@ -85,8 +87,8 @@
 
   global.App.route('/requests', {
     ...REQ, title: 'My requests', screen: 'A12',
-    tab: (ctx) => (ctx.role === 'Employee' ? 'requests' : null),
-    header: (ctx) => (ctx.role === 'Employee' ? 'tab' : 'inner'),
+    tab: (ctx) => (ctx.role === 'Department Head' ? 'requests' : null),
+    header: (ctx) => (ctx.role === 'Department Head' ? 'tab' : 'inner'),
     render: ctx => `<div class="screen-pad">${myRequestsContent(ctx)}</div>`
   });
 

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "TCR-001",
+    "job_id": "JOB-0040",
+    "task_id": "JTK-017",
+    "request_id": "REQ-0032",
+    "kind": "move_task",
+    "location_id": null,
+    "new_place": {
+      "name": "Al Noor Tools main store, Ras Al Khor",
+      "address": "Ras Al Khor Industrial Area 2, Dubai",
+      "latitude": 25.177,
+      "longitude": 55.367,
+      "google_place_id": "demo-gp-al-noor-main-store",
+      "source": "google"
+    },
+    "what_to_do": "Buy the 20 cutting discs and 2 angle grinders at the main store",
+    "note": "The shop says the grinders are only at the main store, in another area.",
+    "requested_by_driver_id": "DRV-005",
+    "requested_at": "2026-12-03T10:26:00",
+    "answer_by": "requester",
+    "requester_user_id": "USR-128",
+    "escalate_at": "2026-12-03T10:36:00",
+    "escalated_at": null,
+    "status": "Waiting",
+    "decided_by": "",
+    "decided_by_user_id": null,
+    "decided_as": null,
+    "decided_at": null,
+    "reject_reason": "",
+    "created_location_id": null,
+    "old_location_id": "LOC-019",
+    "new_task_id": null
+  }
+]
