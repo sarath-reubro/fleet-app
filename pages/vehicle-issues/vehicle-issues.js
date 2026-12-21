@@ -5,6 +5,21 @@
   const SEVERITIES = ['Minor', 'Major'];
   const MOTORABILITIES = ['Motorable', 'Not Motorable'];
 
+  function repairedSentence(iss) {
+    const res = (iss && iss.resolution) || {};
+    const action = String(res.action || '—').replace(/\.+$/, '');
+    const who = res.closed_by || '—';
+    const day = String(res.resolved_at || '').slice(0, 10);
+    let when = '—';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      const d = new Date(day + 'T00:00:00');
+      const wd = d.toLocaleDateString('en-GB', { weekday: 'short' });
+      const rest = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      when = `${wd} ${rest}`;
+    }
+    return `Repaired: ${action}, ${who}, ${when}`;
+  }
+
   function getVehiclePlaceholderSvg(vClass) {
     const color = vClass === 'Goods' ? '#0ea5e9' : '#1d4ed8';
     return `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='72' viewBox='0 0 120 72'><rect width='120' height='72' rx='8' fill='%23f1f5f9'/><rect x='18' y='24' width='84' height='26' rx='6' fill='${encodeURIComponent(color)}' opacity='0.18' stroke='${encodeURIComponent(color)}' stroke-width='2'/><circle cx='36' cy='52' r='7' fill='%23334155'/><circle cx='84' cy='52' r='7' fill='%23334155'/></svg>`;
@@ -493,9 +508,8 @@
         ` : `
           <div class="enterprise-card p-3 mb-3 border-success">
             <h6 class="fw-bold text-success mb-2"><i class="bi bi-check-circle me-1"></i>Resolution Details</h6>
+            <p class="fw-semibold mb-2">${global.UI.esc(repairedSentence(iss))}</p>
             <dl class="row small mb-0">
-              <dt class="col-3">Corrective Action</dt><dd class="col-9 fw-semibold">${global.UI.esc(iss.resolution?.action || '—')}</dd>
-              <dt class="col-3">Closed By / At</dt><dd class="col-9">${global.UI.esc(iss.resolution?.closed_by || '—')} &middot; ${global.ValidationService.formatDateTimeDisplay(iss.resolution?.resolved_at)}</dd>
               <dt class="col-3">Remarks</dt><dd class="col-9">${global.UI.esc(iss.resolution?.remarks || '—')}</dd>
             </dl>
           </div>
@@ -583,8 +597,9 @@
           bodyHtml: `
             <div id="clsErr" class="alert alert-danger py-2 small d-none"></div>
             <div class="mb-3">
-              <label class="form-label fw-semibold">Resolution / Corrective Action*</label>
-              <textarea id="clsAction" class="form-control" rows="2" placeholder="Describe corrective action completed..."></textarea>
+              <label class="form-label fw-semibold" for="clsAction">Closing comment*</label>
+              <textarea id="clsAction" class="form-control" rows="2" placeholder="What was repaired"></textarea>
+              <div id="clsActionErr" class="text-danger small mt-1 d-none"></div>
             </div>
             <div class="mb-3">
               <label class="form-label fw-semibold">Resolved Date &amp; Time*</label>
@@ -621,9 +636,17 @@
           const confirmMot = wasNonMotorable ? modalEl.querySelector('#clsConfirmMot').checked : true;
           const remarks = modalEl.querySelector('#clsRemarks').value.trim();
           const errEl = modalEl.querySelector('#clsErr');
+          const actionErr = modalEl.querySelector('#clsActionErr');
+          actionErr.classList.add('d-none');
+          errEl.classList.add('d-none');
 
-          if (!action || !resolvedAt) {
-            errEl.textContent = 'Resolution / Corrective Action and Resolved Date & Time are required.';
+          if (!action) {
+            actionErr.textContent = 'A closing comment is required.';
+            actionErr.classList.remove('d-none');
+            return;
+          }
+          if (!resolvedAt) {
+            errEl.textContent = 'Resolved date and time are required.';
             errEl.classList.remove('d-none');
             return;
           }

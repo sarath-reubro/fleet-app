@@ -1704,9 +1704,7 @@
     return S().batch(() => {
       const updated = S().update('jobs', jobId, { vehicle_id: form.vehicleId, driver_id: form.driverId, status: job.status === 'On Trip' ? 'On Trip' : 'Assigned' });
       if (pick.needsRelease) releaseDriver(form.driverId, (job.planned_start || '').slice(11, 16), (job.expected_end || '').slice(11, 16), jobId);
-      if (job.driver_id && job.driver_id !== form.driverId) {
-        O().notifyEvent('trip_changed', { driver_id: job.driver_id }, `${number} reassigned`, `${number} was reassigned: ${reason}`, related);
-      }
+      RS().tellReassigned(job, reason);
       O().notifyEvent('trip_assigned', { driver_id: form.driverId }, `Trip ${number}`,
         `${number} (${S().getTripTypeName(job.trip_type_id)}) on ${V().formatDayShort(job.date)} at ${(job.planned_start || '').slice(11, 16)} is assigned to you.`, related);
       tripLog(jobId, `Reassigned by ${pmActor()} to ${pick.driver.full_name} / ${S().getVehicleFullLabel(form.vehicleId)}: ${reason}`, atOf(opts));
@@ -1718,19 +1716,8 @@
 
   function cancelTrip(jobId, reason, opts) {
     if (!pmCan('create_trips')) return fail('You do not have permission to cancel trips.');
-    const job = S().getById('jobs', jobId);
-    if (!job || !ACTIVE(job.status) || job.status === 'On Trip') return fail('This trip can no longer be cancelled.');
-    const why = norm(reason);
-    if (!why) return fail('Enter a cancellation reason.', 'reason');
-    const number = tripRef(job);
-    return S().batch(() => {
-      const updated = S().update('jobs', jobId, { status: 'Cancelled', cancel_reason: why });
-      tripLog(jobId, `Cancelled by ${pmActor()}: ${why}`, atOf(opts));
-      if (job.driver_id) O().notifyEvent('trip_cancelled', { driver_id: job.driver_id }, `${number} cancelled`,
-        `${number} on ${V().formatDayShort(job.date)} is cancelled: ${why}`, { type: 'job', id: jobId });
-      LOG('Trip Sheet', 'Cancel', `Cancelled ${number}: ${why}`, 'job', jobId, []);
-      return { ok: true, job: updated };
-    });
+    // H8 lives in RequestService (requests back to Pending, one log, one push). Do not write the trip again here.
+    return RS().cancelTrip(jobId, reason, RS().actorUser(me().id), opts);
   }
 
   function reviewableRequest(requestId) {
@@ -1758,40 +1745,20 @@
 
     const category = S().getById('tripTypes', request.trip_type_id);
     const classification = category?.classification || 'Passenger';
-    const employee = S().getById('users', request.requester_id);
-    const actor = pmActor();
     const at = atOf(opts);
-    const number = nextTripNumber();
-    const driver = pick.driver;
-    const v = vehicle.vehicle;
-    return S().batch(() => {
-      const job = S().create('jobs', {
-        job_number: number, trip_number: number, trip_type_id: request.trip_type_id, vehicle_class: classification,
-        priority: request.priority || category?.default_priority || 'Fixed', source_type: 'Vehicle Request', vehicle_request_id: request.id,
-        date: start.slice(0, 10), planned_start: start, expected_end: end, revised_end: null, actual_start: null, actual_end: null,
-        vehicle_id: vehicleId, driver_id: driverId, passenger_count: classification === 'Goods' ? 0 : Number(form.passengers || 1),
-        goods_items: request.goods_items || [], total_weight_kg: pmWeight(request.goods_items),
-        passenger_name: nameOf(employee), contact_number: employee?.phone || '', flight_number: /airport/i.test(category?.name || '') ? norm(form.flightNumber) : '',
-        start_location_id: request.pickup_location_id, end_location_id: request.drop_location_id, destination_action: 'Complete at Destination', return_location_id: null,
-        instructions: request.instructions || request.purpose || '', attachment: '', status: 'Assigned', created_by: actor, cancel_reason: ''
-      }, 'JOB');
-      tripLog(job.id, `Trip created & assigned via Vehicle Request ${request.request_number} approval by ${actor}`, at);
-      S().update('vehicleRequests', request.id, { status: 'Approved', reviewed_by: actor, reviewed_at: at.stamp,
-        approval_remarks: norm(form.remarks), linked_job_id: job.id });
-      if (RS()) RS().attachLegacyApproval(request.id, job.id, { name: actor }, { at: at.stamp });
-      const reviewed = S().getById('vehicleRequests', request.id);
-      global.NotificationService.notify('Vehicle request approved', `${request.request_number} approved by ${actor}. Linked trip ${number} created.`, 'vehicleRequest', request.id);
-      global.NotificationService.notify('Trip Assigned', `${number} assigned to ${driver.full_name}.`, 'job', job.id);
-      O().notifyEvent('request_approved', { user_id: request.requester_id }, `Request ${request.request_number} approved`,
-        `Your request ${request.request_number} is approved. Driver ${driver.full_name} (${driver.phone || ''}), vehicle ${v.registration_number} ${v.make} ${v.model}. You can share these details with your guest.`, { type: 'vehicleRequest', id: request.id });
-      O().notifyEvent('trip_assigned', { driver_id: driverId }, `Trip ${number}`,
-        `${number}: ${category?.name || 'Trip'} on ${V().formatDayShort(job.date)} at ${start.slice(11, 16)}.`, { type: 'job', id: job.id });
-      if (pick.needsRelease) releaseDriver(driverId, start.slice(11, 16), end.slice(11, 16), job.id);
-      LOG('Vehicle Requests', 'Approve', `Approved ${request.request_number} and created trip ${number}`, 'vehicleRequest', request.id, [
-        { field: 'Status', previous: 'Pending', updated: 'Approved' }, { field: 'Linked Trip', previous: '—', updated: number }
-      ]);
-      return { ok: true, request: reviewed, job };
-    });
+    // The same writer as the web approve screen, so the phone and the panel build one trip.
+    const base = RS() && RS().currentActor();
+    const named = base ? { ...base, name: pmActor() } : { kind: 'admin', id: me().id, name: pmActor(), role: 'Production Manager' };
+    const res = RS().planNewTrip([request.id], {
+      date: start.slice(0, 10), start_time: start.slice(11, 16), end_time: end.slice(11, 16),
+      vehicle_id: vehicleId, driver_id: driverId,
+      passengers: classification === 'Goods' ? 0 : Number(form.passengers || 1),
+      remarks: norm(form.remarks), release: !!form.confirmRelease,
+      flight_number: /airport/i.test(category?.name || '') ? norm(form.flightNumber) : '',
+      flight_time: norm(form.flightTime)
+    }, named, { legacyEndPoint: true, at: at.stamp });
+    if (!res.ok) return res;
+    return { ok: true, request: S().getById('vehicleRequests', request.id), job: res.job };
   }
 
   function rejectRequest(requestId, reason, opts) {

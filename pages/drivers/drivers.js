@@ -63,7 +63,7 @@
       S().update('driverProfiles', drv.id, patch);
       global.ActivityLogService.log('Drivers', 'Update', `Work pattern for ${drv.full_name}: ${patch.driver_type}, ${patch.duty_start}–${patch.duty_end}, off ${patch.weekly_off_days.map(d => WD[d]).join(', ') || 'none'}`, 'driver', drv.id, []);
       modal.hide();
-      global.UI.toast('Work pattern saved. Duties on his new off days now need cover.');
+      global.UI.toast('Work pattern saved. Duties on the new off days now need cover.');
       onDone && onDone();
     });
   }
@@ -131,11 +131,12 @@
             <div class="col-md-3"><div class="border rounded p-2"><div class="small text-muted">Driving, last 14 days</div><div class="fs-5 fw-bold">${V().formatHours(sum.driving)}</div></div></div>
             ${part ? `<div class="col-md-3"><div class="border rounded p-2"><div class="small text-muted">Production</div><div class="fs-5 fw-bold text-purple">${V().formatHours(sum.production)}</div></div></div>` : `<div class="col-md-3"><div class="border rounded p-2"><div class="small text-muted">On duty, not driving</div><div class="fs-5 fw-bold">${V().formatHours(sum.available)}</div></div></div>`}
             <div class="col-md-3"><div class="border rounded p-2"><div class="small text-muted">Overtime driving</div><div class="fs-5 fw-bold text-warning-emphasis">${V().formatHours(sum.overtime)}</div></div></div>
+            <div class="col-md-3"><div class="border rounded p-2"><div class="small text-muted">Breaks</div><div class="fs-5 fw-bold">${V().formatHours(sum.breaks)}</div></div></div>
             <div class="col-md-3"><div class="border rounded p-2"><div class="small text-muted">Runs and trips</div><div class="fs-5 fw-bold">${sum.trips}</div></div></div>
           </div>
-          <div class="small text-muted mb-2">Worked out from the Start and Job Done taps and his duty hours (${esc(d.duty_start)}–${esc(d.duty_end)}). ${part ? 'Production hours are his duty hours minus driving.' : ''} Driving outside duty hours counts as overtime.</div>
-          <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Date</th><th>Driving</th>${part ? '<th>Production</th>' : '<th>On duty, not driving</th>'}<th>Overtime</th><th>Runs / trips</th><th></th></tr></thead><tbody>
-          ${sum.days.slice().reverse().map(x => `<tr><td>${V().formatDayShort(x.date)}</td><td>${x.leave || x.weeklyOff ? '—' : V().formatHours(x.driving)}</td><td>${x.leave ? 'Leave' : (x.weeklyOff ? 'Weekly off' : V().formatHours(part ? x.production : x.available))}</td><td>${x.overtime ? V().formatHours(x.overtime) : '—'}</td><td>${x.trips}</td><td>${x.date === ref ? '<span class="small text-muted">so far</span>' : ''}</td></tr>`).join('')}
+          <div class="small text-muted mb-2">Worked out from the Start and Job Done taps and the duty hours (${esc(d.duty_start)}–${esc(d.duty_end)}). ${part ? 'Production hours are the duty hours minus driving.' : ''} Driving outside duty hours counts as overtime. Breaks count as neither work nor production.</div>
+          <div class="table-responsive"><table class="table table-sm"><thead><tr><th>Date</th><th>Driving</th>${part ? '<th>Production</th>' : '<th>On duty, not driving</th>'}<th>Overtime</th><th>Breaks</th><th>Runs / trips</th><th></th></tr></thead><tbody>
+          ${sum.days.slice().reverse().map(x => `<tr><td>${V().formatDayShort(x.date)}</td><td>${x.leave || x.weeklyOff ? '—' : V().formatHours(x.driving)}</td><td>${x.leave ? 'Leave' : (x.weeklyOff ? 'Weekly off' : V().formatHours(part ? x.production : x.available))}</td><td>${x.overtime ? V().formatHours(x.overtime) : '—'}</td><td>${x.breaks ? V().formatHours(x.breaks) : '—'}</td><td>${x.trips}</td><td>${x.date === ref ? '<span class="small text-muted">so far</span>' : ''}</td></tr>`).join('')}
           </tbody></table></div>`;
       } else if (tab === 'documents') {
         const docs = S().peek('vehicleDocuments').filter(x => x.owner_type === 'Driver' && x.owner_id === d.id && x.is_current);
@@ -196,6 +197,7 @@
     const oc = S().peek('emergencyOnCallRosters').filter(o => o.driver_id === d.id && o.date === date && o.status === 'Active');
     const leave = S().hasDriverLeaveOnDate(d.id, date);
     const summary = O().getDriverDaySummary(d.id, date);
+    const breaks = global.RequestService.breaksOn(d.id, date);
     const stopsOf = (x) => {
       if (x.kind === 'run') {
         const st = x.is_projected ? E().ttStops(x.timetable_id) : S().peek('dailyTransportRunStops').filter(s => s.run_id === x.id).sort((a, b) => a.sequence - b.sequence);
@@ -209,7 +211,7 @@
       ${global.UI.pageHeader({
         title: `Trip sheet · ${d.full_name}`, subtitle: V().formatDayLong(date),
         breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'Drivers', hash: '#/drivers' }, { label: d.full_name, hash: `#/drivers/detail/${d.id}` }, { label: 'Trip sheet' }],
-        actionsHtml: `<input type="date" id="tsDate" class="form-control form-control-sm" value="${esc(date)}"><button type="button" id="tsShare" class="btn btn-outline-success btn-sm"><i class="bi bi-whatsapp me-1"></i>Send to driver</button><button type="button" id="tsPrint" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Print / PDF</button>`
+        actionsHtml: `<input type="date" id="tsDate" class="form-control form-control-sm" value="${esc(date)}"><button type="button" id="tsShare" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clipboard me-1"></i>Copy as text</button><button type="button" id="tsPrint" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Print / PDF</button>`
       })}
       <div class="chart-sheet">
         <div class="d-flex justify-content-between flex-wrap gap-2 mb-3">
@@ -223,19 +225,30 @@
             ${oc.map(o => `<tr><td class="tabular">${esc(o.start_time)}–${esc(o.end_time)}</td><td colspan="5"><strong>${esc(o.shift)} on-call</strong> with ${esc(S().getVehicleFullLabel(o.vehicle_id))}</td></tr>`).join('')}
           </tbody>
         </table>
+        <div class="mb-3">
+          <div class="fw-semibold small">Breaks</div>
+          ${breaks.length ? `<ul class="small mb-0">${breaks.map(b => `<li>${esc(b.break_type)} ${esc(String(b.started_at || '').slice(11, 16))}–${b.ended_at ? esc(String(b.ended_at).slice(11, 16)) : '…'} · ${esc(S().getLocationName(b.location_id))}${b.vehicle_id ? ` · ${esc(S().getVehicleLabel(b.vehicle_id))}` : ''}</li>`).join('')}</ul>` : '<div class="small text-muted">No breaks.</div>'}
+        </div>
         <div class="row g-3">
           <div class="col-md-6"><table class="table table-sm table-bordered"><thead><tr><th>Vehicle</th><th>Start km</th><th>End km</th><th>Km</th></tr></thead><tbody>
             ${odo.length ? odo.map(o => `<tr><td>${esc(S().getVehicleLabel(o.vehicle_id))}</td><td class="tabular">${Number(o.start_km).toLocaleString()}</td><td class="tabular">${o.end_km != null ? Number(o.end_km).toLocaleString() : ''}</td><td class="tabular">${o.end_km != null ? (o.end_km - o.start_km) : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="text-muted">No readings yet.</td></tr>'}
           </tbody></table></div>
-          <div class="col-md-6 small">Driving: <strong>${V().formatHours(summary.driving)}</strong>${S().isPartTime(d) ? ` · Production: <strong>${V().formatHours(summary.production)}</strong>` : ''}${summary.overtime ? ` · Overtime: <strong>${V().formatHours(summary.overtime)}</strong>` : ''}</div>
+          <div class="col-md-6 small">Driving: <strong>${V().formatHours(summary.driving)}</strong>${S().isPartTime(d) ? ` · Production: <strong>${V().formatHours(summary.production)}</strong>` : ''} · Breaks: <strong>${V().formatHours(summary.breaks)}</strong>${summary.overtime ? ` · Overtime: <strong>${V().formatHours(summary.overtime)}</strong>` : ''}<div class="text-muted">Breaks count as neither work nor production.</div></div>
         </div>
         <div class="row mt-2"><div class="col-4"><div class="sig-line">Driver</div></div><div class="col-4"><div class="sig-line">Checked by</div></div></div>
-      </div>`;
+      </div>
+      `;
     container.querySelector('#tsDate').addEventListener('change', e => global.Router.navigate(`/drivers/trip-sheet/${d.id}?date=${e.target.value}`));
     container.querySelector('#tsPrint').addEventListener('click', () => window.print());
     container.querySelector('#tsShare').addEventListener('click', () => {
-      const lines = [`*Trip sheet ${V().formatDayShort(date)} – ${d.full_name}*`, ...duties.map(x => `${V().minutesToTime(x.start)} ${x.title} (${S().getVehicleLabel(x.vehicle_id)})`), ...oc.map(o => `${o.shift} on-call with ${S().getVehicleLabel(o.vehicle_id)}`)];
-      window.open(`https://wa.me/${String(d.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener');
+      const lines = [
+        `Trip sheet ${V().formatDayLong(date)}`,
+        d.full_name,
+        ...duties.map(x => `${V().minutesToTime(x.start)}–${V().minutesToTime(x.end)} ${x.title} (${S().getVehicleLabel(x.vehicle_id)})`),
+        ...breaks.map(b => `Break ${b.break_type} ${String(b.started_at || '').slice(11, 16)}–${b.ended_at ? String(b.ended_at).slice(11, 16) : '…'} ${S().getLocationName(b.location_id)}`),
+        ...oc.map(o => `${o.shift} on-call with ${S().getVehicleLabel(o.vehicle_id)}`)
+      ];
+      global.ExportService.copyText(lines.join('\n'));
     });
   });
 })(window);

@@ -13,6 +13,13 @@
     return `TTS-TMP-${Date.now()}-${tempStopSeq++}`;
   }
 
+  function passengerLabel(t) {
+    const n = global.StorageService.getAll('timetablePassengers').filter(p => p.timetable_id === t.id).length;
+    if (n) return `${n} named`;
+    if (t.expected_passengers === 0 || t.expected_passengers) return `${t.expected_passengers} expected`;
+    return '—';
+  }
+
   function getTimetableDriverCoverage(tt, focusDate) {
     const refDate = focusDate || global.StorageService.getRefDate();
     const planningDays = (global.StorageService.getDb().meta && global.StorageService.getDb().meta.planning_days) || 7;
@@ -125,9 +132,10 @@
                   <th>Code</th>
                   <th>Name / Route</th>
                   <th>Vehicle</th>
+                  <th>Passengers</th>
                   <th>Run / Type</th>
                   <th>Valid from &ndash; to</th>
-                  <th>Driver Assignment Status</th>
+                  <th>Driver</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -141,10 +149,11 @@
                     <tr>
                       <td><code>${global.UI.esc(t.code)}</code></td>
                       <td>
-                        <a href="#/timetables/detail/${t.id}" class="fw-semibold text-decoration-none">${global.UI.esc(t.name)}</a>
+                        <a href="#/timetables/detail/${t.id}" class="fw-semibold text-decoration-none" style="white-space:normal">${global.UI.esc(t.name)}</a>
                         ${rt ? `<div class="small text-muted">Route: ${global.UI.esc(rt.name)}</div>` : ''}
                       </td>
-                      <td>${global.UI.esc(global.StorageService.getVehicleLabel(t.vehicle_id))}</td>
+                      <td style="min-width:110px">${global.UI.esc(global.StorageService.getVehicleLabel(t.vehicle_id))}</td>
+                      <td>${passengerLabel(t)}</td>
                       <td>${global.UI.esc(t.run_type)}<div class="small text-muted">${global.UI.esc(t.timetable_type)}</div></td>
                       <td class="small">${global.ValidationService.formatDateDisplay(t.valid_from)} &ndash; ${t.valid_to ? global.ValidationService.formatDateDisplay(t.valid_to) : 'open'}</td>
                       <td>
@@ -155,18 +164,18 @@
                       </td>
                       <td>${global.UI.statusBadge(t.status)}</td>
                       <td>
-                        <div class="btn-group btn-group-sm">
-                          <a href="#/timetables/detail/${t.id}" class="btn btn-outline-secondary">View</a>
-                          <a href="#/timetables/edit/${t.id}" class="btn btn-outline-primary">Edit</a>
-                          <button type="button" class="btn btn-outline-secondary clone-tt-btn" data-id="${t.id}">Clone</button>
-                          <button type="button" class="btn btn-outline-${t.status === 'Active' ? 'danger' : 'success'} toggle-tt-btn" data-id="${t.id}">
+                        <div class="r7-row-actions">
+                          <a href="#/timetables/detail/${t.id}" class="btn btn-sm btn-outline-secondary">View</a>
+                          <a href="#/timetables/edit/${t.id}" class="btn btn-sm btn-outline-primary">Edit</a>
+                          <button type="button" class="btn btn-sm btn-outline-secondary clone-tt-btn" data-id="${t.id}">Clone</button>
+                          <button type="button" class="btn btn-sm btn-outline-${t.status === 'Active' ? 'danger' : 'success'} toggle-tt-btn" data-id="${t.id}">
                             ${t.status === 'Active' ? 'Deactivate' : 'Activate'}
                           </button>
                         </div>
                       </td>
                     </tr>
                   `;
-                }).join('') : `<tr><td colspan="8">${global.UI.emptyState()}</td></tr>`}
+                }).join('') : `<tr><td colspan="9">${global.UI.emptyState()}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -308,7 +317,7 @@
       </div>
 
       <div class="enterprise-card p-3">
-        <h6 class="fw-bold mb-2">Assigned Passengers (${paxList.length})</h6>
+        <h6 class="fw-bold mb-2">${paxList.length ? `Assigned Passengers (${paxList.length})` : `${tt.expected_passengers ?? 0} expected`}</h6>
         <div class="table-responsive">
           <table class="table table-enterprise table-sm mb-0">
             <thead><tr><th>Employee</th><th>Route</th><th>Pickup Location &amp; Time</th><th>Drop-off Location &amp; Time</th></tr></thead>
@@ -372,7 +381,7 @@
     let tt = existing ? { ...existing } : {
       code: autoCode, name: '', route_id: activeRoutes[0]?.id || '', vehicle_id: eligibleVehicles[0]?.id || '', run_type: 'Morning',
       timetable_type: 'Regular', replaces_timetable_id: '', alternate_reason: '',
-      valid_from: global.StorageService.getRefDate(), valid_to: '', status: 'Inactive', remarks: ''
+      valid_from: global.StorageService.getRefDate(), valid_to: '', status: 'Inactive', remarks: '', expected_passengers: ''
     };
     let operatingDays = isEdit
       ? (global.StorageService.getAll('timetableDays').find(d => d.timetable_id === existing.id)?.days || [1, 2, 3, 4, 5])
@@ -499,7 +508,13 @@
         const toName = global.StorageService.getLocationName(stops[i].location_id);
         segments.push({ label: `${fromName} (${stops[i - 1].activity}) → ${toName} (${stops[i].activity})`, onboard });
       }
-      if (maxOnboard > cap) {
+      if (expandedPax.length === 0) {
+        const raw = tt.expected_passengers;
+        const blank = raw === '' || raw === null || raw === undefined;
+        const n = Number(raw);
+        if (blank || !Number.isInteger(n) || n < 0) errors.push('Enter the expected passengers (a whole number, 0 or more).');
+        else if (n > cap) errors.push(`Expected passengers (${n}) is more than this vehicle's ${cap} seats.`);
+      } else if (maxOnboard > cap) {
         errors.push(`Maximum onboard (${maxOnboard}) exceeds vehicle capacity (${cap} seats).`);
       }
 
@@ -559,7 +574,8 @@
         status: activateAfter ? 'Active' : tt.status,
         replaces_timetable_id: tt.timetable_type === 'Alternate' ? tt.replaces_timetable_id : null,
         alternate_reason: tt.timetable_type === 'Alternate' ? tt.alternate_reason : '',
-        valid_to: tt.valid_to || null
+        valid_to: tt.valid_to || null,
+        expected_passengers: tt.expected_passengers === '' || tt.expected_passengers === null || tt.expected_passengers === undefined || Number.isNaN(Number(tt.expected_passengers)) ? null : Number(tt.expected_passengers)
       };
 
       let targetId;
@@ -757,8 +773,16 @@
               </table>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <h6 class="fw-bold mb-0">Passenger assignments (multiple passenger routes supported)</h6>
+            <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+              <div>
+                <h6 class="fw-bold mb-0">Passengers (optional)</h6>
+                <div class="small text-muted">Groups and single employees are both optional. With no names, the expected number is checked against the seats.</div>
+              </div>
+              <div style="min-width:220px">
+                <label class="form-label small fw-semibold mb-1" for="ttExpected">Expected passengers</label>
+                <input type="number" min="0" step="1" id="ttExpected" class="form-control form-control-sm" value="${global.UI.esc(tt.expected_passengers ?? '')}">
+                <div id="ttExpectedErr" class="text-danger small ${validationReport && validationReport.errors.some(e => /expected passengers/i.test(e)) ? '' : 'd-none'}">${validationReport ? global.UI.esc(validationReport.errors.find(e => /expected passengers/i.test(e)) || '') : ''}</div>
+              </div>
               <button type="button" id="addTtPaxBtn" class="btn btn-outline-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add assignment</button>
             </div>
             <div class="table-responsive border rounded mb-4">
@@ -870,6 +894,11 @@
           passengers[Number(el.dataset.idx)].dropoff_stop_seq = seq;
           passengers[Number(el.dataset.idx)].dropoff_stop_id = stops[seq - 1] ? stops[seq - 1].id : null;
         });
+        const expEl = container.querySelector('#ttExpected');
+        if (expEl) {
+          const raw = expEl.value.trim();
+          tt.expected_passengers = raw === '' ? '' : Number(raw);
+        }
       };
 
       container.querySelector('#navStep1').addEventListener('click', () => { syncStep2(); step = 1; renderBuilder(); });

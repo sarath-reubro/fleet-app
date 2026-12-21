@@ -49,6 +49,16 @@
       if (runsToday.length) byCat['Staff runs (timetables)'] = runsToday.length;
       const maxCat = Math.max(1, ...Object.values(byCat));
 
+      const openReq = S().peek('vehicleRequests').filter(r => r.status === 'Pending' || r.status === 'Change requested');
+      const priOf = (p) => (p === 'Normal' || !p ? 'Fixed' : p);
+      const priCount = (name) => openReq.filter(r => priOf(r.priority) === name).length;
+      const priHash = (name) => `#/vehicle-requests?status=open&priority=${name}`;
+      const changes = S().peek('tripChangeRequests').filter(c => c.status === 'Waiting');
+      const toArrange = S().peek('outsideBookings').filter(b => b.status === 'To arrange');
+      const inCustody = S().peek('vehicleCustodyLogs').filter(c => !c.to);
+      const changeHash = changes.length === 1 && changes[0].job_id ? `#/trip-sheets/detail/${changes[0].job_id}` : '#/trip-sheets';
+      const arrangeHash = toArrange.length === 1 ? `#/outside-vehicles/detail/${toArrange[0].id}` : '#/outside-vehicles';
+
       // Utilisation, last 7 days (hours used per day on average)
       const win = S().peekSettings().working_window || { start: '05:00', end: '22:00' };
       const winHrs = (V().timeToMinutes(win.end) - V().timeToMinutes(win.start)) / 60;
@@ -98,6 +108,16 @@
           ${tile('Staff runs today', `${runsDone}<span class="fs-6 text-muted"> / ${runsToday.length} done</span>`, nextRun ? `Next: ${esc(nextRun.name.split(' – ')[0])} at ${nextRun.planned_start}` : 'No more runs today', 'bi-bus-front', 'text-info', '#/daily-transport/chart')}
           ${tile('Trips today', `${tripsToday.length}`, `${tripsDone} done · ${tripsLive} on the road · ${tripsToday.length - tripsDone - tripsLive} to come`, 'bi-file-earmark-text', 'text-secondary', '#/trip-sheets')}
           ${tile('Needs attention', `${counts.total}`, `${counts.critical} urgent`, 'bi-exclamation-triangle', counts.critical ? 'text-danger' : 'text-warning', '#/dashboard')}
+        </div>
+
+        <div class="mb-1 small fw-bold text-uppercase text-muted">Open work</div>
+        <div class="row g-3 mb-3">
+          ${tile('Emergency', priCount('Emergency'), 'Open requests', 'bi-exclamation-octagon', priCount('Emergency') ? 'text-danger' : 'text-secondary', priHash('Emergency'))}
+          ${tile('Fixed time', priCount('Fixed'), 'Open requests', 'bi-clock', 'text-info', priHash('Fixed'))}
+          ${tile('Flexible', priCount('Flexible'), 'Open requests', 'bi-calendar-week', 'text-secondary', priHash('Flexible'))}
+          ${tile('Driver changes waiting', changes.length, changes.length ? 'A change is waiting for a decision' : 'None waiting', 'bi-arrow-left-right', changes.length ? 'text-warning' : 'text-success', changeHash)}
+          ${tile('Outside vehicles to arrange', toArrange.length, 'Still to book', 'bi-truck', toArrange.length ? 'text-warning' : 'text-success', arrangeHash)}
+          ${tile('Vehicles in custody', inCustody.length, 'Held away from a duty', 'bi-key', 'text-primary', '#/fleet-board/vehicles')}
         </div>
 
         <div class="row g-3 mb-3">

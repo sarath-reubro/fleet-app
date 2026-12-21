@@ -1,8 +1,49 @@
 (function (global) {
   'use strict';
 
-  const VEHICLE_TYPES = { map: (...a) => (global.StorageService.peekSettings().vehicle_types || ['Other']).map(...a) };
   const VEHICLE_CLASSES = ['Passenger', 'Goods'];
+
+  function repairedSentence(iss) {
+    const res = (iss && iss.resolution) || {};
+    const action = String(res.action || '—').replace(/\.+$/, '');
+    const who = res.closed_by || '—';
+    const day = String(res.resolved_at || '').slice(0, 10);
+    let when = '—';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      const d = new Date(day + 'T00:00:00');
+      const wd = d.toLocaleDateString('en-GB', { weekday: 'short' });
+      const rest = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+      when = `${wd} ${rest}`;
+    }
+    return `Repaired: ${action}, ${who}, ${when}`;
+  }
+
+  function companyTypes() {
+    return (global.StorageService.peek('vehicleTypes') || []).filter(t => t && t.active !== false);
+  }
+  function typeChoices(vehicle) {
+    const cls = (vehicle && vehicle.vehicle_class) || 'Passenger';
+    const currentId = vehicle && vehicle.vehicle_type_id;
+    const currentName = vehicle && vehicle.vehicle_type;
+    return (global.StorageService.peek('vehicleTypes') || []).filter(t => {
+      const current = (currentId && t.id === currentId) || (!currentId && currentName && t.name === currentName);
+      if (current) return true;
+      if (t.active === false || t.outside_only) return false;
+      return !t.vehicle_class || t.vehicle_class === cls;
+    });
+  }
+  function typeOptionsHtml(vehicle) {
+    const choices = typeChoices(vehicle);
+    const selected = vehicle && vehicle.vehicle_type_id && choices.some(t => t.id === vehicle.vehicle_type_id)
+      ? vehicle.vehicle_type_id
+      : ((choices.find(t => t.name === (vehicle && vehicle.vehicle_type)) || choices[0] || {}).id || '');
+    return choices.map(t => `<option value="${t.id}" ${t.id === selected ? 'selected' : ''}>${global.UI.esc(t.name)}</option>`).join('');
+  }
+  function typeFilterNames() {
+    const names = new Set(companyTypes().filter(t => !t.outside_only).map(t => t.name));
+    (global.StorageService.peek('vehicles') || []).forEach(v => { if (v.vehicle_type) names.add(v.vehicle_type); });
+    return [...names].sort();
+  }
   const FUEL_TYPES = ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'CNG', 'LPG', 'Hydrogen', 'Other'];
   const TRANSMISSIONS = ['Manual', 'Automatic'];
   const VEHICLE_STATUSES = ['Active', 'Inactive', 'Under Maintenance', 'Out of Service', 'Retired', 'Insurance Expired', 'Registration Expired', 'Other'];
@@ -131,7 +172,7 @@
               <label class="form-label small fw-semibold">Vehicle type</label>
               <select id="vehTypeFilter" class="form-select form-select-sm">
                 <option value="All">All</option>
-                ${VEHICLE_TYPES.map(t => `<option value="${t}" ${state.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+                ${typeFilterNames().map(t => `<option value="${global.UI.esc(t)}" ${state.type === t ? 'selected' : ''}>${global.UI.esc(t)}</option>`).join('')}
               </select>
             </div>
             <div class="col-md-2">
@@ -253,7 +294,7 @@
 
     const v = existing || {
       registration_number: '', registration_date: global.StorageService.getRefDate(),
-      make: '', model: '', manufacturing_year: '', vehicle_class: 'Passenger', vehicle_type: 'Car / Sedan',
+      make: '', model: '', manufacturing_year: '', vehicle_class: 'Passenger', vehicle_type: 'Car / Sedan', vehicle_type_id: 'VT-03',
       colour: '', fuel_type: 'Diesel', transmission: 'Manual',
       passenger_capacity: 4, load_capacity_kg: '', licence_category: 'Light',
       current_odometer: 0, status: 'Active', other_reason: '', photo: null, notes: ''
@@ -302,9 +343,9 @@
               </select>
             </div>
             <div class="col-md-3">
-              <label class="form-label fw-semibold">Vehicle type*</label>
+              <label class="form-label fw-semibold" for="vType">Vehicle type*</label>
               <select class="form-select" id="vType">
-                ${VEHICLE_TYPES.map(t => `<option value="${t}" ${v.vehicle_type === t ? 'selected' : ''}>${t}</option>`).join('')}
+                ${typeOptionsHtml(v)}
               </select>
             </div>
             <div class="col-md-2">
@@ -444,6 +485,13 @@
     container.querySelector('#vStatus').addEventListener('change', e => {
       container.querySelector('#vOtherWrap').classList.toggle('d-none', e.target.value !== 'Other');
     });
+    container.querySelector('#vClass').addEventListener('change', () => {
+      const sel = container.querySelector('#vType');
+      const draft = { vehicle_class: container.querySelector('#vClass').value, vehicle_type_id: isEdit ? v.vehicle_type_id : null, vehicle_type: isEdit ? v.vehicle_type : '' };
+      const keep = sel.value;
+      sel.innerHTML = typeOptionsHtml(draft);
+      if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+    });
 
     container.querySelector('#vehForm').addEventListener('submit', e => {
       e.preventDefault();
@@ -474,6 +522,8 @@
         return;
       }
 
+      const typeId = document.getElementById('vType').value;
+      const typeRec = global.StorageService.getById('vehicleTypes', typeId);
       const payload = {
         registration_number,
         registration_date,
@@ -481,7 +531,8 @@
         model,
         manufacturing_year: document.getElementById('vYear').value ? parseInt(document.getElementById('vYear').value, 10) : null,
         vehicle_class: document.getElementById('vClass').value,
-        vehicle_type: document.getElementById('vType').value,
+        vehicle_type_id: typeId || null,
+        vehicle_type: typeRec ? typeRec.name : '',
         colour: document.getElementById('vColour').value.trim(),
         fuel_type: document.getElementById('vFuel').value,
         transmission: document.getElementById('vTrans').value,
@@ -751,7 +802,7 @@
               <tbody>
                 ${allIssues.length ? allIssues.map(iss => `
                   <tr>
-                    <td class="fw-semibold"><a href="#/vehicle-issues/detail/${iss.id}" class="text-decoration-none">${global.UI.esc(iss.issue_number)}</a></td>
+                    <td class="fw-semibold"><a href="#/vehicle-issues/detail/${iss.id}" class="text-decoration-none">${global.UI.esc(iss.issue_number)}</a>${iss.status === 'Closed' && iss.resolution ? `<div class="small">${global.UI.esc(repairedSentence(iss))}</div>` : ''}</td>
                     <td>${global.UI.esc(iss.issue_type)}</td>
                     <td>${global.UI.esc(iss.title)}</td>
                     <td>${global.UI.statusBadge(iss.severity)}</td>
@@ -826,6 +877,14 @@
           <div class="col-6 col-md-2"><div class="enterprise-card p-3"><div class="small text-muted">Motorability</div><div>${global.UI.statusBadge(mot.motorable ? 'Motorable' : 'Not Motorable')}</div><div class="small text-muted mt-1">${mot.openIssues.length} open issue(s)</div></div></div>
           <div class="col-6 col-md-2"><div class="enterprise-card p-3"><div class="small text-muted">Status</div><div>${global.UI.statusBadge(v.status)}</div></div></div>
         </div>
+        ${(() => {
+          const vst = global.OpsService.getVehicleStatusAt(v.id);
+          if (vst && vst.duty) return '';
+          const held = global.RequestService.custodyOf(v.id);
+          if (!held) return '';
+          const kind = held.kind === 'overnight' ? 'overnight' : 'break';
+          return `<div class="alert alert-light border py-2 small r7-custody"><i class="bi bi-person me-1" aria-hidden="true"></i><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>With ${global.UI.esc(held.driver || '—')} at ${global.UI.esc(held.place || '—')} (${kind}) since ${global.UI.esc(String(held.from || '').slice(11, 16))}</div>`;
+        })()}
 
         <div class="enterprise-card">
           <ul class="nav nav-tabs px-3 pt-2">
@@ -895,7 +954,7 @@
             <div class="col-6 d-none" id="odDateWrap"><label class="form-label fw-semibold" for="odDate">Date</label><input type="date" id="odDate" class="form-control" value="${ref}"></div>
             <div class="col-6 d-none" id="odStartWrap"><label class="form-label fw-semibold" for="odStart">Start km</label><input type="number" id="odStart" class="form-control" value="${v.current_odometer || 0}"></div>
             <div class="col-6"><label class="form-label fw-semibold" for="odEnd">End km*</label><input type="number" id="odEnd" class="form-control"></div>
-            <div class="col-12"><label class="form-label fw-semibold" for="odNote">Source*</label><input type="text" id="odNote" class="form-control" placeholder="e.g. Photo sent by the driver on WhatsApp"></div>
+            <div class="col-12"><label class="form-label fw-semibold" for="odNote">Source*</label><input type="text" id="odNote" class="form-control" placeholder="e.g. Reading from the driver's photo"></div>
           </div>`,
           footerHtml: `<button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button id="odSave" class="btn btn-primary">Save</button>`
         });

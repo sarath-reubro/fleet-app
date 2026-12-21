@@ -757,6 +757,70 @@
     });
   }
 
+  // Unnamed runs: the expected count sits on the pick-up (getting on) or the drop-off (getting off). Start and end stay blank.
+  function stopShare(activity, count, named) {
+    const a = String(activity || '').toLowerCase();
+    const pick = a.includes('pick');
+    const drop = a.includes('drop');
+    const word = pick ? 'pick-up' : drop ? 'drop-off' : (a === 'start' ? 'start' : a === 'end' ? 'end' : (a || 'stop'));
+    if (named) return { on: '', off: '', text: '' };
+    const mark = `${count} expected`;
+    return { on: pick ? mark : '—', off: drop ? mark : '—', text: `${word}: ${pick || drop ? mark : '—'}` };
+  }
+
+  // One projection for the daily chart, its print layout and the Teams text (spec 13).
+  function dailyChart(dateStr) {
+    const date = dateStr || S().getRefDate();
+    const company = (S().peekSettings().company || {}).name || '';
+    const runs = E().getRunsBetween(date, date).filter(r => r.status !== 'Cancelled')
+      .sort((a, b) => String(a.planned_start).localeCompare(String(b.planned_start)))
+      .map(r => {
+        const named = (r.passenger_count || 0) > 0;
+        const count = runPassengerCount(r);
+        const raw = r.is_projected ? E().ttStops(r.timetable_id) : S().peek('dailyTransportRunStops').filter(s => s.run_id === r.id);
+        const stops = raw.slice().sort((a, b) => a.sequence - b.sequence).map(s => {
+          const share = stopShare(s.activity, count, named);
+          return {
+            time: s.planned_time, place: S().getLocationName(s.location_id), activity: s.activity, actual: s.actual_time || null,
+            on: share.on, off: share.off, text: share.text
+          };
+        });
+        return {
+          id: r.id, ref: r.run_number, name: r.name, vehicle_id: r.vehicle_id,
+          vehicle: S().getVehicleLabel(r.vehicle_id), driver: r.driver_id ? S().getDriverName(r.driver_id) : 'NO DRIVER',
+          start: r.planned_start, end: r.planned_end, status: r.status, named, count,
+          label: named ? `${r.passenger_count} employees` : `${count} expected`, stops
+        };
+      });
+    const trips = S().peek('jobs').filter(j => j.date === date && j.status !== 'Cancelled')
+      .sort((a, b) => String(a.planned_start).localeCompare(String(b.planned_start)))
+      .map(j => ({
+        id: j.id, ref: j.trip_number || j.job_number, name: S().getTripTypeName(j.trip_type_id),
+        vehicle: S().getVehicleLabel(j.vehicle_id), driver: j.driver_id ? S().getDriverName(j.driver_id) : 'No driver',
+        start: (j.planned_start || '').slice(11, 16), end: (j.expected_end || '').slice(11, 16), status: j.status
+      }));
+    return { date, company, runs, trips };
+  }
+
+  function chartShareText(dateStr) {
+    const c = dailyChart(dateStr);
+    const lines = [`${c.company} transport – ${V().formatDayLong(c.date)}`];
+    c.runs.forEach(r => {
+      lines.push('');
+      lines.push(`${r.start}–${r.end} ${r.name} (${r.ref})`);
+      lines.push(`Vehicle: ${r.vehicle}`);
+      lines.push(`Driver: ${r.driver}`);
+      lines.push(r.label);
+      r.stops.forEach(s => lines.push(r.named ? `${s.time} ${s.place}` : `${s.time} ${s.place}, ${s.text}`));
+    });
+    if (c.trips.length) {
+      lines.push('');
+      lines.push('Other trips');
+      c.trips.forEach(t => lines.push(`${t.start}–${t.end} ${t.ref} ${t.name} — ${t.driver} (${t.vehicle})`));
+    }
+    return lines.join('\n');
+  }
+
   function getAttentionCounts() {
     const items = getAttentionItems();
     return {
@@ -774,6 +838,6 @@
     getDriverAffectedDuties, getVehicleAffectedDuties, maxPaxOnboard, applyDriverCover, releaseLeaveCovers, applyVehicleReplacement,
     endVehicleReplacements, createRelease, logCallout, notifyEvent, getDriverDaySummary, getDriverRangeSummary, getAttentionItems, getAttentionCounts,
     // v1.1
-    currentBreakOf, breakMinutesIn, runPassengerCount
+    currentBreakOf, breakMinutesIn, runPassengerCount, dailyChart, chartShareText
   };
 })(window);

@@ -75,11 +75,46 @@
     });
   }
 
+  // Plain text for Teams. When the clipboard is refused, a dialog holds the text, already selected.
+  function copyText(text) {
+    const reveal = () => {
+      if (!global.UI || !global.UI.showModal) return;
+      const { modalEl } = global.UI.showModal({
+        title: 'Copy as text',
+        size: 'modal-lg',
+        bodyHtml: `<label class="form-label small fw-semibold" for="chShareBox">Text for Teams</label><textarea id="chShareBox" class="form-control r7-share-text" readonly rows="16" aria-label="Text for Teams"></textarea>`,
+        footerHtml: `<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary" id="r7CopyAgain">Copy</button>`
+      });
+      const area = modalEl.querySelector('#chShareBox');
+      area.value = text;
+      const select = () => { area.focus(); area.select(); };
+      modalEl.addEventListener('shown.bs.modal', () => setTimeout(select, 60));
+      modalEl.querySelector('#r7CopyAgain').addEventListener('click', () => {
+        const fallback = () => { select(); try { document.execCommand('copy'); } catch (e) { /* leave the selection */ } };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => { if (global.UI) global.UI.toast('Copied. Paste it into Teams.'); }).catch(fallback);
+        } else fallback();
+      });
+    };
+    const copied = () => { if (global.UI) global.UI.toast('Copied. Paste it into Teams.'); return true; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(copied).catch(() => {
+        reveal();
+        if (global.UI) global.UI.toast('Copy is not allowed in this browser. Use the text below.', 'warning');
+        return false;
+      });
+    }
+    reveal();
+    if (global.UI) global.UI.toast('Copy is not allowed in this browser. Use the text below.', 'warning');
+    return Promise.resolve(false);
+  }
+
   global.ExportService = {
     exportToExcel,
     exportToCsv,
     downloadBlob,
     printPage,
-    parseSpreadsheetFile
+    parseSpreadsheetFile,
+    copyText
   };
 })(window);

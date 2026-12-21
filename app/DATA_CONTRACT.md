@@ -2,7 +2,7 @@
 
 For Athulya's Laravel API. Each app action in the prototype goes through `services/field-service.js` (`FieldService`). This file lists, for each action, what the real API must support. Sessions add entries as they build actions (bible Part 2.6).
 
-**Status R1 (v1.1, data model 3.2, seed 3.2.0).** The v1.1 shared rules live in `services/request-service.js` (`RequestService`), used by the app and the web panel alike; the actions R2 turns into endpoints are in "v1.1 shared rules" below, and every collection and field (old and new, with meanings and allowed values) is in "Collections and fields" at the end. Where a v1.0 row below conflicts with those two parts, they win. R7 (web panel) and R8 (app) build the v1.1 screens on these rules.
+**Status R1 (v1.1, data model 3.2, seed 3.2.0).** The v1.1 shared rules live in `services/request-service.js` (`RequestService`), used by the app and the web panel alike; the actions R2 turns into endpoints are in "v1.1 shared rules" below, and every collection and field (old and new, with meanings and allowed values) is in "Collections and fields" at the end. Where a v1.0 row below conflicts with those two parts, they win. R7 (web panel, done) and R8 (app) build the v1.1 screens on these rules; what R7 added is marked *(R7)*.
 
 **Status S05 (v1.0).** Employee requests and transport (S02), driver execution, delays and POD (S03), vehicle, issues, odometer, on-call availability, trip sheet, hours and offline (S04), and production manager dispatch, approvals, fleet, chart and release (S05).
 
@@ -222,6 +222,10 @@ All require an active Production Manager. They take the action time `at` and nee
 | `keepPlan(id, actor)` / `planAgain(id, actor)` | `POST /dispatch/requests/{id}/keep` / `…/plan-again` | planners | After Change requested: keep (tasks off hold, back to Approved, the change applied) or plan again (tasks leave the trip, request Pending; an emptied trip is cancelled; the trip's department is recomputed). | keep: driver `trip_changed`, requester `request_approved`; plan again: driver `trip_changed`, or `trip_cancelled` when the trip empties |
 | `canGoWith(requestId)` | `GET /dispatch/requests/{id}/can-go-with` | planners | Planned trips and pending requests that are nearby, in a compatible time, with room (seats / load). | — |
 | `suggestOrder(jobId)` / `applyOrder(jobId, taskIds, actor)` | `GET /dispatch/trips/{id}/order` / `PUT …/order` | planners | Three or more open stops, all with map positions. Nearest-next from the start, Fixed stops kept in time order inside their windows; returns the order, times, km before and after, and warnings. | driver `trip_updated` when started |
+| `cancelTrip(jobId, reason, actor)` *(R7)* | `POST /dispatch/trips/{id}/cancel` | `create_trips` | Reason required; not once On Trip. Each request on the trip goes back to Pending with its tasks; the trip's own tasks stay on it; an outside booking and a production release are cancelled. `FieldService.cancelTrip` uses it. | driver (or the outside arranger) `trip_cancelled`; requesters `request_changed` |
+| `saveTripStops(jobId, stops, actor)` *(R7)* | part of `PATCH /dispatch/trips/{id}` | planners | The trip form's stops. A row with an id is updated in place; a request's stop keeps its request, place, activity and contact and cannot be removed here, only reordered; the trip's own stops can be added, changed and removed. | — |
+| `tellReassigned(before, reason)` *(R7)* | inside `POST /dispatch/trips/{id}/reassign` | system | Called after a trip got another driver or vehicle; `before` is the trip as it was. | the replaced driver and every requester `trip_changed` |
+| `createDirectOutsideTrip(form, actor)` *(R7)* | `POST /dispatch/outside` without `request_ids` | planners | An outside trip with no request: vehicle type, arranger, date, start, places, stops. Status To arrange. | arranger `outside_to_arrange` |
 | `driverDay(driverId, date)` | `GET /dispatch/drivers/{id}/day?date=` | planners | Runs, trips, breaks, releases in time order, with "Add to this trip". | — |
 
 ### Driving: Job Done outcomes, closing (spec 4.3)
@@ -263,7 +267,17 @@ All require an active Production Manager. They take the action time `at` and nee
 ### Departments (spec 11)
 | Action | Endpoint idea | Who | Rules |
 |---|---|---|---|
-| `departments()`, `departmentInUse(id)`, `canDeleteDepartment(id)`, `deactivateDepartment(id, actor)`, `movePeople(fromId, toId, actor)` | `GET/POST/PATCH/DELETE /departments` | administrators | General (company) cannot be deleted or deactivated and is never a person's department. A department in use (people, requests, trips) can only be deactivated; move its people first to delete it. |
+| `departments()`, `departmentInUse(id)`, `createDepartment(name, actor)`, `renameDepartment(id, name, actor)`, `activateDepartment(id, actor)`, `deactivateDepartment(id, actor)`, `canDeleteDepartment(id)`, `deleteDepartment(id, actor)`, `movePeople(fromId, toId, actor, userIds?)` *(R7: create, rename, activate, delete, and moving only some people)* | `GET/POST/PATCH/DELETE /departments` | administrators | General (company) cannot be deleted or deactivated and is never a person's department. A department in use (people, requests, trips) can only be deactivated; move its people first to delete it. |
+
+### Places (R7): `PlaceService`
+`services/place-service.js`, no screen code, for the panel and the app (R8). The Google results are a fixed demo list; the real system calls Google Places from the server.
+
+| Action | Endpoint idea | Who | Rules |
+|---|---|---|---|
+| `search(q)` | `GET /places?q=` | anyone who fills in a place | Saved active places first, then Google results; a result that is already saved is not offered twice. |
+| `saveGoogleResult(result, opts)` / `savePin(pin, opts)` | `POST /locations` | same | A Google place that is already saved is reused. A new one gets `source` and coordinates, and `needs_check: true` unless an administrator adds it on the Locations page. |
+| `needsCheck()` / `markChecked(id, by)` | `GET /locations?needs_check=1` / `POST /locations/{id}/checked` | administrators | — |
+| `usage(id)` / `merge(fromId, intoId, actor)` | `GET /locations/{id}/usage` / `POST /locations/{id}/merge` | administrators | Every reference moves to the kept place; the duplicate becomes Inactive with `merged_into_id`. |
 
 <!-- collections:start (generated by .app-verify-v1.1/tools/contract-catalog.mjs; edit the meanings there) -->
 

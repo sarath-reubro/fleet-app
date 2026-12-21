@@ -288,10 +288,10 @@
         const { modalEl, modal } = global.UI.showModal({
           title: 'Cancel leave',
           bodyHtml: `
-            <p>Cancel this leave for ${esc(S().getDriverName(l.driver_id))}? Cover assignments made for it end, and his staff runs go back to him.</p>
+            <p>Cancel this leave for ${esc(S().getDriverName(l.driver_id))}? Cover assignments made for it end, and the staff runs go back to the driver.</p>
             <label class="form-label fw-semibold" for="cnReason">Reason*</label>
             <textarea id="cnReason" class="form-control mb-2" rows="2" placeholder="e.g. Came back early"></textarea>
-            <div class="form-check"><input class="form-check-input" type="checkbox" id="cnGiveBack" checked><label class="form-check-label small" for="cnGiveBack">Give back his trips and on-call slots that have not started</label></div>`,
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="cnGiveBack" checked><label class="form-check-label small" for="cnGiveBack">Give back the trips and on-call slots that have not started</label></div>`,
           footerHtml: `<button class="btn btn-outline-secondary" data-bs-dismiss="modal">Keep leave</button><button id="cnSave" class="btn btn-danger">Cancel leave</button>`
         });
         modalEl.querySelector('#cnSave').addEventListener('click', () => {

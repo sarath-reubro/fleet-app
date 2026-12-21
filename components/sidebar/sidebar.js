@@ -8,7 +8,8 @@
       { id: 'chart', label: 'Daily Transport Chart', icon: 'bi-table', hash: '#/daily-transport/chart', match: ['/daily-transport/chart'] },
       { id: 'runs', label: 'Staff Runs', icon: 'bi-bus-front', hash: '#/daily-transport', match: ['/daily-transport', '/daily-transport/detail'], badge: 'transport' },
       { id: 'trips', label: 'Trip Sheets', icon: 'bi-file-earmark-text', hash: '#/trip-sheets', match: ['/trip-sheets', '/jobs'] },
-      { id: 'fleet', label: 'Fleet Board', icon: 'bi-kanban', hash: '#/fleet-board/vehicles', match: ['/fleet-board/vehicles', '/fleet-board/drivers', '/fleet-board/progress'] },
+      { id: 'outside', label: 'Outside Vehicles', icon: 'bi-truck-flatbed', hash: '#/outside-vehicles', match: ['/outside-vehicles'] },
+      { id: 'fleet', label: 'Fleet Board', icon: 'bi-kanban', hash: '#/fleet-board/vehicles', match: ['/fleet-board/vehicles', '/fleet-board/drivers', '/fleet-board/map', '/fleet-board/progress'] },
       { id: 'calendar', label: 'Dispatch Calendar', icon: 'bi-calendar3-range', hash: '#/fleet-board/calendar', match: ['/fleet-board/calendar'] },
       { id: 'requests', label: 'Trip Requests', icon: 'bi-clipboard-check', hash: '#/vehicle-requests', match: ['/vehicle-requests'], badge: 'requests' }
     ] },
@@ -24,7 +25,8 @@
       { id: 'documents', label: 'Documents & Expiry', icon: 'bi-file-earmark-medical', hash: '#/documents', match: ['/documents'] }
     ] },
     { section: 'People', items: [
-      { id: 'users', label: 'Employees & Users', icon: 'bi-people', hash: '#/users', match: ['/users'] },
+      { id: 'users', label: 'App Users', icon: 'bi-person-workspace', hash: '#/users', match: ['/users'] },
+      { id: 'employees', label: 'Employees', icon: 'bi-people', hash: '#/employees', match: ['/employees'] },
       { id: 'groups', label: 'Employee Groups', icon: 'bi-diagram-3', hash: '#/employee-groups', match: ['/employee-groups'] },
       { id: 'mapping', label: 'Who Travels Where', icon: 'bi-signpost-split', hash: '#/employee-route-mapping', match: ['/employee-route-mapping'] },
       { id: 'drivers', label: 'Drivers', icon: 'bi-person-badge', hash: '#/drivers', match: ['/drivers'] },
@@ -35,6 +37,7 @@
       { id: 'routes', label: 'Routes', icon: 'bi-signpost-2', hash: '#/routes', match: ['/routes'] },
       { id: 'settings', label: 'Settings', icon: 'bi-gear', children: [
         { label: 'Company & rules', hash: '#/settings/company' },
+        { label: 'Departments', hash: '#/settings/departments' },
         { label: 'Trip categories', hash: '#/settings/trip-categories' },
         { label: 'Lists & types', hash: '#/settings/masters' },
         { label: 'Roles & permissions', hash: '#/settings/roles' },
@@ -51,7 +54,8 @@
         { label: 'Trips by category', hash: '#/reports/trip-types' },
         { label: 'Driver hours', hash: '#/reports/driver-activity' },
         { label: 'Trip register', hash: '#/reports/register' },
-        { label: 'On-call call-outs', hash: '#/reports/callouts' }
+        { label: 'On-call call-outs', hash: '#/reports/callouts' },
+        { label: 'Outside vehicles', hash: '#/reports/outside' }
       ] },
       { id: 'activity', label: 'Activity Log', icon: 'bi-clock-history', hash: '#/activity-log', match: ['/activity-log'] },
       { id: 'notifications', label: 'Notifications', icon: 'bi-bell', hash: '#/notifications', match: ['/notifications'], badge: 'unread' }

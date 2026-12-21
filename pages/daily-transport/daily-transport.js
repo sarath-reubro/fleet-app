@@ -238,23 +238,29 @@
       const company = S().peekSettings().company || {};
       const byVehicle = {};
       runs.forEach(r => { (byVehicle[r.vehicle_id] = byVehicle[r.vehicle_id] || []).push(r); });
+      const chart = O().dailyChart(date);
       const totalPax = runs.reduce((a, r) => a + (r.passenger_count || 0), 0);
+      const totalExpected = chart.runs.filter(r => !r.named).reduce((a, r) => a + r.count, 0);
 
       const runBlock = (r) => {
         const { stops, passengers } = runContent(r);
         const absent = absentFor(r);
         const st = E().getRunAssignmentStatus(r);
         const drv = r.driver_id ? S().getDriverWithUser(r.driver_id) : null;
+        const named = (r.passenger_count || 0) > 0;
+        const expectN = O().runPassengerCount(r);
+        const headCount = named ? `${r.passenger_count} employees` : `${expectN} expected`;
+        const marks = (chart.runs.find(x => x.id === r.id) || {}).stops || [];
         return `
           <div class="chart-run">
             <div class="chart-run-head">
               <div><span class="fw-bold tabular">${esc(r.planned_start)}–${esc(r.planned_end)}</span> · <span class="fw-semibold">${esc(r.name)}</span> <span class="small text-muted">${esc(r.run_number)}</span></div>
-              <div class="small">Driver: <strong class="${drv ? '' : 'text-danger'}">${drv ? esc(drv.full_name) : 'NO DRIVER'}</strong>${drv ? ` · ${esc(drv.phone || '')}` : ''} ${['Needs driver', 'Driver unavailable', 'Cover driver', 'Changed for this day'].includes(st) ? global.UI.statusBadge(st) : ''} · ${global.UI.statusBadge(r.status === 'Unassigned' ? 'Needs driver' : r.status)} · ${r.passenger_count} employees</div>
+              <div class="small">Driver: <strong class="${drv ? '' : 'text-danger'}">${drv ? esc(drv.full_name) : 'NO DRIVER'}</strong>${drv ? ` · ${esc(drv.phone || '')}` : ''} ${['Needs driver', 'Driver unavailable', 'Cover driver', 'Changed for this day'].includes(st) ? global.UI.statusBadge(st) : ''} · ${global.UI.statusBadge(r.status === 'Unassigned' ? 'Needs driver' : r.status)} · ${esc(headCount)}</div>
             </div>
             <table class="table table-sm">
               <thead><tr><th style="width:70px">Time</th><th style="width:170px">Stop</th><th style="width:90px">Activity</th><th>Getting on</th><th>Getting off</th>${r.status !== 'Assigned' && r.status !== 'Unassigned' ? '<th style="width:70px">Actual</th>' : ''}</tr></thead>
               <tbody>
-                ${stops.map(s => {
+                ${stops.map((s, i) => {
                   const on = passengers.filter(p => Number(p.pickup_stop_seq) === Number(s.sequence));
                   const off = passengers.filter(p => Number(p.dropoff_stop_seq) === Number(s.sequence));
                   const cell = (list, names) => {
@@ -262,7 +268,11 @@
                     const g = groupedNames(list);
                     return Object.entries(g).map(([gn, nm]) => `<div><strong>${nm.length}</strong> · ${esc(gn)}${names && showNames ? `<div class="chart-names">${nm.map(esc).join(', ')}</div>` : ''}</div>`).join('');
                   };
-                  return `<tr><td class="tabular fw-semibold">${esc(s.planned_time)}</td><td>${esc(S().getLocationName(s.location_id))}</td><td>${esc(s.activity)}</td><td>${cell(on, true)}</td><td>${cell(off, false)}</td>${r.status !== 'Assigned' && r.status !== 'Unassigned' ? `<td class="tabular">${esc(s.actual_time || '—')}</td>` : ''}</tr>`;
+                  const mark = marks[i] || { on: '—', off: '—' };
+                  const plain = (value) => value && value !== '—' ? `<span class="r7-expected">${esc(value)}</span>` : '<span class="text-muted">—</span>';
+                  const onCell = named ? cell(on, true) : plain(mark.on);
+                  const offCell = named ? cell(off, false) : plain(mark.off);
+                  return `<tr><td class="tabular fw-semibold">${esc(s.planned_time)}</td><td>${esc(S().getLocationName(s.location_id))}</td><td>${esc(s.activity)}</td><td>${onCell}</td><td>${offCell}</td>${r.status !== 'Assigned' && r.status !== 'Unassigned' ? `<td class="tabular">${esc(s.actual_time || '—')}</td>` : ''}</tr>`;
                 }).join('')}
               </tbody>
             </table>
@@ -283,7 +293,7 @@
             </div>
             <div class="form-check form-switch ms-1"><input class="form-check-input" type="checkbox" id="chNames" ${showNames ? 'checked' : ''}><label class="form-check-label small" for="chNames">Show names</label></div>
             <button type="button" id="chExcel" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
-            <button type="button" id="chShare" class="btn btn-outline-success btn-sm"><i class="bi bi-whatsapp me-1"></i>Share</button>
+            <button type="button" id="chShare" class="btn btn-outline-secondary btn-sm"><i class="bi bi-clipboard me-1"></i>Copy as text</button>
             <button type="button" id="chPrint" class="btn btn-primary btn-sm"><i class="bi bi-printer me-1"></i>Print / PDF</button>`
         })}
         <div class="chart-sheet">
@@ -292,7 +302,7 @@
               <div class="small text-muted text-uppercase fw-semibold">${esc(company.name || '')} · Daily transport chart</div>
               <h5 class="mb-0">${V().formatDayLong(date)}</h5>
             </div>
-            <div class="small text-muted text-end">${runs.length} staff run(s) · ${totalPax} employee journeys · ${trips.length} other trip(s)<br>Printed ${V().formatDayShort(S().getRefDate())} ${S().getNowTime()}</div>
+            <div class="small text-muted text-end">${runs.length} staff run(s) · ${totalPax} employee journeys${totalExpected ? ` · ${totalExpected} expected` : ''} · ${trips.length} other trip(s)<br>Printed ${V().formatDayShort(S().getRefDate())} ${S().getNowTime()}</div>
           </div>
           ${Object.keys(byVehicle).length ? Object.entries(byVehicle).map(([vid, list]) => {
             const v = S().getById('vehicles', vid);
@@ -321,19 +331,19 @@
       container.querySelector('#chNames').addEventListener('change', e => { showNames = e.target.checked; render(); });
       container.querySelector('#chPrint').addEventListener('click', () => window.print());
       container.querySelector('#chShare').addEventListener('click', () => {
-        const lines = [`*${company.name || ''} transport – ${V().formatDayShort(date)}*`];
-        runs.sort((a, b) => a.planned_start.localeCompare(b.planned_start)).forEach(r => lines.push(`${r.planned_start} ${r.name} – ${r.driver_id ? S().getDriverName(r.driver_id) : 'NO DRIVER'} (${S().getVehicleLabel(r.vehicle_id)}, ${r.passenger_count} pax)`));
-        trips.forEach(j => lines.push(`${j.planned_start.slice(11, 16)} ${j.trip_number} ${S().getTripTypeName(j.trip_type_id)} – ${S().getDriverName(j.driver_id)} (${S().getVehicleLabel(j.vehicle_id)})`));
-        window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener');
+        global.ExportService.copyText(O().chartShareText(date));
       });
       container.querySelector('#chExcel').addEventListener('click', () => {
         const rows = [];
         runs.forEach(r => {
           const { stops, passengers } = runContent(r);
-          stops.forEach(s => {
+          const marks = (chart.runs.find(x => x.id === r.id) || {}).stops || [];
+          stops.forEach((s, i) => {
             const on = passengers.filter(p => Number(p.pickup_stop_seq) === Number(s.sequence)).map(p => personName(p.user_id));
             const off = passengers.filter(p => Number(p.dropoff_stop_seq) === Number(s.sequence)).map(p => personName(p.user_id));
-            rows.push({ run: r.name, vehicle: S().getVehicleFullLabel(r.vehicle_id), driver: S().getDriverName(r.driver_id), time: s.planned_time, stop: S().getLocationName(s.location_id), activity: s.activity, on: on.join(', '), off: off.join(', ') });
+            const namedRow = (r.passenger_count || 0) > 0;
+            const mark = marks[i] || { on: '—', off: '—' };
+            rows.push({ run: r.name, vehicle: S().getVehicleFullLabel(r.vehicle_id), driver: S().getDriverName(r.driver_id), time: s.planned_time, stop: S().getLocationName(s.location_id), activity: s.activity, on: namedRow ? on.join(', ') : mark.on, off: namedRow ? off.join(', ') : mark.off });
           });
         });
         global.ExportService.exportToExcel(`transport_chart_${date}.xlsx`, 'Chart', rows, [
@@ -396,7 +406,7 @@
                   const st = E().getRunAssignmentStatus(r);
                   return `<tr>
                     <td class="tabular">${V().formatDayShort(r.date)}<div class="fw-semibold">${esc(r.planned_start)}–${esc(r.planned_end)}</div></td>
-                    <td><div class="fw-semibold">${esc(r.name)}</div><div class="small text-muted">${esc(r.run_number)} · ${r.passenger_count} employees${r.absent_count ? ` · ${r.absent_count} not travelling` : ''}${r.is_projected ? ' · not generated yet' : ''}</div></td>
+                    <td><div class="fw-semibold">${esc(r.name)}</div><div class="small text-muted">${esc(r.run_number)} · ${(r.passenger_count || 0) > 0 ? `${r.passenger_count} employees` : `${O().runPassengerCount(r)} expected`}${r.absent_count ? ` · ${r.absent_count} not travelling` : ''}${r.is_projected ? ' · not generated yet' : ''}</div></td>
                     <td>${esc(S().getVehicleLabel(r.vehicle_id))}${r.replacement_id ? '<div class="small text-muted">Replacement vehicle</div>' : ''}${!vc.ok && !['Completed', 'Cancelled'].includes(r.status) ? `<div class="small text-danger fw-semibold">${esc(vc.reasons[0])}</div>` : ''}</td>
                     <td>${driverCell(r)}</td>
                     <td>${['Needs driver', 'Driver unavailable'].includes(st) && !['Completed', 'Cancelled'].includes(r.status) ? global.UI.statusBadge(st) : global.UI.statusBadge(r.status)}</td>
@@ -443,15 +453,21 @@
       const anyOverride = ov.driver || ov.vehicle || ov.times || ov.passengers;
       const leave = run.original_driver_id ? S().hasDriverLeaveOnDate(run.original_driver_id, run.date) : null;
       const isPast = run.date < S().getRefDate();
+      const namedRun = (run.passenger_count || 0) > 0;
+      const expectN = O().runPassengerCount(run);
+      const peopleLabel = namedRun ? `${passengers.length} employees` : `${expectN} expected`;
+      const chartStops = namedRun ? [] : (((O().dailyChart(run.date).runs.find(x => x.id === run.id) || {}).stops) || []);
+      const markOf = (i) => chartStops[i] || { on: '—', off: '—', text: '—' };
 
       let body = '';
       const nextPending = stops.find(x => x.status !== 'Reached');
       if (tab === 'stops') {
+        const onOffHead = namedRun ? '<th>On / off</th>' : '<th>Getting on</th><th>Getting off</th>';
         body = `<div class="table-responsive"><table class="table table-enterprise align-middle mb-0">
-          <thead><tr><th>#</th><th>Time</th><th>Stop</th><th>Activity</th><th>On / off</th><th>Reached</th>${!locked && !isPast ? '<th></th>' : ''}</tr></thead>
-          <tbody>${stops.map(s => `<tr>
+          <thead><tr><th>#</th><th>Time</th><th>Stop</th><th>Activity</th>${onOffHead}<th>Reached</th>${!locked && !isPast ? '<th></th>' : ''}</tr></thead>
+          <tbody>${stops.map((s, i) => `<tr>
             <td>${s.sequence}</td><td class="tabular fw-semibold">${esc(s.planned_time)}</td><td>${esc(S().getLocationName(s.location_id))}<div class="small text-muted">${esc(s.remarks || '')}</div></td><td>${esc(s.activity)}</td>
-            <td class="tabular">${s.pickup_count ? `+${s.pickup_count}` : ''}${s.pickup_count && s.dropoff_count ? ' / ' : ''}${s.dropoff_count ? `−${s.dropoff_count}` : ''}${!s.pickup_count && !s.dropoff_count ? '—' : ''}</td>
+            ${namedRun ? `<td class="tabular">${s.pickup_count ? `+${s.pickup_count}` : ''}${s.pickup_count && s.dropoff_count ? ' / ' : ''}${s.dropoff_count ? `−${s.dropoff_count}` : ''}${!s.pickup_count && !s.dropoff_count ? '—' : ''}</td>` : `<td>${esc(markOf(i).on)}</td><td>${esc(markOf(i).off)}</td>`}
             <td class="tabular">${s.actual_time ? `${esc(s.actual_time)}${s.updated_by_admin ? ' <span class="small text-muted">(by admin)</span>' : ''}` : '—'}</td>
             ${!locked && !isPast ? `<td class="text-end">${nextPending && s.id === nextPending.id && run.driver_id && run.date === S().getRefDate() ? `<button type="button" class="btn btn-sm btn-outline-secondary mark-stop" data-id="${s.id}" title="Use when the driver cannot tap">Mark reached for driver</button>` : ''}</td>` : ''}
           </tr>`).join('')}</tbody></table></div>`;
@@ -462,7 +478,7 @@
           const ps = stops.find(s => Number(s.sequence) === Number(list[0].pickup_stop_seq));
           const ds = stops.find(s => Number(s.sequence) === Number(list[0].dropoff_stop_seq));
           return `<div class="mb-3"><div class="fw-semibold">${esc(gn)} <span class="text-muted small">(${list.length}) · on at ${esc(ps ? S().getLocationName(ps.location_id) + ' ' + ps.planned_time : '—')}, off at ${esc(ds ? S().getLocationName(ds.location_id) + ' ' + ds.planned_time : '—')}</span></div><div class="small">${list.map(p => esc(personName(p.user_id))).join(', ')}</div></div>`;
-        }).join('') || global.UI.emptyState('No employees on this run.')}
+        }).join('') || (namedRun ? global.UI.emptyState('No employees on this run.') : `<div class="fw-semibold mb-2">${expectN} expected</div><ul class="mb-0">${stops.map((s, i) => `<li>${esc(s.planned_time)} ${esc(S().getLocationName(s.location_id))}, ${esc(markOf(i).text)}</li>`).join('')}</ul>`)}
         ${absent.length ? `<div class="alert alert-light border small mb-0"><strong>Not travelling today (${absent.length}):</strong> ${absent.map(a => `${esc(personName(a.user_id))} – ${esc(a.absence_reason)}`).join('; ')}</div>` : ''}`;
       } else if (tab === 'history') {
         body = hist.length ? `<div class="table-responsive"><table class="table table-enterprise mb-0"><thead><tr><th>When</th><th>Change</th><th>From</th><th>To</th><th>Reason</th><th>By</th></tr></thead><tbody>
@@ -493,17 +509,17 @@
           <div class="col-md-3"><div class="enterprise-card p-3 h-100 d-flex gap-2">${veh && veh.photo ? `<img src="${veh.photo}" alt="" class="veh-thumb">` : ''}<div><div class="small text-muted">Vehicle</div><div class="fw-bold">${esc(veh ? veh.make + ' ' + veh.model : '—')}</div><div class="small text-muted">${esc(veh ? veh.registration_number : '')}${ov.vehicle ? ' · changed for this day' : (run.replacement_id ? ' · replacement' : '')}</div></div></div></div>
           <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Driver</div>${driverCell(run)}</div></div>
           <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Planned / actual</div><div class="fw-bold tabular">${esc(run.planned_start)}–${esc(run.planned_end)}${ov.times ? ' <span class="small text-muted">(changed)</span>' : ''}</div><div class="small text-muted">Actual: ${run.actual_start ? esc(run.actual_start + '–' + (run.actual_end || '…')) : '—'}</div></div></div>
-          <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Status</div>${global.UI.statusBadge(run.status === 'Unassigned' ? 'Needs driver' : run.status)}<div class="small text-muted mt-1">${passengers.length} employees${absent.length ? ` · ${absent.length} not travelling` : ''}</div></div></div>
+          <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Status</div>${global.UI.statusBadge(run.status === 'Unassigned' ? 'Needs driver' : run.status)}<div class="small text-muted mt-1">${esc(peopleLabel)}${absent.length ? ` · ${absent.length} not travelling` : ''}</div></div></div>
         </div>
         <div class="enterprise-card">
           <ul class="nav nav-tabs px-3 pt-2">
-            ${[['stops', 'Stops & progress'], ['people', `Employees (${passengers.length})`], ['history', `Driver changes (${hist.length})`], ['delays', `Delays (${delays.length})`]].map(([k, l]) => `<li class="nav-item"><button type="button" class="nav-link ${tab === k ? 'active fw-semibold' : ''}" data-tab="${k}">${l}</button></li>`).join('')}
+            ${[['stops', 'Stops & progress'], ['people', namedRun ? `Employees (${passengers.length})` : `${expectN} expected`], ['history', `Driver changes (${hist.length})`], ['delays', `Delays (${delays.length})`]].map(([k, l]) => `<li class="nav-item"><button type="button" class="nav-link ${tab === k ? 'active fw-semibold' : ''}" data-tab="${k}">${l}</button></li>`).join('')}
           </ul>
           <div class="p-3">${body}</div>
         </div>
         ${!locked && !isPast && run.driver_id ? `
           <div class="mt-3 p-3 border rounded bg-light-subtle d-flex flex-wrap justify-content-between align-items-center gap-2 small">
-            <div><span class="proto-pill me-2">DRIVER APP (DEMO)</span>Show what happens when the driver taps on his phone.</div>
+            <div><span class="proto-pill me-2">DRIVER APP (DEMO)</span>Show what happens when the driver taps on the phone.</div>
             <div class="d-flex gap-2">
               ${run.status === 'Assigned' ? '<button type="button" id="simStart" class="btn btn-sm btn-outline-primary">Driver taps Start</button>' : ''}
               <button type="button" id="simDone" class="btn btn-sm btn-outline-success">Driver reaches every stop</button>

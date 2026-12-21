@@ -231,6 +231,7 @@
     }
     set('original_driver_id', plan.regular_driver_id);
     set('absent_count', plan.absent_count);
+    set('expected_passengers', tt.expected_passengers ?? null);
 
     let stopsChanged = false;
     if (!ov.times) {

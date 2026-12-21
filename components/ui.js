@@ -24,6 +24,51 @@
     return 'badge-soft-secondary';
   }
 
+  function priorityWord(priority) {
+    const raw = priority === 'Normal' || !priority ? 'Fixed' : priority;
+    if (raw === 'Emergency') return 'Emergency';
+    if (raw === 'Fixed') return 'Fixed time';
+    return 'Flexible';
+  }
+
+  function priorityBadge(priority) {
+    const raw = priority === 'Normal' || !priority ? 'Fixed' : priority;
+    const tone = raw === 'Emergency' ? 'danger' : (raw === 'Fixed' ? 'info' : 'secondary');
+    return toneBadge(priorityWord(raw), tone);
+  }
+
+  function departmentName(id) {
+    if (!id) return '—';
+    try {
+      const name = global.RequestService && global.RequestService.departmentName(id);
+      return name || '—';
+    } catch (e) { return '—'; }
+  }
+
+  // Active departments by default. valueKey 'name' keeps the user form compatible with setValue('Store').
+  function departmentSelect(opts) {
+    const o = opts || {};
+    const name = o.name || 'department_id';
+    const id = o.id || name;
+    const valueKey = o.valueKey === 'name' ? 'name' : 'id';
+    const list = (global.RequestService ? global.RequestService.departments({ includeGeneral: !!o.includeGeneral, includeInactive: !!o.includeInactive }) : []).filter(d => d.id !== o.excludeId);
+    const cur = o.value == null ? '' : String(o.value);
+    let extra = '';
+    if (cur && !list.some(d => String(d[valueKey]) === cur) && global.StorageService) {
+      const byId = valueKey === 'id' ? global.StorageService.getById('departments', cur) : null;
+      const byName = global.StorageService.peek('departments').find(d => d.name === cur);
+      const d = byId || byName;
+      if (d && (o.includeGeneral || !d.is_system)) extra = `<option value="${esc(d[valueKey])}" selected>${esc(d.name)}${d.status !== 'Active' ? ' (inactive)' : ''}</option>`;
+      else extra = `<option value="${esc(cur)}" selected>${esc(cur)}</option>`;
+    }
+    const placeholder = o.placeholder == null ? '—' : o.placeholder;
+    const options = (placeholder === false ? '' : `<option value="">${esc(placeholder)}</option>`)
+      + extra
+      + list.map(d => `<option value="${esc(d[valueKey])}" ${String(d[valueKey]) === cur ? 'selected' : ''}>${esc(d.name)}</option>`).join('');
+    const cls = 'form-select' + (o.className ? ' ' + o.className : '');
+    return `<select class="${cls}" id="${esc(id)}" name="${esc(name)}" ${o.required ? 'required' : ''}>${options}</select>`;
+  }
+
   function statusBadge(status) {
     const s = String(status || '—');
     return `<span class="status-badge ${badgeClassFor(s)}">${esc(s)}</span>`;
@@ -217,6 +262,9 @@
   global.UI = {
     esc,
     statusBadge,
+    priorityBadge,
+    departmentSelect,
+    departmentName,
     toneBadge,
     liveStatus,
     tagChips,

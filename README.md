@@ -1,6 +1,6 @@
 # MSPV Transport: Fleet & Driver Management, prototype v1.1 (admin panel and app)
 
-**Version 1.1, in progress (change rollout).** A separate copy of the v1.0 prototype, changed by `Internal/Change Rollout Bible.md` to follow the final spec v1.1. **R1 (done):** data model 3.2, seed 3.2.0 and the shared rules (`services/request-service.js`); the screens are still the v1.0 screens, kept working, and change in R7 (web panel) and R8 (app). See `CHANGES.md` → "Version 1.1", `DEMO_DATA_v3.2.md` (logins, ids, the nine stories) and `app/DATA_CONTRACT.md`. Its browser data is separate from v1.0 (`fdms11_…` keys).
+**Version 1.1, in progress (change rollout).** A separate copy of the v1.0 prototype, changed by `Internal/Change Rollout Bible.md` to follow the final spec v1.1. **R1 (done):** data model 3.2, seed 3.2.0 and the shared rules (`services/request-service.js`); **R7 (done):** the web admin panel, every row of spec 13. The app still has the v1.0 screens, kept working; they change in R8. See `CHANGES.md` → "Version 1.1", `DEMO_DATA_v3.2.md` (logins, ids, the nine stories) and `app/DATA_CONTRACT.md`. Its browser data is separate from v1.0 (`fdms11_…` keys).
 
 A clickable prototype of the web admin panel with the client's real operation loaded. It runs entirely in the browser: there is no server or database, and changes are kept in this browser only.
 
@@ -37,6 +37,7 @@ Contact details are placeholders. To change the sample, edit the build script an
   - `trip-sheet-service.js`: the staff-run engine.
   - `ops-service.js`: who is free when, cover and replacement suggestions, conflicts, production hours, Needs attention.
   - `request-service.js` (v1.1): requests by department, planning, Job Done outcomes, driver changes, breaks and custody, outside vehicles, location.
+  - `place-service.js` (v1.1): place search (saved, Google demo list, pin) and merging duplicates.
 - `pages/`: one folder per module.
-- `components/`: menu, top bar, shared UI.
-- `assets/`: Bootstrap, icons and SheetJS (all local, works offline).
+- `components/`: menu, top bar, shared UI, the map and the place search.
+- `assets/`: Bootstrap, icons, SheetJS and Leaflet (all local, works offline; only the map pictures come from OpenStreetMap).

@@ -13,7 +13,7 @@
 
       const rows = [];
       for (const tt of timetables) {
-        const expanded = global.DailyTransportEngine.expandTimetablePassengers(tt.id, global.StorageService.getRefDate(), { includeAbsent: true });
+        const expanded = global.DailyTransportEngine.expandTimetablePassengers(tt.id, global.StorageService.getRefDate(), { includeAbsent: true }) || [];
         for (const pax of expanded) {
           const usr = users.find(u => u.id === pax.user_id);
           if (!usr) continue;
@@ -64,11 +64,13 @@
         return true;
       });
       const paged = global.StorageService.paginate(filtered, state.page, 10);
+      const employeeCount = global.StorageService.getAll('users').filter(u => u.role === 'Employee').length;
+      const emptyCopy = employeeCount === 0 ? 'No employees added. Staff runs work without names.' : 'No passenger mappings match filters.';
 
       container.innerHTML = `
         ${global.UI.pageHeader({
           title: 'Who travels where',
-          subtitle: 'Every employee, the run that carries him and his pick-up and drop-off point and time, worked out from the timetables. Use it to answer "which bus do I take?".',
+          subtitle: 'Every employee, the run that carries each person and the pick-up and drop-off, worked out from the timetables. Use it to answer "which bus do I take?".',
           breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'Daily Transport' }, { label: 'Employee Route Mapping' }],
           actionsHtml: `<button type="button" id="exportErmBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Export</button>`
         })}
@@ -145,7 +147,7 @@
                     <td>${global.UI.esc(r.dropoff)}</td>
                     <td class="fw-semibold">${global.UI.esc(r.dropoff_time)}</td>
                   </tr>
-                `).join('') : `<tr><td colspan="10">${global.UI.emptyState('No passenger mappings match filters.')}</td></tr>`}
+                `).join('') : `<tr><td colspan="10">${global.UI.emptyState(emptyCopy)}</td></tr>`}
               </tbody>
             </table>
           </div>

@@ -66,7 +66,7 @@
     });
   }
 
-  function dispatch() {
+  function dispatch(opts) {
     formTouchedSinceRender = false;
     const fullPath = getCurrentHashPath();
     const [pathOnly, queryStr] = fullPath.split('?');
@@ -113,6 +113,8 @@
     } else {
       // Keep generated runs in line with timetables, assignments, leave and replacements before every screen.
       try { global.DailyTransportEngine.syncFutureRuns(); } catch (e) { console.error('Run sync failed', e); }
+      // Not on a live refresh: a save from this tab then could undo what the phone saves at the same moment.
+      try { if (global.RequestService && !(opts && opts.live)) global.RequestService.escalateDueChanges(); } catch (e) { console.error('Change escalation failed', e); }
       ensureAppShell();
       global.SidebarComponent.render(pathOnly);
       global.HeaderComponent.render();
@@ -140,7 +142,7 @@
       return;
     }
     const y = window.scrollY;
-    dispatch();
+    dispatch({ live: true });
     window.scrollTo({ top: y, behavior: 'instant' });
   }
 

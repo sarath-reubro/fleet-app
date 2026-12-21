@@ -30,12 +30,13 @@
         return true;
       });
       const paged = global.StorageService.paginate(filtered, state.page, 8);
+      const employeeCount = global.StorageService.getAll('users').filter(u => u.role === 'Employee').length;
 
       container.innerHTML = `
         ${global.UI.pageHeader({
           title: 'Employee groups',
           subtitle: 'Employees who live in the same place, work at the same site and work the same shift. Timetables carry whole groups. Open a group to move people to another group from a date.',
-          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'User Management', hash: '#/users' }, { label: 'Employee groups' }],
+          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'Employees', hash: '#/employees' }, { label: 'Employee groups' }],
           actionsHtml: `
             <button type="button" id="exportGrpBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Export</button>
             <a href="#/employee-groups/add" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add group</a>
@@ -82,6 +83,8 @@
             </div>
           </div>
         </div>
+
+        ${employeeCount ? '' : `<div class="alert alert-light border" id="grpEmptyEmployees">No employees added. Staff runs work without names.</div>`}
 
         <div class="enterprise-card">
           <div class="table-responsive">
@@ -278,7 +281,7 @@
         ${global.UI.pageHeader({
           title: isEdit ? 'Edit employee group' : 'Add employee group',
           subtitle: 'Members must live at the accommodation, work at the site and work the shift of this group, and not be in another group.',
-          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'Employee groups', hash: '#/employee-groups' }, { label: isEdit ? 'Edit group' : 'Add group' }]
+          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'Employees', hash: '#/employees' }, { label: 'Employee groups', hash: '#/employee-groups' }, { label: isEdit ? 'Edit group' : 'Add group' }]
         })}
 
         <div class="enterprise-card p-4 mb-3">

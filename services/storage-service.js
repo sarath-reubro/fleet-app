@@ -172,13 +172,13 @@
 
   function nextId(collection, prefix) {
     let maxNum = 0;
-    let width = 3; // v1.1: a new id keeps the width of the collection's ids (JOB-0044 after JOB-0043, not JOB-044)
+    let width = 0; // v1.1: a new id keeps the width of the collection's ids (JOB-0044 after JOB-0043, DEP-09 after DEP-08)
     const re = new RegExp('^' + prefix + '-(\\d+)$');
     for (const it of peek(collection)) {
       const m = String(it.id || '').match(re);
       if (m) { maxNum = Math.max(maxNum, parseInt(m[1], 10)); width = Math.max(width, m[1].length); }
     }
-    return `${prefix}-${String(maxNum + 1).padStart(width, '0')}`;
+    return `${prefix}-${String(maxNum + 1).padStart(width || 3, '0')}`;
   }
 
   let seqCounter = 0;

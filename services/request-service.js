@@ -20,6 +20,14 @@
   const O = () => global.OpsService;
   const LOG = (...a) => (global.ActivityLogService ? global.ActivityLogService.log(...a) : null);
   const ADMIN_NOTE = (...a) => (global.NotificationService ? global.NotificationService.notify(...a) : null);
+  // One bell note per event. A second call for the same title and record does not add another.
+  function adminNoteOnce(title, message, relatedType, relatedId) {
+    const have = S().peek('notifications').some(n => n.title === title && n.related_type === relatedType && String(n.related_id) === String(relatedId));
+    if (have) return null;
+    return ADMIN_NOTE(title, message, relatedType, relatedId);
+  }
+  const FIELD_WORDS = { purpose: 'Purpose', instructions: 'Instructions', passengers: 'Passengers', passenger_names: 'Passenger names', priority: 'Priority', goods_items: 'Goods', return_needed: 'Return', return_time: 'Return time', fixed_at: 'Time', window_from: 'Window from', needed_by: 'Needed by', start_location_id: 'Start', vehicle_type_id: 'Vehicle type' };
+  const fieldWord = (k) => FIELD_WORDS[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ') : k);
 
   // ---------------------------------------------------------------- constants
   const PRIORITIES = ['Emergency', 'Fixed', 'Flexible'];
@@ -128,15 +136,66 @@
     LOG('Departments', 'Deactivate', `Deactivated ${d.name}`, 'department', depId, []);
     return { ok: true };
   }
-  function movePeople(fromId, toId, actor) {
+  function movePeople(fromId, toId, actor, userIds) {
     const to = S().getById('departments', toId);
     if (!actor || actor.kind !== 'admin') return fail('Only an administrator can move people.');
     if (!to || to.status !== 'Active') return fail('Choose an active department.');
     if (to.is_system) return fail('General (company) is not offered for people.');
-    const ids = S().peek('users').filter(u => u.department_id === fromId).map(u => u.id);
+    let ids = S().peek('users').filter(u => u.department_id === fromId).map(u => u.id);
+    if (Array.isArray(userIds)) {
+      const want = new Set(userIds);
+      ids = ids.filter(id => want.has(id));
+      if (!ids.length) return fail('Choose the people to move.', 'people');
+    }
     S().batch(() => ids.forEach(id => S().update('users', id, { department_id: toId, department: to.name })));
     LOG('Departments', 'Move', `Moved ${ids.length} people from ${departmentName(fromId)} to ${to.name}`, 'department', fromId, []);
     return { ok: true, moved: ids.length };
+  }
+  function uniqueDepartmentName(name, exceptId) {
+    const n = String(name || '').trim();
+    if (!n) return fail('Enter a department name.', 'name');
+    if (S().peek('departments').some(d => d.id !== exceptId && d.name.toLowerCase() === n.toLowerCase())) return fail('A department with this name already exists.', 'name');
+    return { ok: true, name: n };
+  }
+  function createDepartment(name, actor) {
+    if (!actor || actor.kind !== 'admin') return fail('Only an administrator can change departments.');
+    const u = uniqueDepartmentName(name);
+    if (!u.ok) return u;
+    const d = S().create('departments', { name: u.name, status: 'Active', is_system: false, notes: '' }, 'DEP');
+    LOG('Departments', 'Create', `Added department ${d.name}`, 'department', d.id, []);
+    return { ok: true, department: d };
+  }
+  function renameDepartment(depId, name, actor) {
+    if (!actor || actor.kind !== 'admin') return fail('Only an administrator can change departments.');
+    const d = S().getById('departments', depId);
+    if (!d) return fail('Department not found.');
+    if (d.is_system) return fail('General (company) is built in. It cannot be renamed.');
+    const u = uniqueDepartmentName(name, depId);
+    if (!u.ok) return u;
+    S().batch(() => {
+      S().update('departments', depId, { name: u.name });
+      S().peek('users').filter(x => x.department_id === depId).forEach(x => S().update('users', x.id, { department: u.name }));
+    });
+    LOG('Departments', 'Rename', `Renamed ${d.name} to ${u.name}`, 'department', depId, [{ field: 'Name', previous: d.name, updated: u.name }]);
+    return { ok: true, department: S().getById('departments', depId) };
+  }
+  function activateDepartment(depId, actor) {
+    if (!actor || actor.kind !== 'admin') return fail('Only an administrator can change departments.');
+    const d = S().getById('departments', depId);
+    if (!d) return fail('Department not found.');
+    if (d.is_system) return fail('General (company) is built in.');
+    S().update('departments', depId, { status: 'Active' });
+    LOG('Departments', 'Activate', `Activated ${d.name}`, 'department', depId, []);
+    return { ok: true };
+  }
+  function deleteDepartment(depId, actor) {
+    if (!actor || actor.kind !== 'admin') return fail('Only an administrator can change departments.');
+    const gate = canDeleteDepartment(depId);
+    if (!gate.ok) return gate;
+    const d = S().getById('departments', depId);
+    S().remove('departments', depId);
+    LOG('Departments', 'Delete', `Deleted ${d.name}`, 'department', depId, []);
+    return { ok: true };
   }
 
   // Role permission AND the user's own switches, exactly like the app's FieldService.can. Administrators can do everything.
@@ -236,6 +295,17 @@
     const seen = new Set();
     return requestIdsOfTrip(job).map(id => S().getById('vehicleRequests', id)).filter(r => r && r.status !== 'Cancelled' && r.requester_id && !seen.has(r.requester_id) && seen.add(r.requester_id))
       .map(r => notifyUser(eventKey, r.requester_id, title, message, related || { type: 'job', id: job.id }));
+  }
+  // A trip got another driver or vehicle: the driver who loses it hears it, and every requester on it. `before` is the trip as it was.
+  function tellReassigned(before, reason) {
+    const job = S().getById('jobs', before.id);
+    if (!job || (before.driver_id === job.driver_id && before.vehicle_id === job.vehicle_id)) return;
+    const rel = { type: 'job', id: job.id };
+    const no = tripNo(job);
+    if (before.driver_id && before.driver_id !== job.driver_id) notifyDriver('trip_changed', before.driver_id, `${no} reassigned`, `${no} was reassigned${reason ? `: ${reason}` : ''}`, rel);
+    const v = S().getById('vehicles', job.vehicle_id);
+    const d = S().getDriverWithUser(job.driver_id);
+    notifyTripRequesters(job, 'trip_changed', `${no} changed`, `${no} on ${when(job.planned_start)} is now with ${d ? `${d.full_name} (${d.phone})` : 'no driver yet'}${v ? `, ${v.registration_number}` : ''}.`, rel);
   }
 
   function requestEvent(requestId, at, status, event, by) {
@@ -471,7 +541,7 @@
     const FIELDS = ['priority', 'fixed_at', 'window_from', 'needed_by', 'start_location_id', 'passengers', 'passenger_names', 'goods_items', 'vehicle_type_id', 'purpose', 'instructions', 'return_needed', 'return_time'];
     const changes = {};
     FIELDS.forEach(k => { if (patch[k] !== undefined && JSON.stringify(patch[k]) !== JSON.stringify(r[k])) changes[k] = patch[k]; });
-    const describe = () => Object.keys(changes).map(k => (k === 'fixed_at' ? `time ${when(r.fixed_at)} → ${when(changes.fixed_at)}` : k === 'needed_by' ? `needed by ${when(changes.needed_by)}` : k.replace(/_/g, ' '))).join(', ') || 'details';
+    const describe = () => Object.keys(changes).map(k => (k === 'fixed_at' ? `Time ${when(r.fixed_at)} → ${when(changes.fixed_at)}` : k === 'needed_by' ? `Needed by ${when(changes.needed_by)}` : `${fieldWord(k)}: ${changes[k] ?? '—'}`)).join(', ') || 'details';
     if (r.status === 'Pending') {
       S().batch(() => {
         const next = { ...changes };
@@ -535,6 +605,7 @@
             notifyDriver('task_cancelled_by_requester', j.driver_id, `URGENT: ${dep} cancelled`, `${dep} cancelled: skip the ${what}.`, { type: 'job', id: j.id });
           }
           notifyPlanners('task_cancelled_by_requester', `${dep} cancelled during ${j ? tripNo(j) : 'the trip'}`, `${dep} cancelled: skip the ${what}. Reason: ${why}`, { type: 'vehicleRequest', id: r.id }, actor.id);
+          adminNoteOnce('Task cancelled by requester', `${dep} cancelled ${r.id}: skip the ${what}. Reason: ${why}`, 'vehicleRequest', r.id);
         });
       } else {
         // Pending, or approved and not started: immediate. Tasks leave the trip; an empty trip is cancelled.
@@ -658,44 +729,69 @@
     if (res.conflicts.length && !f.allow_conflicts) return { ...fail(`Busy: ${res.conflicts.map(c => `${c.ref} ${c.window} (${c.resource.toLowerCase()})`).join(', ')}.`, 'conflicts'), conflicts: res.conflicts };
     const driver = S().getDriverWithUser(f.driver_id);
     const needsRelease = S().isPartTime(driver) && O().getDutyWindow(driver) && O().getDriverStatusAt(f.driver_id, f.date, f.start_time).code === 'production';
-    if (needsRelease && !f.release && !opts.legacyEndPoint) return { ...fail(`${driver.full_name} is in production then. Release him from production to plan this trip.`, 'release'), needsRelease: true };
+    if (needsRelease && !f.release && !opts.legacyEndPoint) return { ...fail(`${driver.full_name} is in production then. Release the driver from production to plan this trip.`, 'release'), needsRelease: true };
     const at = nowAt(opts);
-    const tasks = list.flatMap(r => tasksOfRequest(r.id).filter(t => t.status !== 'Cancelled'));
+    if (opts.legacyEndPoint && list.length === 1 && !tasksOfRequest(list[0].id).some(t => t.status !== 'Cancelled')) adoptLegacyRequest(list[0].id, actor, opts);
+    const fresh = list.map(r => S().getById('vehicleRequests', r.id));
+    const tasks = fresh.flatMap(r => tasksOfRequest(r.id).filter(t => t.status !== 'Cancelled'));
     const plannedStart = `${f.date}T${f.start_time}`;
-    const startLoc = list[0].start_location_id;
+    const startLoc = fresh[0].start_location_id || fresh[0].pickup_location_id;
     const times = timesFor(startLoc, tasks, plannedStart);
-    const cat = S().getById('tripTypes', list[0].trip_type_id);
-    const goods = list.flatMap(r => r.goods_items || []);
-    const pax = list.reduce((a, r) => a + (Number(r.passengers) || 0), 0);
-    const anyGoods = list.some(r => (S().getById('tripTypes', r.trip_type_id) || {}).classification === 'Goods');
+    const cat = S().getById('tripTypes', fresh[0].trip_type_id);
+    const goods = fresh.flatMap(r => r.goods_items || []);
+    const isGoodsRequest = r => (S().getById('tripTypes', r.trip_type_id) || {}).classification === 'Goods';
+    // A combined trip carries the passengers of all its passenger requests, also next to goods.
+    const pax = fresh.filter(r => !isGoodsRequest(r)).reduce((a, r) => a + (Number(r.passengers) || 0), 0);
+    const anyGoods = fresh.some(isGoodsRequest);
+    const askedPax = f.passengers === undefined || f.passengers === null || f.passengers === '' ? null : Number(f.passengers);
     const id = nextJobId();
     const no = nextTripNumber();
-    const legacyEnd = !!opts.legacyEndPoint && list.length === 1 && tasks.length === 1;
+    const legacyEnd = !!opts.legacyEndPoint && fresh.length === 1 && tasks.length === 1;
     const endLoc = legacyEnd ? tasks[0].location_id : (f.end_location_id || startLoc);
     const endTime = res.en >= 1440 ? `${V().addDaysToDate(f.date, 1)}T${hm(res.en - 1440)}` : `${f.date}T${hm(res.en)}`;
+    const emp = fresh[0].requester_id ? S().getById('users', fresh[0].requester_id) : null;
+    const flightNo = norm(f.flight_number);
+    const flightDt = norm(f.flight_datetime) || (flightNo && norm(f.flight_time) ? `${f.date}T${norm(f.flight_time)}` : '');
+    const names = fresh.map(r => r.passenger_names).filter(Boolean).join('; ');
     const job = {
-      id, job_number: no, trip_number: no, trip_type_id: list[0].trip_type_id, priority: highestPriority(list), department_id: tripDepartment(list), vehicle_mode: 'company',
-      vehicle_type_id: res.v.vehicle_type_id || null, source_type: 'Vehicle Request', vehicle_request_id: list[0].id, date: f.date, planned_start: plannedStart, expected_end: endTime,
+      id, job_number: no, trip_number: no, trip_type_id: fresh[0].trip_type_id, priority: highestPriority(fresh), department_id: tripDepartment(fresh), vehicle_mode: 'company',
+      vehicle_type_id: res.v.vehicle_type_id || null, source_type: 'Vehicle Request', vehicle_request_id: fresh[0].id, date: f.date, planned_start: plannedStart, expected_end: endTime,
       revised_end: null, actual_start: null, actual_end: null, vehicle_id: f.vehicle_id, driver_id: f.driver_id, start_location_id: startLoc, end_location_id: endLoc,
-      destination_action: 'Complete at Destination', return_location_id: null, status: 'Assigned', passenger_count: pax, passenger_name: list.map(r => r.passenger_names).filter(Boolean).join('; '),
-      contact_number: '', instructions: [list.map(r => r.instructions).filter(Boolean).join(' '), norm(f.remarks)].filter(Boolean).join(' '), attachment: null, created_by: actor.name,
-      cancel_reason: '', vehicle_class: anyGoods ? 'Goods' : (cat ? cat.classification : 'Passenger'), flight_number: '', flight_datetime: '', goods_items: goods,
+      destination_action: 'Complete at Destination', return_location_id: null, status: 'Assigned', passenger_count: fresh.length > 1 || anyGoods || askedPax === null || Number.isNaN(askedPax) ? pax : askedPax,
+      passenger_name: names || (legacyEnd && emp ? fullName(emp) : ''), contact_number: legacyEnd && emp ? (emp.phone || '') : '',
+      instructions: legacyEnd ? (fresh[0].instructions || fresh[0].purpose || '') : [fresh.map(r => r.instructions).filter(Boolean).join(' '), norm(f.remarks)].filter(Boolean).join(' '),
+      attachment: null, created_by: actor.name, cancel_reason: '', vehicle_class: anyGoods ? 'Goods' : (cat ? cat.classification : 'Passenger'),
+      flight_number: flightNo, flight_datetime: flightDt, goods_items: goods,
       total_weight_kg: goods.reduce((a, g) => a + (Number(g.weight_kg) || 0), 0), repeat_series_id: null, pod: null
     };
-    const warnings = planWarnings(f.vehicle_id, list, tasks, plannedStart, startLoc);
+    const warnings = planWarnings(f.vehicle_id, fresh, tasks, plannedStart, startLoc);
     S().batch(() => {
       S().create('jobs', job, 'JOB');
       tasks.forEach((t, i) => S().update('jobTasks', t.id, { job_id: id, sequence: i + 1, planned_time: (f.task_times && f.task_times[t.id]) || t.planned_time || times[i].time, on_hold: false, trip_point: legacyEnd ? 'end' : null }));
-      if (needsRelease && f.release) O().createRelease(f.driver_id, f.date, f.start_time, hm(res.en % 1440), `${tripNo(job)} (${list.map(r => r.id).join(', ')})`, id);
-      tripLog(id, at, `Planned from ${list.map(r => r.id).join(' and ')} by ${actor.name}${list.length > 1 ? ' (combined)' : ''}: ${driver.full_name}, ${res.v.registration_number}`);
-      const combinedTxt = list.length > 1 ? ' with another department\'s task' : '';
-      list.forEach(r => {
+      if (needsRelease && f.release) O().createRelease(f.driver_id, f.date, f.start_time, hm(res.en % 1440), `${tripNo(job)} (${fresh.map(r => r.id).join(', ')})`, id);
+      if (legacyEnd) tripLog(id, at, `Trip created & assigned via Vehicle Request ${fresh[0].request_number || fresh[0].id} approval by ${actor.name}`);
+      else tripLog(id, at, `Planned from ${fresh.map(r => r.id).join(' and ')} by ${actor.name}${fresh.length > 1 ? ' (combined)' : ''}: ${driver.full_name}, ${res.v.registration_number}`);
+      const combinedTxt = fresh.length > 1 ? ' with another department\'s task' : '';
+      fresh.forEach(r => {
         S().update('vehicleRequests', r.id, { status: 'Approved', reviewed_by: actor.name, reviewed_at: stamp16(at.stamp), planned_at: plannedStart, linked_job_id: r.linked_job_id && r.status === 'Change requested' ? id : (r.linked_job_id || id), approval_remarks: norm(f.remarks), change_request: null });
         requestEvent(r.id, at, 'Approved', `Planned on ${no} for ${when(plannedStart)} (${driver.full_name}, ${res.v.registration_number}) by ${actor.name}`, actor.name);
-        notifyUser('request_approved', r.requester_id, `Request ${r.id} approved`, `Planned for ${when(plannedStart)} on ${no}${list.length > 1 && departmentsOf(list).length > 1 ? combinedTxt : ''}: ${driver.full_name} (${driver.phone}), ${res.v.registration_number} ${res.v.make} ${res.v.model}.`, { type: 'vehicleRequest', id: r.id });
+        const title = `Request ${r.request_number || r.id} approved`;
+        const message = legacyEnd
+          ? `Your request ${r.request_number || r.id} is approved. Driver ${driver.full_name} (${driver.phone || ''}), vehicle ${res.v.registration_number} ${res.v.make} ${res.v.model}. You can share these details with your guest.`
+          : `Planned for ${when(plannedStart)} on ${no}${fresh.length > 1 && departmentsOf(fresh).length > 1 ? combinedTxt : ''}: ${driver.full_name} (${driver.phone}), ${res.v.registration_number} ${res.v.make} ${res.v.model}.`;
+        notifyUser('request_approved', r.requester_id, title, message, { type: 'vehicleRequest', id: r.id });
       });
-      notifyDriver('trip_assigned', f.driver_id, `New trip ${no}`, `${no}: ${cat ? cat.name : 'Trip'} on ${when(plannedStart)}. First stop ${locName(tasks[0] ? tasks[0].location_id : endLoc)}.`, { type: 'job', id });
-      LOG('Vehicle Requests', 'Approve', `${actor.name} planned ${list.map(r => r.id).join(', ')} on ${no} (${driver.full_name}, ${res.v.registration_number})`, 'vehicleRequest', list[0].id, []);
+      if (legacyEnd) {
+        notifyDriver('trip_assigned', f.driver_id, `Trip ${no}`, `${no}: ${cat ? cat.name : 'Trip'} on ${dayLabel(f.date)} at ${f.start_time}.`, { type: 'job', id });
+        adminNoteOnce('Vehicle request approved', `${fresh[0].request_number || fresh[0].id} approved by ${actor.name}. Linked trip ${no} created.`, 'vehicleRequest', fresh[0].id);
+        adminNoteOnce('Trip Assigned', `${no} assigned to ${driver.full_name}.`, 'job', id);
+        LOG('Vehicle Requests', 'Approve', `Approved ${fresh[0].request_number || fresh[0].id} and created trip ${no}`, 'vehicleRequest', fresh[0].id, [
+          { field: 'Status', previous: 'Pending', updated: 'Approved' }, { field: 'Linked Trip', previous: '—', updated: no }
+        ]);
+      } else {
+        notifyDriver('trip_assigned', f.driver_id, `New trip ${no}`, `${no}: ${cat ? cat.name : 'Trip'} on ${when(plannedStart)}. First stop ${locName(tasks[0] ? tasks[0].location_id : endLoc)}.`, { type: 'job', id });
+        LOG('Vehicle Requests', 'Approve', `${actor.name} planned ${fresh.map(r => r.id).join(', ')} on ${no} (${driver.full_name}, ${res.v.registration_number})`, 'vehicleRequest', fresh[0].id, []);
+      }
     });
     return { ok: true, job: S().getById('jobs', id), warnings, conflicts: res.conflicts };
   }
@@ -814,6 +910,7 @@
       const msg = headArranges ? `Approved: you can book the ${vt.name.toLowerCase()} now. ${route}, ${when(job.planned_start)} (${dep}). ${no}.`
         : `Please arrange 1 ${vt.name.toLowerCase()}: ${route}, ${when(job.planned_start)} (${dep}). ${no}.`;
       notifyUser('outside_to_arrange', arranger.id, headArranges ? `Approved: book the ${vt.name.toLowerCase()}` : `Please arrange 1 ${vt.name.toLowerCase()}`, msg, { type: 'job', id });
+      adminNoteOnce('Outside vehicle to arrange', msg, 'job', id);
       LOG('Vehicle Requests', 'Approve', `${actor.name} approved ${list.map(r => r.id).join(', ')} with an outside ${vt.name} (${no}), arranger ${fullName(arranger)}`, 'vehicleRequest', first.id, []);
     });
     return { ok: true, job: S().getById('jobs', id), booking: S().getById('outsideBookings', booking.id) };
@@ -981,21 +1078,81 @@
     }).filter(Boolean).sort((a, b) => a.km - b.km);
   }
 
-  // Suggest order: nearest-next from the start; fixed-time stops stay on time. Three or more stops (spec 7).
-  function suggestOrder(jobId) {
+  function activityOf(raw) {
+    const s = norm(raw);
+    if (ACTIVITIES[s]) return s;
+    const map = { Pickup: 'pick_up', 'Pick up': 'pick_up', 'Drop-off': 'drop', Drop: 'drop', Collection: 'collect', Collect: 'collect', Delivery: 'deliver', Deliver: 'deliver', Purchase: 'purchase', Bank: 'bank', Documents: 'documents', Task: 'other', Other: 'other', Start: 'other', Arrival: 'other', End: 'other', 'Pickup & Drop-off': 'other' };
+    return map[s] || 'other';
+  }
+  // Update the trip's stops in place. An existing row keeps its id and every field except sequence, planned time, place and text.
+  // A new stop is a v1.1 task (the same shape as createTask). A stop that belongs to a request cannot be removed.
+  function saveTripStops(jobId, stops, actor) {
+    if (!isPlanner(actor)) return fail('Only a production manager or an administrator changes the stops.');
     const job = S().getById('jobs', jobId);
     if (!job) return fail('Trip not found.');
-    const stops = tasksOfTrip(jobId).filter(t => t.status !== 'Cancelled' && !t.outcome && !t.trip_point);
+    const list = Array.isArray(stops) ? stops : [];
+    for (let i = 0; i < list.length; i++) {
+      if (!list[i] || !list[i].location_id) return fail(`Choose a place for stop ${i + 1}.`, 'location_id');
+    }
+    const tasks = S().peek('jobTasks').filter(t => t.job_id === jobId);
+    const points = S().peek('jobPickupPoints').filter(p => p.job_id === jobId);
+    const required = tasks.filter(t => t.request_id && t.status !== 'Cancelled');
+    for (const t of required) {
+      if (!list.some(s => s && s.id === t.id)) return fail('A stop that belongs to a request stays on the trip. Cancel the request or plan it again.', 'stops');
+    }
+    const keptT = new Set();
+    const keptP = new Set();
+    S().batch(() => {
+      list.forEach((s, i) => {
+        const seq = i + 1;
+        const time = s.planned_time || null;
+        const text = s.description != null ? String(s.description) : (s.instructions != null ? String(s.instructions) : '');
+        const asPoint = s.kind === 'point' || s.kind === 'pickup';
+        const point = s.id ? points.find(p => p.id === s.id) : null;
+        const task = s.id ? tasks.find(t => t.id === s.id) : null;
+        if (point && (asPoint || !task)) {
+          keptP.add(point.id);
+          const patch = {};
+          if ((point.sequence || 0) !== seq) patch.sequence = seq;
+          if ((point.planned_time || '') !== (time || '')) patch.planned_time = time;
+          if (point.location_id !== s.location_id) patch.location_id = s.location_id;
+          if ((point.instructions || '') !== text) patch.instructions = text;
+          if (Object.keys(patch).length) S().update('jobPickupPoints', point.id, patch);
+        } else if (task) {
+          keptT.add(task.id);
+          const patch = {};
+          if ((task.sequence || 0) !== seq) patch.sequence = seq;
+          if ((task.planned_time || '') !== (time || '')) patch.planned_time = time;
+          if (!task.request_id && task.location_id !== s.location_id) patch.location_id = s.location_id;
+          if ((task.description || '') !== text) patch.description = text;
+          if (Object.keys(patch).length) S().update('jobTasks', task.id, patch);
+        } else {
+          createTask({ job_id: jobId, sequence: seq, location_id: s.location_id, activity: activityOf(s.activity), description: text, planned_time: time, contact_name: s.contact_name || '', contact_phone: s.contact_phone || '' });
+        }
+      });
+      tasks.forEach(t => { if (!keptT.has(t.id) && !t.request_id) S().remove('jobTasks', t.id); });
+      points.forEach(p => { if (!keptP.has(p.id)) S().remove('jobPickupPoints', p.id); });
+    });
+    return { ok: true, tasks: tasksOfTrip(jobId) };
+  }
+
+  // Suggest order: nearest-next from the start; fixed-time stops stay on time. Three or more stops (spec 7).
+  // draft: { start_location_id, date, start_time, stops }. suggestOrder(jobId) builds that from the saved trip.
+  function suggestOrderDraft(draft) {
+    const d = draft || {};
+    const stops = (d.stops || []).filter(t => t && t.status !== 'Cancelled' && !t.outcome && !t.trip_point).map((t, i) => ({ ...t, id: t.id || `draft-${i}` }));
     if (stops.length < 3) return { ...fail('Suggest order needs three or more stops.'), stops: stops.length };
-    if (!coord(job.start_location_id) || stops.some(t => !coord(t.location_id))) return fail('Some places have no map position. Put them on the map first.');
-    const route = (list) => { let d = 0; let p = job.start_location_id; list.forEach(t => { d += kmBetween(p, t.location_id); p = t.location_id; }); return d; };
+    const startId = d.start_location_id;
+    const planned = d.planned_start || (d.date && d.start_time ? `${d.date}T${d.start_time}` : '');
+    if (!coord(startId) || stops.some(t => !coord(t.location_id))) return fail('Some places have no map position. Put them on the map first.');
+    const route = (list) => { let dist = 0; let p = startId; list.forEach(t => { dist += kmBetween(p, t.location_id); p = t.location_id; }); return dist; };
     const before = route(stops);
     const fixed = stops.filter(isFixedStop).sort((a, b) => fixedTimeOf(a).localeCompare(fixedTimeOf(b)));
     let movable = stops.filter(t => !isFixedStop(t));
     const order = [];
-    let clock = absMin(job.planned_start);
-    let here = job.start_location_id;
-    const dayBase = S().daysBetween('2026-01-01', job.date) * 1440;
+    let clock = absMin(planned);
+    let here = startId;
+    const dayBase = S().daysBetween('2026-01-01', d.date || dateOf(planned)) * 1440;
     while (movable.length || fixed.length) {
       const nextFixed = fixed[0] || null;
       let pick = null;
@@ -1019,8 +1176,30 @@
       here = pick.location_id;
     }
     const after = route(order.map(o => ({ location_id: o.location_id })));
+    const kmBefore = Math.round(before * 10) / 10;
+    const kmAfter = Math.round(after * 10) / 10;
     const saves = Math.max(0, Math.round(before - after));
-    return { ok: true, order, km_before: Math.round(before * 10) / 10, km_after: Math.round(after * 10) / 10, saves_km: saves, text: saves ? `Saves about ${saves} km` : 'The current order is already the shortest found', changed: order.some((o, i) => o.task_id !== stops[i].id) };
+    const changed = order.some((o, i) => o.task_id !== stops[i].id);
+    const lateBefore = timesFor(startId, stops, planned).filter(x => x.late > 0).map(x => ({ task_id: x.task_id, place: locName(x.location_id), minutes: x.late }));
+    let text = 'The current order is already the shortest found.';
+    if (changed && lateBefore.length && kmAfter > kmBefore) {
+      const bits = lateBefore.map(x => {
+        const stop = stops.find(t => t.id === x.task_id);
+        return `${x.place} on time (${stop ? fixedTimeOf(stop) : ''})`;
+      });
+      const who = bits.length === 1 ? bits[0] : `${bits.slice(0, -1).join(', ')} and ${bits[bits.length - 1]}`;
+      const added = (Math.round((after - before) * 10) / 10).toFixed(1);
+      text = `Keeps ${who}. Adds about ${added} km.`;
+    } else if (saves > 0) text = `Saves about ${saves} km.`;
+    return { ok: true, order, km_before: kmBefore, km_after: kmAfter, saves_km: saves, late_before: lateBefore, text, changed };
+  }
+  function suggestOrder(jobId) {
+    const job = S().getById('jobs', jobId);
+    if (!job) return fail('Trip not found.');
+    return suggestOrderDraft({
+      start_location_id: job.start_location_id, date: job.date, start_time: timeOf(job.planned_start), planned_start: job.planned_start,
+      stops: tasksOfTrip(jobId).filter(t => t.status !== 'Cancelled' && !t.outcome && !t.trip_point)
+    });
   }
   function applyOrder(jobId, taskIds, actor, opts = {}) {
     if (!isPlanner(actor)) return fail('Only a production manager or an administrator changes the stop order.');
@@ -1049,8 +1228,9 @@
       const job = x.kind === 'trip' ? x.job : null;
       const firstTask = job ? tasksOfTrip(job.id).filter(t => t.status !== 'Cancelled')[0] : null;
       const place = job ? locName(firstTask ? firstTask.location_id : job.end_location_id) : '';
+      const notStarted = job && job.vehicle_mode !== 'outside' && !job.actual_start && !['On Trip', 'Completed', 'Cancelled', 'Booked', 'To arrange'].includes(x.status);
       return { kind: x.kind, id: x.id, ref: x.ref, title: x.title, start: hm(Math.max(0, x.start)), end: hm(Math.min(1439, x.end)), status: x.status, place,
-        can_add: x.kind === 'trip' && !['Completed', 'Cancelled'].includes(x.status), text: x.kind === 'run' ? `staff run ${hm(Math.max(0, x.start))}` : `${x.ref} ${hm(Math.max(0, x.start))}–${hm(Math.min(1439, x.end))} ${place}` };
+        can_add: x.kind === 'trip' && !!notStarted, text: x.kind === 'run' ? `staff run ${hm(Math.max(0, x.start))}` : `${x.ref} ${hm(Math.max(0, x.start))}–${hm(Math.min(1439, x.end))} ${place}` };
     });
     breaksOn(driverId, date).forEach(b => items.push({ kind: 'break', id: b.id, ref: b.break_type, title: `${b.break_type} break`, start: timeOf(b.started_at), end: b.ended_at ? timeOf(b.ended_at) : '', status: b.status, place: locName(b.location_id), can_add: false, text: `${b.break_type} ${timeOf(b.started_at)}${b.ended_at ? `–${timeOf(b.ended_at)}` : ''}` }));
     items.sort((a, b) => a.start.localeCompare(b.start));
@@ -1080,8 +1260,11 @@
       requestEvent(t.request_id, at, r ? r.status : '', `${label}: ${OUTCOMES[outcome].toLowerCase()}${remark ? ` (${remark})` : ''}`, byName);
       // One push to the requester: the remark, plus "Request again" when this task closes the request (spec 4.5).
       const closed = closeRequestIfDone(t.request_id, at, outcome !== 'done');
-      if (outcome !== 'done' && r) notifyUser('task_partly_done', r.requester_id, `${job ? tripNo(job) : r.id}: ${label.toLowerCase()} ${OUTCOMES[outcome].toLowerCase()}`,
-        `${label} ${OUTCOMES[outcome].toLowerCase()}: ${endSentence(remark)}${closed === 'Partly done' ? ` ${r.id} is closed as Partly done. Use Request again for what is left.` : ''}`, { type: 'vehicleRequest', id: r.id });
+      if (outcome !== 'done' && r) {
+        notifyUser('task_partly_done', r.requester_id, `${job ? tripNo(job) : r.id}: ${label.toLowerCase()} ${OUTCOMES[outcome].toLowerCase()}`,
+          `${label} ${OUTCOMES[outcome].toLowerCase()}: ${endSentence(remark)}${closed === 'Partly done' ? ` ${r.id} is closed as Partly done. Use Request again for what is left.` : ''}`, { type: 'vehicleRequest', id: r.id });
+        adminNoteOnce(outcome === 'not_done' ? 'Task not done' : 'Task partly done', `${label}: ${endSentence(remark)}`, 'jobTask', t.id);
+      }
     }
     return { ok: true, task: S().getById('jobTasks', t.id), label };
   }
@@ -1286,6 +1469,7 @@
       if (req) {
         requestEvent(req.id, at, req.status, `${approve ? 'Approved' : 'Rejected'} by ${actor.name}: ${what}${approve ? '' : ` (${why})`}`, actor.name);
         if (as !== 'requester') notifyUser('driver_change_decided', req.requester_id, `${tripNo(job)}: change ${approve ? 'approved' : 'rejected'}`, `${actor.name} ${approve ? 'approved' : 'rejected'}: ${what}${approve ? '' : ` (${why})`}.`, { type: 'tripChangeRequest', id: c.id });
+        else adminNoteOnce('Driver change decided', `${actor.name} ${approve ? 'approved' : 'rejected'} the change on ${tripNo(job)}: ${what}.`, 'tripChangeRequest', c.id);
       }
       LOG('Trip Sheet', approve ? 'Approve' : 'Reject', `${actor.name} ${approve ? 'approved' : 'rejected'} the driver's change on ${tripNo(job)}: ${what}`, 'job', job.id, []);
     });
@@ -1443,7 +1627,12 @@
     const b = S().getById('bringBackRequests', id);
     if (!b || ['Done'].includes(b.status)) return fail('Nothing to close.');
     const at = nowAt(opts);
-    S().batch(() => { closeCustody(b.vehicle_id, at, 'Brought back.'); S().update('bringBackRequests', id, { status: 'Done', done_at: at.stamp }); });
+    S().batch(() => {
+      closeCustody(b.vehicle_id, at, 'Brought back.');
+      S().update('bringBackRequests', id, { status: 'Done', done_at: at.stamp });
+      const plate = (S().getById('vehicles', b.vehicle_id) || {}).registration_number || 'the vehicle';
+      adminNoteOnce('Bring back done', `${S().getDriverName(b.driver_id)} brought ${plate} back.`, 'bringBackRequest', id);
+    });
     return { ok: true };
   }
 
@@ -1486,6 +1675,7 @@
       const seen = new Set([actor.id]);
       requestIdsOfTrip(job).forEach(id => { const r = S().getById('vehicleRequests', id); if (r && !seen.has(r.requester_id)) { seen.add(r.requester_id); notifyUser('outside_booked', r.requester_id, `${tripNo(job)}: outside vehicle booked`, msg, { type: 'job', id: job.id }); } requestEvent(id, at, r ? r.status : '', `Outside vehicle booked: ${norm(f.supplier)}, ${norm(f.vehicle_number)}`, actor.name); });
       plannerUsers().filter(u => !seen.has(u.id)).forEach(u => notifyUser('outside_booked', u.id, `${tripNo(job)}: outside vehicle booked`, msg, { type: 'job', id: job.id }));
+      adminNoteOnce('Outside vehicle booked', msg, 'outsideBooking', b.id);
       LOG('Outside Vehicles', 'Update', `${actor.name} booked ${b.id} for ${tripNo(job)}: ${norm(f.supplier)}, ${norm(f.vehicle_number)}`, 'outsideBooking', b.id, []);
     });
     return { ok: true, booking: S().getById('outsideBookings', b.id) };
@@ -1513,7 +1703,11 @@
   }
   function cancelBookingRecord(jobId, why, at) {
     const b = outsideBookingForJob(jobId);
-    if (b && !['Completed', 'Cancelled'].includes(b.status)) S().update('outsideBookings', b.id, { status: 'Cancelled', cancelled_at: at.stamp, cancel_reason: why });
+    if (b && !['Completed', 'Cancelled'].includes(b.status)) {
+      S().update('outsideBookings', b.id, { status: 'Cancelled', cancelled_at: at.stamp, cancel_reason: why });
+      const job = S().getById('jobs', jobId);
+      adminNoteOnce('Outside vehicle cancelled', `${job ? tripNo(job) : b.id}: ${why}`, 'outsideBooking', b.id);
+    }
   }
   // The arranger or a planner cancels with a reason; the requests go back to planning.
   function cancelOutside(bookingId, reason, actor, opts = {}) {
@@ -1538,9 +1732,91 @@
         notifyUser('request_changed', r.requester_id, `${r.id}: outside vehicle cancelled`, `${endSentence(`${actor.name} cancelled the outside vehicle: ${why}`)} The request is back with the planners.`, { type: 'vehicleRequest', id: r.id });
       });
       notifyPlanners('request_changed', `${tripNo(job)}: outside vehicle cancelled`, `${endSentence(`${actor.name} cancelled ${b.id}: ${why}`)} Plan the request again.`, { type: 'job', id: job.id }, actor.id);
+      adminNoteOnce('Outside vehicle cancelled', `${tripNo(job)}: ${why}`, 'outsideBooking', b.id);
       LOG('Outside Vehicles', 'Cancel', `${actor.name} cancelled ${b.id} (${tripNo(job)}): ${why}`, 'outsideBooking', b.id, []);
     });
     return { ok: true, booking: S().getById('outsideBookings', b.id) };
+  }
+  // H8: cancel a trip that is not on the road. Requests on it go back to Pending; the trip's own tasks stay.
+  // An outside booking is marked cancelled here. Do not call cancelOutside (that path already returns the requests).
+  function cancelTrip(jobId, reason, actor, opts = {}) {
+    if (!can(actor, 'create_trips')) return fail('You do not have permission to cancel trips.');
+    const job = S().getById('jobs', jobId);
+    if (!job) return fail('Trip not found.');
+    if (['On Trip', 'Completed', 'Cancelled'].includes(job.status)) return fail('This trip can no longer be cancelled.');
+    const why = norm(reason);
+    if (!why) return fail('Enter a cancellation reason.', 'reason');
+    if (why.length > 200) return fail('Keep the reason under 200 characters.', 'reason');
+    const at = nowAt(opts);
+    const ids = requestIdsOfTrip(job);
+    const back = [];
+    S().batch(() => {
+      S().update('jobs', job.id, { status: 'Cancelled', cancel_reason: why });
+      tripLog(job.id, at, `Cancelled by ${actor.name}: ${why}`);
+      ids.forEach(id => {
+        const r = S().getById('vehicleRequests', id);
+        if (!r || CLOSED_REQUEST.includes(r.status)) return;
+        tasksOfRequest(id).forEach(t => {
+          if (t.job_id !== job.id) return;
+          S().update('jobTasks', t.id, { job_id: null, removed_from_job_id: job.id, status: 'Pending', outcome: null, outcome_remark: '', outcome_at: null, on_hold: false });
+        });
+        S().update('vehicleRequests', id, { status: 'Pending', linked_job_id: null, planned_at: null });
+        requestEvent(id, at, 'Pending', `${tripNo(job)} was cancelled: ${why}. Back with the production manager to plan again.`, actor.name);
+        notifyUser('request_changed', r.requester_id, `${r.id}: ${tripNo(job)} cancelled`, `${tripNo(job)} was cancelled: ${why}. Your request is back with the production manager to plan again.`, { type: 'vehicleRequest', id: r.id });
+        back.push({ id: r.id, request_number: r.request_number || r.id, status: 'Pending' });
+      });
+      if (job.vehicle_mode === 'outside') cancelBookingRecord(job.id, why, at);
+      const title = `${tripNo(job)} cancelled`;
+      const msg = `${tripNo(job)} on ${dayLabel(job.date)} is cancelled: ${why}`;
+      if (job.driver_id) notifyDriver('trip_cancelled', job.driver_id, title, msg, { type: 'job', id: job.id });
+      else if (job.vehicle_mode === 'outside') {
+        const b = outsideBookingForJob(job.id);
+        if (b && b.arranger_user_id) notifyUser('trip_cancelled', b.arranger_user_id, title, msg, { type: 'job', id: job.id });
+      }
+      S().peek('driverReleases').filter(r => r.job_id === job.id && r.status !== 'Cancelled').forEach(r => S().update('driverReleases', r.id, { status: 'Cancelled' }));
+      LOG('Trip Sheet', 'Cancel', `Cancelled ${tripNo(job)}: ${why}`, 'job', job.id, []);
+    });
+    return { ok: true, job: S().getById('jobs', job.id), requests_back_to_pending: back };
+  }
+  // A trip the planner creates with no request, on an outside vehicle. Company trips stay on the trip form's own save.
+  function createDirectOutsideTrip(form, actor, opts = {}) {
+    if (!isPlanner(actor)) return fail('Only a production manager or an administrator plans trips.');
+    const f = form || {};
+    const vt = f.vehicle_type_id ? S().getById('vehicleTypes', f.vehicle_type_id) : null;
+    if (!vt) return fail('Choose the vehicle type.', 'vehicle_type_id');
+    const arranger = f.arranger_user_id ? S().getById('users', f.arranger_user_id) : null;
+    if (!arranger || arranger.status !== 'Active' || !['Production Manager', 'Department Head'].includes(arranger.role) || !S().roleCan(arranger.role, 'arrange_outside')) return fail('Choose who arranges the vehicle.', 'arranger_user_id');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(norm(f.date))) return fail('Choose the date.', 'date');
+    if (!/^\d{2}:\d{2}$/.test(norm(f.start_time))) return fail('Choose the start time.', 'start_time');
+    if (!f.start_location_id || !S().getById('locations', f.start_location_id)) return fail('Choose where to start.', 'start_location_id');
+    const cat = f.trip_type_id ? S().getById('tripTypes', f.trip_type_id) : null;
+    if (!cat) return fail('Choose what the trip is for.', 'trip_type_id');
+    const at = nowAt(opts);
+    const tasks = Array.isArray(f.tasks) ? f.tasks.filter(t => t.location_id) : [];
+    const endLoc = f.end_location_id || (tasks.length ? tasks[tasks.length - 1].location_id : f.start_location_id);
+    const endStamp = f.end_time ? `${f.date}T${f.end_time}` : fromAbs(absMin(`${f.date}T${f.start_time}`) + 120);
+    const id = nextJobId();
+    const no = nextTripNumber();
+    const dep = f.department_id || (generalDepartment() || {}).id || null;
+    const job = {
+      id, job_number: no, trip_number: no, trip_type_id: cat.id, priority: PRIORITIES.includes(f.priority) ? f.priority : 'Fixed', department_id: dep, vehicle_mode: 'outside', vehicle_type_id: vt.id,
+      source_type: 'Direct Job', vehicle_request_id: null, date: f.date, planned_start: `${f.date}T${f.start_time}`, expected_end: stamp16(endStamp), revised_end: null, actual_start: null, actual_end: null,
+      vehicle_id: null, driver_id: null, start_location_id: f.start_location_id, end_location_id: endLoc, destination_action: f.destination_action || 'Complete at Destination', return_location_id: f.return_location_id || null,
+      status: 'To arrange', passenger_count: Number(f.passenger_count) || 0, passenger_name: norm(f.passenger_name), contact_number: norm(f.contact_number), instructions: norm(f.note || f.instructions),
+      attachment: f.attachment || null, created_by: actor.name, cancel_reason: '', vehicle_class: vt.vehicle_class || cat.classification || 'Goods', flight_number: norm(f.flight_number), flight_datetime: f.flight_datetime || '',
+      goods_items: f.goods_items || [], total_weight_kg: (f.goods_items || []).reduce((a, g) => a + (Number(g.weight_kg) || 0), 0), repeat_series_id: null, pod: null
+    };
+    S().batch(() => {
+      S().create('jobs', job, 'JOB');
+      tasks.forEach((t, i) => createTask({ job_id: id, sequence: i + 1, location_id: t.location_id, activity: ACTIVITIES[t.activity] ? t.activity : 'other', description: norm(t.description), instructions: norm(t.description) || 'Other', planned_time: t.planned_time || null }));
+      S().create('outsideBookings', { id: nextOutsideId(), job_id: id, request_id: null, vehicle_type_id: vt.id, arranger_user_id: arranger.id, arranger_is_requester: false, approved_by: actor.name, approved_at: at.stamp, status: 'To arrange', supplier: '', vehicle_number: '', driver_name: '', driver_phone: '', cost: null, booked_at: null, booked_by: '', done_at: null, outcome: null, outcome_remark: '', cancelled_at: null, cancel_reason: '', note: norm(f.note) }, 'OUT');
+      tripLog(id, at, `Outside trip created by ${actor.name}: ${vt.name}, arranged by ${fullName(arranger)}`);
+      const arrangeMsg = `Please arrange 1 ${vt.name.toLowerCase()}: ${locName(job.start_location_id)} → ${locName(endLoc)}, ${when(job.planned_start)}. ${no}.`;
+      notifyUser('outside_to_arrange', arranger.id, `Please arrange 1 ${vt.name.toLowerCase()}`, arrangeMsg, { type: 'job', id });
+      adminNoteOnce('Outside vehicle to arrange', arrangeMsg, 'job', id);
+      LOG('Trip Sheet', 'Create', `${actor.name} created outside trip ${no} (${vt.name}), arranger ${fullName(arranger)}`, 'job', id, []);
+    });
+    return { ok: true, job: S().getById('jobs', id), booking: outsideBookingForJob(id) };
   }
   function outsideToday(date) {
     const d = date || S().getRefDate();
@@ -1586,12 +1862,12 @@
     PRIORITIES, REQUEST_STATUSES, CLOSED_REQUEST, ACTIVITIES, OUTCOMES, OUTSIDE_STATUSES, CHANGE_KINDS, BRING_BACK_ANSWERS, EVENTS, AVG_KMH, STOP_MINUTES,
     // actors and permissions
     actorUser, actorAdmin, currentActor, SYSTEM, can, isPlanner, isHead, plannerUsers, requestDepartments, actsForRequester, requestsFor,
-    departments, generalDepartment, departmentName, departmentHeads, departmentInUse, canDeleteDepartment, deactivateDepartment, movePeople,
-    taskView, tripView, tasksOfRequest, tasksOfTrip, requestIdsOfTrip, tripsOfRequest, requestTimeline, notifyTripRequesters,
+    departments, generalDepartment, departmentName, departmentHeads, departmentInUse, canDeleteDepartment, deactivateDepartment, movePeople, createDepartment, renameDepartment, activateDepartment, deleteDepartment,
+    taskView, tripView, tasksOfRequest, tasksOfTrip, requestIdsOfTrip, tripsOfRequest, requestTimeline, notifyTripRequesters, tellReassigned,
     // requests
     nextRequestNumber, nextTripNumber, requestWindow, inbox, priorityOrder, validateRequest, createRequest, adoptLegacyRequest, attachLegacyApproval, addRequestEvent, editRequest, cancelRequest,
     // planning
-    planNewTrip, addToTrip, planOutside, approveHeadArrangement, rejectRequest, keepPlan, planAgain, canGoWith, requestsForTrip, suggestOrder, applyOrder, driverDay,
+    planNewTrip, addToTrip, planOutside, approveHeadArrangement, rejectRequest, keepPlan, planAgain, cancelTrip, canGoWith, requestsForTrip, suggestOrder, suggestOrderDraft, applyOrder, saveTripStops, driverDay, fieldWord,
     kmBetween, isFixedStop,
     // driving and closing
     applyTaskOutcome, closeRequestIfDone, onTripStarted, onTripFinished, requestAgainDraft,
@@ -1600,7 +1876,7 @@
     // breaks and custody
     breakTypes, currentBreak, breaksOn, breakMinutes, custodyOf, startBreak, endBreak, setOvernightCustody, closeCustody, askBringBack, answerBringBack, bringBackDone,
     // outside
-    outsideBookingForJob, outsideStateForRequest, canArrange, recordBooking, markOutsideDone, cancelOutside, outsideToday,
+    outsideBookingForJob, outsideStateForRequest, canArrange, recordBooking, markOutsideDone, cancelOutside, createDirectOutsideTrip, outsideToday,
     // location
     pingsFor, livePositions, sharingFor, arrivalPrompt, recordGpsArrival, arrivalTimeOf
   };

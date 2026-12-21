@@ -8,6 +8,10 @@
   <link rel="stylesheet" href="./assets/vendor/bootstrap/bootstrap.min.css">
   <link rel="stylesheet" href="./assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
   <link rel="stylesheet" href="./assets/css/app.css">
+  <link rel="stylesheet" href="./assets/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="./assets/css/r7-setup.css">
+  <link rel="stylesheet" href="./assets/css/r7-trips.css">
+  <link rel="stylesheet" href="./assets/css/r7-fleet.css">
 </head>
 <body>
   <div id="appRoot"></div>
@@ -15,6 +19,7 @@
   <!-- Vendor -->
   <script src="./assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="./assets/vendor/xlsx/xlsx.full.min.js"></script>
+  <script src="./assets/vendor/leaflet/leaflet.js"></script>
 
   <!-- Initial Seed & Core Services -->
   <script src="./data/seed-data.js"></script>
@@ -27,9 +32,12 @@
   <script src="./services/trip-sheet-service.js"></script>
   <script src="./services/ops-service.js"></script>
   <script src="./services/request-service.js"></script>
+  <script src="./services/place-service.js"></script>
 
   <!-- UI Components -->
   <script src="./components/ui.js"></script>
+  <script src="./components/map.js"></script>
+  <script src="./components/place-picker.js"></script>
   <script src="./components/sidebar/sidebar.js"></script>
   <script src="./components/header/header.js"></script>
   <script src="./assets/js/app.js"></script>
@@ -60,6 +68,8 @@
   <script src="./pages/activity-log/activity-log.js"></script>
   <script src="./pages/settings/settings.js"></script>
   <script src="./pages/settings/settings-admin.js"></script>
+  <script src="./pages/settings/departments.js"></script>
+  <script src="./pages/outside-vehicles/outside-vehicles.js"></script>
   <script src="./pages/cover/cover.js"></script>
 
   <script>

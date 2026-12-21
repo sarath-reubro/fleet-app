@@ -2,6 +2,7 @@
   'use strict';
 
   const ROLES = ['Employee', 'Department Head', 'Driver', 'Production Manager', 'Management']; // v1.1: Department Head added
+  const APP_ROLES = ['Production Manager', 'Department Head', 'Driver', 'Management'];
   // v1.1: employees are records without a login (email optional, app_access false); every other role logs in to the app.
   const deptIdFor = (name) => { const n = String(name || '').trim().toLowerCase(); const d = n ? global.StorageService.peek('departments').find(x => !x.is_system && x.name.toLowerCase() === n) : null; return d ? d.id : null; };
   const USER_STATUSES = ['Active', 'Inactive', 'Suspended', 'Resigned', 'Terminated'];
@@ -132,9 +133,70 @@
     });
   }
 
-  // SCREEN 06: User List
-  global.Router.register('/users', ({ container, query }) => {
-    let state = { query: '', role: 'All', group: 'All', status: 'All', page: 1, unmapped: (query && query.get('transport')) === 'unmapped' };
+  function shownDesignation(u) {
+    const d = String(u.designation || '').trim();
+    return d || u.role || '—';
+  }
+
+  function openAbsenceDialog(user, onDone) {
+    const abs = global.StorageService.peek('employeeAbsences').filter(a => a.user_id === user.id && a.status !== 'Cancelled');
+    const viewM = global.UI.showModal({
+      title: `Not travelling — ${user.first_name} ${user.last_name}`.trim(),
+      bodyHtml: `
+        <p class="small">This person is left off the chart and the driver's list on these days.</p>
+        <div class="mb-3">${abs.map(a => `<div class="d-flex justify-content-between gap-2 border-bottom py-1 small"><span>${absenceSpan(a)}: ${global.UI.esc(a.reason)}</span><button type="button" class="btn btn-link btn-sm p-0 abs-cancel" data-id="${a.id}">remove</button></div>`).join('') || '<div class="small text-muted mb-2">Travels every working day.</div>'}</div>
+        <div class="row g-2">
+          <div class="col-4"><label class="form-label small" for="absFrom">From</label><input type="date" id="absFrom" class="form-control form-control-sm" value="${global.StorageService.getRefDate()}"></div>
+          <div class="col-4"><label class="form-label small" for="absTo">To</label><input type="date" id="absTo" class="form-control form-control-sm" value="${global.StorageService.getRefDate()}"></div>
+          <div class="col-4"><label class="form-label small" for="absWhy">Reason</label><input type="text" id="absWhy" class="form-control form-control-sm" placeholder="Home visit"></div>
+        </div>`,
+      footerHtml: `<button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button><button type="button" class="btn btn-primary" id="absSave">Save</button>`
+    });
+    viewM.modalEl.querySelector('#absSave').addEventListener('click', () => {
+      const f = viewM.modalEl.querySelector('#absFrom').value;
+      const t = viewM.modalEl.querySelector('#absTo').value;
+      const why = viewM.modalEl.querySelector('#absWhy').value.trim();
+      if (!f || !t || t < f || !why) { global.UI.toast('Enter the dates and a reason.', 'danger'); return; }
+      global.StorageService.create('employeeAbsences', { user_id: user.id, from_date: f, to_date: t, reason: why, status: 'Active', created_by: 'Admin' }, 'ABS');
+      global.DailyTransportEngine.syncFutureRuns();
+      global.ActivityLogService.log('Users', 'Update', `${user.first_name} ${user.last_name} not travelling ${f} to ${t}: ${why}`, 'user', user.id, []);
+      viewM.modal.hide();
+      global.UI.toast(absenceToast(user.first_name, f, t));
+      if (onDone) onDone();
+    });
+    viewM.modalEl.querySelectorAll('.abs-cancel').forEach(b => b.addEventListener('click', () => {
+      global.StorageService.update('employeeAbsences', b.dataset.id, { status: 'Cancelled' });
+      global.DailyTransportEngine.syncFutureRuns();
+      viewM.modal.hide();
+      global.UI.toast('Removed. This person is back on the transport chart.');
+      if (onDone) onDone();
+    }));
+  }
+
+  function dayLabel(iso) {
+    const short = global.ValidationService.formatDayShort(iso);
+    const year = String(iso || '').slice(0, 4);
+    if (!iso || short === '—') return short;
+    return `${short} ${year}`;
+  }
+  function absenceSpan(a) {
+    if (a.from_date === a.to_date) return dayLabel(a.from_date);
+    return `${dayLabel(a.from_date)} – ${dayLabel(a.to_date)}`;
+  }
+  function absenceToast(name, from, to) {
+    if (from === to) return `${name} is off the transport chart on ${dayLabel(from)}.`;
+    return `${name} is off the transport chart from ${dayLabel(from)} to ${dayLabel(to)}.`;
+  }
+  function absenceText(userId) {
+    const abs = global.StorageService.peek('employeeAbsences').filter(a => a.user_id === userId && a.status !== 'Cancelled');
+    if (!abs.length) return '—';
+    return abs.map(absenceSpan).join(', ');
+  }
+
+  // App users (#/users) and employees (#/employees). #/users?transport=unmapped still lists staff on no run, including employees.
+  function renderPeopleList({ container, query, path }) {
+    const mode = path === '/employees' ? 'employees' : ((query && query.get('transport')) === 'unmapped' ? 'unmapped' : 'app');
+    let state = { query: '', role: 'All', department: 'All', status: 'All', page: 1, unmapped: mode === 'unmapped' };
     function onNoRun(u) {
       if (!global.StorageService.roleCan(u.role, 'own_transport') || u.status !== 'Active' || !u.transport_required) return false;
       const activeTts = new Set(global.StorageService.peek('timetables').filter(t => t.status === 'Active').map(t => t.id));
@@ -148,12 +210,14 @@
       const users = global.StorageService.withNewestFirst(global.StorageService.getAll('users'));
       const groups = global.StorageService.getAll('employeeGroups');
 
+      const employeeCount = users.filter(u => u.role === 'Employee').length;
       const filtered = users.filter(u => {
-        const grp = global.StorageService.getUserGroup(u.id);
-        if (state.role !== 'All' && u.role !== state.role) return false;
+        if (mode === 'employees' && u.role !== 'Employee') return false;
+        if (mode === 'app' && u.role === 'Employee') return false;
+        if (mode !== 'employees' && state.role !== 'All' && u.role !== state.role) return false;
         if (state.unmapped && !onNoRun(u)) return false;
         if (state.status !== 'All' && u.status !== state.status) return false;
-        if (state.group !== 'All' && (!grp || grp.id !== state.group)) return false;
+        if (state.department !== 'All' && u.department_id !== state.department) return false;
         if (state.query) {
           const q = state.query.toLowerCase();
           if (!`${u.employee_id} ${u.first_name} ${u.last_name} ${u.email || ''}`.toLowerCase().includes(q)) return false;
@@ -164,13 +228,13 @@
 
       container.innerHTML = `
         ${global.UI.pageHeader({
-          title: state.unmapped ? 'Employees not on any run' : 'Employees & users',
-          subtitle: state.unmapped ? 'These employees need transport but are not in a group or timetable yet. Add them to an employee group that a timetable carries.' : 'Employees, drivers, production managers and management. Drivers added here appear under Drivers.',
-          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'User Management' }, { label: 'Employee List' }],
+          title: mode === 'employees' ? 'Employees' : (state.unmapped ? 'Employees not on any run' : 'App users'),
+          subtitle: mode === 'employees' ? 'Passenger records. They do not sign in.' : (state.unmapped ? 'These people need transport but are not in a group or timetable yet. Add them to an employee group that a timetable carries.' : 'Production managers, department heads, drivers and management.'),
+          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: mode === 'employees' ? 'Employees' : 'App users' }],
           actionsHtml: `
-            <a href="#/users/import" class="btn btn-outline-secondary btn-sm"><i class="bi bi-upload me-1"></i>Bulk import</a>
+            <a href="${mode === 'employees' ? '#/employees/import' : '#/users/import'}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-upload me-1"></i>Import</a>
             <button type="button" id="exportUsersBtn" class="btn btn-outline-secondary btn-sm"><i class="bi bi-file-earmark-excel me-1"></i>Export</button>
-            <a href="#/users/add" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add user</a>
+            <a href="${mode === 'employees' ? '#/employees/add' : '#/users/add'}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add</a>
           `
         })}
 
@@ -180,18 +244,18 @@
               <label class="form-label small fw-semibold">Search</label>
               <input type="text" id="usrSearch" class="form-control form-control-sm" placeholder="Name, email or employee ID" value="${global.UI.esc(state.query)}">
             </div>
-            <div class="col-md-2">
+            ${mode === 'employees' ? '' : `<div class="col-md-2">
               <label class="form-label small fw-semibold">Role</label>
               <select id="usrRole" class="form-select form-select-sm">
                 <option value="All">All</option>
-                ${ROLES.map(r => `<option value="${r}" ${state.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+                ${APP_ROLES.map(r => `<option value="${r}" ${state.role === r ? 'selected' : ''}>${r}</option>`).join('')}
               </select>
-            </div>
+            </div>`}
             <div class="col-md-3">
-              <label class="form-label small fw-semibold">Group</label>
-              <select id="usrGroup" class="form-select form-select-sm">
+              <label class="form-label small fw-semibold">Department</label>
+              <select id="usrDeptFilter" class="form-select form-select-sm">
                 <option value="All">All</option>
-                ${groups.map(g => `<option value="${g.id}" ${state.group === g.id ? 'selected' : ''}>${global.UI.esc(g.name)}</option>`).join('')}
+                ${global.RequestService.departments({ includeGeneral: false, includeInactive: true }).map(d => `<option value="${d.id}" ${state.department === d.id ? 'selected' : ''}>${global.UI.esc(d.name)}</option>`).join('')}
               </select>
             </div>
             <div class="col-md-2">
@@ -204,54 +268,67 @@
             <div class="col-md-1">
               <button type="button" id="usrReset" class="btn btn-outline-secondary btn-sm w-100">Reset</button>
             </div>
-            <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="usrUnmapped" ${state.unmapped ? 'checked' : ''}><label class="form-check-label small" for="usrUnmapped">Only employees who need transport but are on no run</label></div></div>
+            ${mode === 'employees' ? `<div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" id="usrUnmapped" ${state.unmapped ? 'checked' : ''}><label class="form-check-label small" for="usrUnmapped">Only employees who need transport but are on no run</label></div></div>` : ''}
           </div>
         </div>
 
         <div class="enterprise-card">
           <div class="table-responsive">
-            <table class="table table-enterprise">
+            <table class="table table-enterprise ${mode === 'employees' ? 'r7-emp-table' : ''}">
               <thead>
                 <tr>
-                  <th>Employee ID</th>
-                  <th>Name</th>
-                  <th>Email</th>
-                  <th>Role</th>
-                  <th>Group</th>
-                  <th>Phone</th>
-                  <th>Status</th>
-                  <th>Actions</th>
+                  ${mode === 'employees' ? `
+                    <th>Name</th><th>Employee ID</th><th>Department</th><th>Phone</th><th>Accommodation → site</th><th>Shift and group</th><th>Transport required</th><th>Not travelling</th><th></th>
+                  ` : `
+                    <th>Employee ID</th><th>Name</th><th>Department</th><th>Role</th><th>Email</th><th>Phone</th><th>Status</th><th></th>
+                  `}
                 </tr>
               </thead>
               <tbody>
                 ${paged.items.length ? paged.items.map(u => {
                   const full = `${u.first_name} ${u.last_name}`.trim();
                   const grp = global.StorageService.getUserGroup(u.id);
-                  return `
-                    <tr>
-                      <td><code>${global.UI.esc(u.employee_id || '—')}</code></td>
+                  const editHash = u.role === 'Employee' ? `#/employees/edit/${u.id}` : `#/users/edit/${u.id}`;
+                  const actions = `
+                    <div class="dropdown">
+                      <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">Actions</button>
+                      <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+                        <li><button class="dropdown-item view-usr-btn" data-id="${u.id}"><i class="bi bi-eye me-2"></i>View</button></li>
+                        <li><a class="dropdown-item" href="${editHash}"><i class="bi bi-pencil me-2"></i>Edit</a></li>
+                        <li><a class="dropdown-item" href="${u.role === 'Employee' ? '#/employees/detail/' + u.id : '#/users/detail/' + u.id}">Details</a></li>
+                        ${u.role === 'Employee' ? `<li><button class="dropdown-item abs-usr-btn" data-id="${u.id}"><i class="bi bi-calendar-x me-2"></i>Not travelling</button></li>` : ''}
+                        ${u.role !== 'Employee' ? `<li><button class="dropdown-item cred-usr-btn" data-id="${u.id}"><i class="bi bi-envelope me-2"></i>${u.must_change_password ? 'Resend credentials' : 'Reset password'}</button></li>` : ''}
+                        ${u.role !== 'Employee' && u.locked_until ? `<li><button class="dropdown-item unlock-usr-btn" data-id="${u.id}"><i class="bi bi-unlock me-2"></i>Unlock account</button></li>` : ''}
+                        <li><hr class="dropdown-divider"></li>
+                        <li><button class="dropdown-item text-danger deact-usr-btn" data-id="${u.id}"><i class="bi bi-slash-circle me-2"></i>Change status / Deactivate</button></li>
+                      </ul>
+                    </div>`;
+                  if (mode === 'employees') {
+                    const accom = global.StorageService.getLocationName(u.accommodation_id) || '—';
+                    const site = global.StorageService.getLocationName(u.worksite_id) || '—';
+                    return `<tr>
                       <td class="fw-semibold">${global.UI.esc(full)}</td>
-                      <td>${global.UI.esc(u.email)}</td>
-                      <td>${global.UI.esc(u.role)}</td>
-                      <td>${grp ? global.UI.esc(grp.name) : '—'}</td>
-                      <td>${global.UI.esc(u.phone || '—')}</td>
-                      <td>${global.UI.statusBadge(u.status)}</td>
-                      <td>
-                        <div class="dropdown">
-                          <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">Actions</button>
-                          <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
-                            <li><button class="dropdown-item view-usr-btn" data-id="${u.id}"><i class="bi bi-eye me-2"></i>View</button></li>
-                            <li><a class="dropdown-item" href="#/users/edit/${u.id}"><i class="bi bi-pencil me-2"></i>Edit</a></li>
-                            <li><button class="dropdown-item cred-usr-btn" data-id="${u.id}"><i class="bi bi-envelope me-2"></i>${u.must_change_password ? 'Resend credentials' : 'Reset password'}</button></li>
-                            ${u.locked_until ? `<li><button class="dropdown-item unlock-usr-btn" data-id="${u.id}"><i class="bi bi-unlock me-2"></i>Unlock account</button></li>` : ''}
-                            <li><hr class="dropdown-divider"></li>
-                            <li><button class="dropdown-item text-danger deact-usr-btn" data-id="${u.id}"><i class="bi bi-slash-circle me-2"></i>Change status / Deactivate</button></li>
-                          </ul>
-                        </div>
-                      </td>
-                    </tr>
-                  `;
-                }).join('') : `<tr><td colspan="8">${global.UI.emptyState()}</td></tr>`}
+                      <td class="r7-empid"><code>${global.UI.esc(u.employee_id || '—')}</code></td>
+                      <td>${global.UI.esc(u.department || global.UI.departmentName(u.department_id))}</td>
+                      <td class="r7-phone">${global.UI.esc(u.phone || '—')}</td>
+                      <td class="r7-route">${global.UI.esc(accom)} → ${global.UI.esc(site)}</td>
+                      <td><div>${global.UI.esc(u.shift || '—')}</div><div class="r7-sub">${grp ? global.UI.esc(grp.name) : '—'}</div></td>
+                      <td>${u.transport_required ? 'Yes' : 'No'}</td>
+                      <td class="r7-abs">${global.UI.esc(absenceText(u.id))}</td>
+                      <td>${actions}</td>
+                    </tr>`;
+                  }
+                  return `<tr>
+                    <td><code>${global.UI.esc(u.employee_id || '—')}</code></td>
+                    <td class="fw-semibold">${global.UI.esc(full)}</td>
+                    <td>${global.UI.esc(u.department || global.UI.departmentName(u.department_id))}</td>
+                    <td>${global.UI.esc(u.role)}</td>
+                    <td>${global.UI.esc(u.email || '—')}</td>
+                    <td>${global.UI.esc(u.phone || '—')}</td>
+                    <td>${global.UI.statusBadge(u.status)}</td>
+                    <td>${actions}</td>
+                  </tr>`;
+                }).join('') : `<tr><td colspan="${mode === 'employees' ? 11 : 8}">${global.UI.emptyState(mode === 'employees' && employeeCount === 0 ? 'No employees added. Staff runs work without names.' : 'No records match the current filters.')}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -260,11 +337,11 @@
       `;
 
       container.querySelector('#usrSearch').addEventListener('input', e => { state.query = e.target.value; state.page = 1; renderList(); });
-      container.querySelector('#usrRole').addEventListener('change', e => { state.role = e.target.value; state.page = 1; renderList(); });
-      container.querySelector('#usrGroup').addEventListener('change', e => { state.group = e.target.value; state.page = 1; renderList(); });
+      container.querySelector('#usrRole')?.addEventListener('change', e => { state.role = e.target.value; state.page = 1; renderList(); });
+      container.querySelector('#usrDeptFilter').addEventListener('change', e => { state.department = e.target.value; state.page = 1; renderList(); });
       container.querySelector('#usrStatus').addEventListener('change', e => { state.status = e.target.value; state.page = 1; renderList(); });
-      container.querySelector('#usrUnmapped').addEventListener('change', e => { state.unmapped = e.target.checked; state.page = 1; renderList(); });
-      container.querySelector('#usrReset').addEventListener('click', () => { state = { query: '', role: 'All', group: 'All', status: 'All', page: 1 }; renderList(); });
+      container.querySelector('#usrUnmapped')?.addEventListener('change', e => { state.unmapped = e.target.checked; state.page = 1; renderList(); });
+      container.querySelector('#usrReset').addEventListener('click', () => { state = { query: '', role: 'All', department: 'All', status: 'All', page: 1, unmapped: false }; renderList(); });
       container.querySelectorAll('[data-page]').forEach(b => b.addEventListener('click', () => { state.page = Number(b.getAttribute('data-page')); renderList(); }));
 
       container.querySelector('#exportUsersBtn').addEventListener('click', () => {
@@ -295,7 +372,7 @@
                 <dt class="col-sm-4">Employee ID</dt><dd class="col-sm-8">${global.UI.esc(u.employee_id || '—')}</dd>
                 <dt class="col-sm-4">Email</dt><dd class="col-sm-8">${global.UI.esc(u.email)}</dd>
                 <dt class="col-sm-4">Phone</dt><dd class="col-sm-8">${global.UI.esc(u.phone || '—')}</dd>
-                <dt class="col-sm-4">Department / Designation</dt><dd class="col-sm-8">${global.UI.esc(u.department || '—')} / ${global.UI.esc(u.designation || '—')}</dd>
+                <dt class="col-sm-4">Department / Designation</dt><dd class="col-sm-8">${global.UI.esc(u.department || global.UI.departmentName(u.department_id))} / ${global.UI.esc(shownDesignation(u))}</dd>
                 <dt class="col-sm-4">Status</dt><dd class="col-sm-8">${global.UI.statusBadge(u.status)}</dd>
                 ${global.StorageService.roleCan(u.role, 'own_transport') ? `
                   <dt class="col-sm-4">Transportation required</dt><dd class="col-sm-8">${u.transport_required ? 'Yes' : 'No'}</dd>
@@ -304,12 +381,12 @@
                     <dd class="col-sm-8">${global.UI.esc(global.StorageService.getLocationName(u.accommodation_id))} &rarr; ${global.UI.esc(global.StorageService.getLocationName(u.worksite_id))} (${global.UI.esc(u.shift)})</dd>
                     <dt class="col-sm-4">Employee group</dt><dd class="col-sm-8">${grp ? global.UI.esc(grp.name) : 'Unassigned'}</dd>
                   ` : ''}
-                  ${u.transport_required ? `<dt class="col-sm-4">Not travelling</dt><dd class="col-sm-8">${global.StorageService.peek('employeeAbsences').filter(a => a.user_id === u.id && a.status !== 'Cancelled').map(a => `${global.ValidationService.formatDayShort(a.from_date)} – ${global.ValidationService.formatDayShort(a.to_date)}: ${global.UI.esc(a.reason)} <button type="button" class="btn btn-link btn-sm p-0 ms-1 abs-cancel" data-id="${a.id}">remove</button>`).join('<br>') || 'Travels every working day'}
+                  ${u.transport_required ? `<dt class="col-sm-4">Not travelling</dt><dd class="col-sm-8">${global.StorageService.peek('employeeAbsences').filter(a => a.user_id === u.id && a.status !== 'Cancelled').map(a => `${absenceSpan(a)}: ${global.UI.esc(a.reason)} <button type="button" class="btn btn-link btn-sm p-0 ms-1 abs-cancel" data-id="${a.id}">remove</button>`).join('<br>') || 'Travels every working day'}
                     <div class="mt-2 p-2 border rounded bg-light-subtle"><div class="small fw-semibold mb-1">Mark as not travelling (leave, home visit, sick)</div>
                       <div class="row g-1"><div class="col-4"><input type="date" id="absFrom" class="form-control form-control-sm" value="${global.StorageService.getRefDate()}"></div><div class="col-4"><input type="date" id="absTo" class="form-control form-control-sm" value="${global.StorageService.getRefDate()}"></div><div class="col-4"><input type="text" id="absWhy" class="form-control form-control-sm" placeholder="Reason"></div></div>
-                      <button type="button" id="absSave" class="btn btn-sm btn-outline-primary mt-1">Save</button><span class="small text-muted ms-2">He drops off the chart and the driver's list for those days.</span></div></dd>` : ''}
+                      <button type="button" id="absSave" class="btn btn-sm btn-outline-primary mt-1">Save</button><span class="small text-muted ms-2">This person is left off the chart and the driver's list on these days.</span></div></dd>` : ''}
                 ` : ''}
-                ${global.StorageService.roleCan(u.role, 'request_vehicle') ? `<dt class="col-sm-4">Can request vehicle</dt><dd class="col-sm-8">${u.can_request_vehicle ? 'Enabled' : 'Disabled'}</dd>` : ''}
+                ${u.role !== 'Employee' && global.StorageService.roleCan(u.role, 'request_vehicle') ? `<dt class="col-sm-4">Can request vehicle</dt><dd class="col-sm-8">${u.can_request_vehicle ? 'Enabled' : 'Disabled'}</dd>` : ''}
                 ${drv ? `
                   <dt class="col-sm-12 mt-2 border-top pt-2 fw-bold text-primary">Driver Profile</dt>
                   <dt class="col-sm-4">Driver type</dt><dd class="col-sm-8">${global.UI.esc(drv.driver_type)}</dd>
@@ -333,13 +410,13 @@
             global.DailyTransportEngine.syncFutureRuns();
             global.ActivityLogService.log('Users', 'Update', `${u.first_name} ${u.last_name} not travelling ${f} to ${t}: ${why}`, 'user', u.id, []);
             viewM.modal.hide();
-            global.UI.toast(`${u.first_name} is off the transport chart from ${f} to ${t}.`);
+            global.UI.toast(absenceToast(u.first_name, f, t));
           });
           viewM.modalEl.querySelectorAll('.abs-cancel').forEach(b => b.addEventListener('click', () => {
             global.StorageService.update('employeeAbsences', b.dataset.id, { status: 'Cancelled' });
             global.DailyTransportEngine.syncFutureRuns();
             viewM.modal.hide();
-            global.UI.toast('Removed. He is back on the transport chart.');
+            global.UI.toast('Removed. This person is back on the transport chart.');
           }));
         });
       });
@@ -376,13 +453,21 @@
           if (u) openDeactivateDialog(u, renderList);
         });
       });
+      container.querySelectorAll('.abs-usr-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const u = global.StorageService.getById('users', btn.getAttribute('data-id'));
+          if (u) openAbsenceDialog(u, renderList);
+        });
+      });
     }
 
     renderList();
-  });
+  }
+  global.Router.register('/users', renderPeopleList);
+  global.Router.register('/employees', renderPeopleList);
 
   // SCREEN 07: Add / Edit User (handles Employee, Driver, Prod Manager, Management)
-  function renderUserForm({ container, params, query }) {
+  function renderUserForm({ container, params, query, path }) {
     const isEdit = !!params.id;
     const existing = isEdit ? global.StorageService.getById('users', params.id) : null;
     if (isEdit && !existing) {
@@ -391,9 +476,10 @@
       return;
     }
 
-    const defaultRole = (query && query.get('role')) || 'Employee';
+    const asEmployee = existing ? existing.role === 'Employee' : (path === '/employees/add' || (query && query.get('role') === 'Employee'));
+    const defaultRole = asEmployee ? 'Employee' : ((query && query.get('role') && APP_ROLES.includes(query.get('role'))) ? query.get('role') : 'Production Manager');
     const usr = existing || {
-      role: ROLES.includes(defaultRole) ? defaultRole : 'Employee',
+      role: defaultRole,
       first_name: '', last_name: '', employee_id: '', email: '', phone: '',
       department: '', designation: '', status: 'Active', photo: null,
       transport_required: true, accommodation_id: '', worksite_id: '', shift: 'Day',
@@ -415,9 +501,9 @@
 
     container.innerHTML = `
       ${global.UI.pageHeader({
-        title: isEdit ? 'Edit user' : 'Add user',
-        subtitle: 'The form shows the fields for the role you choose. Drivers also get licence and work-pattern details.',
-        breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'User Management' }, { label: 'Employee List', hash: '#/users' }, { label: isEdit ? 'Edit user' : 'Add user' }]
+        title: asEmployee ? (isEdit ? 'Edit employee' : 'Add employee') : (isEdit ? 'Edit app user' : 'Add app user'),
+        subtitle: asEmployee ? 'A passenger record. No login, and no email is required.' : 'The form shows the fields for the role you choose. Drivers also get licence and work-pattern details.',
+        breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: asEmployee ? 'Employees' : 'App users', hash: asEmployee ? '#/employees' : '#/users' }, { label: isEdit ? 'Edit' : 'Add' }]
       })}
 
       <div class="enterprise-card p-4">
@@ -425,12 +511,14 @@
         <form id="usrForm" novalidate>
           <div class="section-header-bar">01 &nbsp; Common details &mdash; all roles</div>
           <div class="row g-3 mb-4">
-            <div class="col-md-3">
-              <label class="form-label fw-semibold">Role*</label>
-              <select class="form-select" id="usrRoleSel" ${isEdit ? 'disabled' : ''}>
-                ${ROLES.map(r => `<option value="${r}" ${usr.role === r ? 'selected' : ''}>${r}</option>`).join('')}
-              </select>
+            <div class="col-md-3 ${asEmployee ? 'd-none' : ''}" id="usrRoleWrap">
+              <label class="form-label fw-semibold" for="usrRoleSel">Role*</label>
+              ${asEmployee
+                ? `<input type="hidden" id="usrRoleSel" value="Employee">`
+                : `<select class="form-select" id="usrRoleSel" ${isEdit ? 'disabled' : ''}>${APP_ROLES.map(r => `<option value="${r}" ${usr.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`}
             </div>
+            ${isEdit && asEmployee ? `<div class="col-12"><button type="button" class="btn btn-outline-primary btn-sm" id="usrMakeApp">Give an app login</button><div id="usrMakeAppBox" class="border rounded p-3 mt-2 d-none"><div class="small mb-2">This person will sign in to the app. Choose a role. Email below becomes required.</div><label class="form-label fw-semibold" for="usrConvertRole">Role*</label><select id="usrConvertRole" class="form-select">${APP_ROLES.map(r => `<option value="${r}">${r}</option>`).join('')}</select></div></div>` : ''}
+            ${isEdit && !asEmployee ? `<div class="col-12"><button type="button" class="btn btn-outline-secondary btn-sm" id="usrMakeEmp">Turn into an employee record</button><div id="usrMakeEmpNote" class="small text-muted mt-1 d-none">This person will no longer sign in. The record stays.</div></div>` : ''}
             <div class="col-md-3">
               <label class="form-label fw-semibold">First name*</label>
               <input type="text" class="form-control" id="usrFirst" value="${global.UI.esc(usr.first_name)}" required>
@@ -451,9 +539,10 @@
               <label class="form-label fw-semibold" id="phoneLabel">Phone</label>
               <input type="text" class="form-control" id="usrPhone" value="${global.UI.esc(usr.phone)}">
             </div>
-            <div class="col-md-2">
-              <label class="form-label fw-semibold">Department</label>
-              <input type="text" class="form-control" id="usrDept" value="${global.UI.esc(usr.department)}">
+            <div class="col-md-3">
+              <label class="form-label fw-semibold" for="usrDept" id="deptLabel">Department</label>
+              ${global.UI.departmentSelect({ id: 'usrDept', name: 'usrDept', value: usr.department || '', valueKey: 'name', includeGeneral: false, placeholder: '—' })}
+              <div id="usrDeptErr" class="text-danger small mt-1 d-none"></div>
             </div>
             <div class="col-md-3">
               <label class="form-label fw-semibold">Designation</label>
@@ -632,15 +721,23 @@
       if (f) { selectedLicCopy = f.name; container.querySelector('#drvLicCopyTxt').textContent = `${f.name} (selected)`; }
     });
 
+    let convert = null;
+    function currentRole() {
+      if (convert === 'app') return document.getElementById('usrConvertRole').value;
+      if (convert === 'employee') return 'Employee';
+      return document.getElementById('usrRoleSel').value;
+    }
     function syncVisibility() {
-      const role = document.getElementById('usrRoleSel').value;
+      const role = currentRole();
       const transReq = document.getElementById('usrTransReq').value === 'Yes';
 
       document.getElementById('empIdLabel').textContent = role === 'Employee' ? 'Employee ID*' : 'Employee ID';
       document.getElementById('phoneLabel').textContent = role === 'Driver' ? 'Phone*' : 'Phone';
+      const deptLabel = document.getElementById('deptLabel');
+      if (deptLabel) deptLabel.textContent = (role === 'Employee' || role === 'Department Head') ? 'Department*' : 'Department';
 
       const showTrans = global.StorageService.roleCan(role, 'own_transport');
-      const showReq = global.StorageService.roleCan(role, 'request_vehicle');
+      const showReq = role !== 'Employee' && global.StorageService.roleCan(role, 'request_vehicle');
       document.getElementById('secTransport').classList.toggle('d-none', !showTrans && !showReq);
       document.querySelectorAll('.trans-field').forEach(el => el.classList.toggle('d-none', !showTrans));
       document.getElementById('canReqWrap').classList.toggle('d-none', !showReq);
@@ -656,13 +753,33 @@
       document.getElementById('usrTransReq').value = document.getElementById('usrRoleSel').value === 'Employee' ? 'Yes' : 'No';
     }
     document.getElementById('usrRoleSel').addEventListener('change', () => { defaultTransport(); syncVisibility(); });
+    document.getElementById('usrConvertRole')?.addEventListener('change', syncVisibility);
     document.getElementById('usrTransReq').addEventListener('change', syncVisibility);
+    document.getElementById('usrMakeApp')?.addEventListener('click', () => {
+      convert = convert === 'app' ? null : 'app';
+      document.getElementById('usrMakeAppBox').classList.toggle('d-none', convert !== 'app');
+      syncVisibility();
+    });
+    document.getElementById('usrMakeEmp')?.addEventListener('click', () => {
+      if (convert === 'employee') { convert = null; document.getElementById('usrMakeEmpNote').classList.add('d-none'); syncVisibility(); return; }
+      global.UI.confirmDialog({
+        title: 'Turn into an employee record',
+        message: `${usr.first_name} will no longer sign in. The passenger record, department and transport details stay. This is not undone by changing a role.`,
+        confirmLabel: 'Turn into an employee',
+        confirmClass: 'btn-warning',
+        onConfirm: () => {
+          convert = 'employee';
+          document.getElementById('usrMakeEmpNote').classList.remove('d-none');
+          syncVisibility();
+        }
+      });
+    });
     defaultTransport();
     syncVisibility();
 
     container.querySelector('#usrForm').addEventListener('submit', e => {
       e.preventDefault();
-      const role = document.getElementById('usrRoleSel').value;
+      const role = currentRole();
       const first_name = document.getElementById('usrFirst').value.trim();
       const last_name = document.getElementById('usrLast').value.trim();
       const employee_id = document.getElementById('usrEmpId').value.trim();
@@ -672,7 +789,16 @@
       const designation = document.getElementById('usrDesig').value.trim();
       const status = document.getElementById('usrStatusSel').value;
       const errEl = document.getElementById('usrFormErr');
+      const deptErr = document.getElementById('usrDeptErr');
+      deptErr.classList.add('d-none');
 
+      if ((role === 'Employee' || role === 'Department Head') && !department) {
+        deptErr.textContent = 'Choose a department.';
+        deptErr.classList.remove('d-none');
+        errEl.textContent = 'Choose a department.';
+        errEl.classList.remove('d-none');
+        return;
+      }
       if (!first_name || (role !== 'Employee' && !global.ValidationService.isEmail(email)) || (email && !global.ValidationService.isEmail(email))) {
         errEl.textContent = role === 'Employee' ? 'First name is required, and the email must be valid if you give one.' : 'First name and a valid Email are required.';
         errEl.classList.remove('d-none');
@@ -703,7 +829,7 @@
       const accommodation_id = transport_required ? document.getElementById('usrAccom').value : null;
       const worksite_id = transport_required ? document.getElementById('usrWorksite').value : null;
       const shift = transport_required ? document.getElementById('usrShift').value : null;
-      const can_request_vehicle = global.StorageService.roleCan(role, 'request_vehicle') ? document.getElementById('usrCanReq').checked : false;
+      const can_request_vehicle = role !== 'Employee' && global.StorageService.roleCan(role, 'request_vehicle') ? document.getElementById('usrCanReq').checked : false;
 
       if (transport_required && (!accommodation_id || !worksite_id || !shift)) {
         errEl.textContent = 'Accommodation, Worksite, and Shift are required when Transportation required = Yes.';
@@ -761,6 +887,8 @@
       };
 
       if (isEdit) {
+        if (convert === 'app') userPayload.must_change_password = true;
+        if (convert === 'employee') userPayload.must_change_password = false;
         global.StorageService.update('users', existing.id, userPayload);
         if (role === 'Driver' && driverPayload) {
           if (existingDrv) {
@@ -782,7 +910,7 @@
         global.UI.toast(`User ${first_name} ${last_name} updated.`);
       } else {
         const createdUser = global.StorageService.create('users', {
-          ...userPayload, must_change_password: true, locked_until: null, failed_login_attempts: 0
+          ...userPayload, must_change_password: role !== 'Employee', locked_until: null, failed_login_attempts: 0
         }, 'USR');
 
         if (role === 'Driver' && driverPayload) {
@@ -800,17 +928,52 @@
         global.UI.toast(`User ${first_name} ${last_name} created. Temporary credentials logged (demo).`);
       }
 
-      global.Router.navigate(role === 'Driver' && defaultRole === 'Driver' ? '/drivers' : '/users');
+      global.Router.navigate(role === 'Driver' && defaultRole === 'Driver' ? '/drivers' : (role === 'Employee' ? '/employees' : '/users'));
     });
   }
 
   global.Router.register('/users/add', renderUserForm);
   global.Router.register('/users/edit/:id', renderUserForm);
+  global.Router.register('/employees/add', renderUserForm);
+  global.Router.register('/employees/edit/:id', renderUserForm);
+
+  function renderPersonDetail({ container, params }) {
+    const u = global.StorageService.getById('users', params.id);
+    if (!u) { global.UI.toast('Person not found.', 'danger'); global.Router.navigate(params.id ? '/users' : '/users'); return; }
+    const grp = global.StorageService.getUserGroup(u.id);
+    const back = u.role === 'Employee' ? '#/employees' : '#/users';
+    const edit = u.role === 'Employee' ? `#/employees/edit/${u.id}` : `#/users/edit/${u.id}`;
+    container.innerHTML = `
+      ${global.UI.pageHeader({
+        title: `${u.first_name} ${u.last_name}`.trim(),
+        subtitle: shownDesignation(u),
+        breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: u.role === 'Employee' ? 'Employees' : 'App users', hash: back }, { label: 'Details' }],
+        actionsHtml: `<a href="${edit}" class="btn btn-primary btn-sm">Edit</a>${u.role === 'Employee' ? ' <button type="button" class="btn btn-outline-primary btn-sm" id="detailAbs">Not travelling</button>' : ''}`
+      })}
+      <div class="enterprise-card p-4"><dl class="row small mb-0">
+        <dt class="col-sm-3">Employee ID</dt><dd class="col-sm-9">${global.UI.esc(u.employee_id || '—')}</dd>
+        <dt class="col-sm-3">Role</dt><dd class="col-sm-9">${u.role === 'Employee' ? 'Employee (no login)' : global.UI.esc(u.role)}</dd>
+        <dt class="col-sm-3">Department</dt><dd class="col-sm-9">${global.UI.esc(u.department || global.UI.departmentName(u.department_id))}</dd>
+        <dt class="col-sm-3">Designation</dt><dd class="col-sm-9">${global.UI.esc(shownDesignation(u))}</dd>
+        <dt class="col-sm-3">Email</dt><dd class="col-sm-9">${global.UI.esc(u.email || '—')}</dd>
+        <dt class="col-sm-3">Phone</dt><dd class="col-sm-9">${global.UI.esc(u.phone || '—')}</dd>
+        <dt class="col-sm-3">Status</dt><dd class="col-sm-9">${global.UI.statusBadge(u.status)}</dd>
+        <dt class="col-sm-3">Transport required</dt><dd class="col-sm-9">${u.transport_required ? 'Yes' : 'No'}</dd>
+        <dt class="col-sm-3">Accommodation</dt><dd class="col-sm-9">${global.UI.esc(global.StorageService.getLocationName(u.accommodation_id) || '—')}</dd>
+        <dt class="col-sm-3">Site</dt><dd class="col-sm-9">${global.UI.esc(global.StorageService.getLocationName(u.worksite_id) || '—')}</dd>
+        <dt class="col-sm-3">Shift</dt><dd class="col-sm-9">${global.UI.esc(u.shift || '—')}</dd>
+        <dt class="col-sm-3">Group</dt><dd class="col-sm-9">${grp ? global.UI.esc(grp.name) : '—'}</dd>
+        <dt class="col-sm-3">Not travelling</dt><dd class="col-sm-9">${global.UI.esc(absenceText(u.id))}</dd>
+      </dl></div>`;
+    container.querySelector('#detailAbs')?.addEventListener('click', () => openAbsenceDialog(u, () => renderPersonDetail({ container, params })));
+  }
+  global.Router.register('/users/detail/:id', renderPersonDetail);
+  global.Router.register('/employees/detail/:id', renderPersonDetail);
 
   // SCREEN 12: Bulk Import Users
-  global.Router.register('/users/import', ({ container }) => {
+  function renderImport({ container }, preset) {
     let previewRows = [];
-    let selectedRole = 'Employee';
+    let selectedRole = preset === 'employees' ? 'Employee' : 'Production Manager';
     let dupMode = 'Skip existing';
 
     function render() {
@@ -819,9 +982,9 @@
 
       container.innerHTML = `
         ${global.UI.pageHeader({
-          title: 'Bulk import users',
+          title: selectedRole === 'Employee' ? 'Bulk import employees' : 'Bulk import app users',
           subtitle: 'Download the template, fill it in Excel, upload it, check the rows and import the valid ones.',
-          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'User Management' }, { label: 'Employee List', hash: '#/users' }, { label: 'Bulk Import' }]
+          breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: preset === 'employees' ? 'Employees' : 'App users', hash: preset === 'employees' ? '#/employees' : '#/users' }, { label: 'Import' }]
         })}
 
         <div class="enterprise-card p-4 mb-3">
@@ -835,7 +998,7 @@
             <div class="col-md-3">
               <label class="form-label fw-semibold">Download template</label>
               <button type="button" id="impDownloadTpl" class="btn btn-outline-primary w-100">
-                <i class="bi bi-download me-1"></i>${selectedRole.toLowerCase().replace(/\s+/g, '_')}_template.xlsx
+                <i class="bi bi-download me-1"></i>${selectedRole.toLowerCase().replace(/\s+/g, '_')}_import_template.xlsx
               </button>
             </div>
             <div class="col-md-3">
@@ -921,6 +1084,11 @@
           if ((selectedRole !== 'Employee' || email) && !global.ValidationService.isEmail(email)) { valid = false; msgs.push('Invalid email format'); }
           if (selectedRole === 'Employee' && !empId) { valid = false; msgs.push('Employee ID required'); }
           if (selectedRole === 'Driver' && !phone) { valid = false; msgs.push('Phone required for Driver'); }
+          const deptName = String(row.department || row['Department'] || '').trim();
+          const dep = deptName ? global.StorageService.peek('departments').find(d => !d.is_system && d.name.toLowerCase() === deptName.toLowerCase()) : null;
+          if ((selectedRole === 'Employee' || selectedRole === 'Department Head') && !deptName) { valid = false; msgs.push(`Row ${idx + 2}: choose a department`); }
+          else if (deptName && !dep) { valid = false; msgs.push(`Row ${idx + 2}: unknown department "${deptName}"`); }
+          else if (dep && dep.status !== 'Active') { valid = false; msgs.push(`Row ${idx + 2}: department "${deptName}" is inactive`); }
 
           const dupUser = existingUsers.find(u => (email && String(u.email || '').toLowerCase() === email.toLowerCase()) || (empId && u.employee_id === empId));
           if (dupUser || (email && seenEmails.has(email.toLowerCase())) || (empId && seenIds.has(empId))) {
@@ -940,7 +1108,8 @@
             last_name: last,
             email,
             phone,
-            department: String(row.department || '').trim(),
+            department: dep ? dep.name : '',
+            department_id: dep ? dep.id : null,
             designation: String(row.designation || '').trim(),
             transport_required: String(row.transport_required || 'Yes').toLowerCase() === 'yes',
             accommodation_id: accomLoc ? accomLoc.id : (locations.find(l => l.type === 'Accommodation')?.id || null),
@@ -968,10 +1137,10 @@
 
       container.querySelector('#impLoadSampleBtn').addEventListener('click', () => {
         validateRows([
-          { employee_id: 'EMP-101', first_name: 'Vimal', last_name: 'Raj', email: 'vimal.raj@example.com', phone: '+971 50 000 0201', accommodation: 'Jebel Ali', worksite: 'ARES', shift: 'Day' },
-          { employee_id: 'EMP-102', first_name: 'Hari', last_name: 'Kumar', email: 'hari.kumar@example.com', phone: '+971 50 000 0202', accommodation: 'LV-1', worksite: 'ARES', shift: 'Night' },
-          { employee_id: 'EMP-108', first_name: 'Jose', last_name: 'M.', email: 'jose.example.com', phone: '+971 50 000 0208' },
-          { employee_id: 'EMP-001', first_name: 'Rajesh', last_name: 'Kumar', email: 'rajesh.kumar@example.com', phone: '+971 50 000 0101' }
+          { employee_id: 'EMP-101', first_name: 'Vimal', last_name: 'Raj', email: 'vimal.raj@example.com', phone: '+971 50 000 0201', department: 'Production', accommodation: 'Jebel Ali', worksite: 'ARES', shift: 'Day' },
+          { employee_id: 'EMP-102', first_name: 'Hari', last_name: 'Kumar', email: 'hari.kumar@example.com', phone: '+971 50 000 0202', department: 'Production', accommodation: 'LV-1', worksite: 'ARES', shift: 'Night' },
+          { employee_id: 'EMP-108', first_name: 'Jose', last_name: 'M.', email: 'jose.example.com', phone: '+971 50 000 0208', department: 'Narnia' },
+          { employee_id: 'EMP-001', first_name: 'Rajesh', last_name: 'Kumar', email: 'rajesh.kumar@example.com', phone: '+971 50 000 0101', department: 'Production' }
         ]);
       });
 
@@ -995,16 +1164,16 @@
             email: v.email || null,
             phone: v.phone,
             role: selectedRole,
-            department: v.department || 'Operations',
-            department_id: deptIdFor(v.department), app_access: selectedRole !== 'Employee',
-            designation: v.designation || selectedRole,
+            department: v.department || '',
+            department_id: v.department_id || null, app_access: selectedRole !== 'Employee',
+            designation: v.designation || '',
             status: 'Active',
             transport_required: global.StorageService.roleCan(selectedRole, 'own_transport') ? v.transport_required : false,
             accommodation_id: v.accommodation_id,
             worksite_id: v.worksite_id,
             shift: v.shift,
-            can_request_vehicle: global.StorageService.roleCan(selectedRole, 'request_vehicle') ? v.can_request_vehicle : false,
-            must_change_password: true,
+            can_request_vehicle: selectedRole !== 'Employee' && global.StorageService.roleCan(selectedRole, 'request_vehicle') ? v.can_request_vehicle : false,
+            must_change_password: selectedRole !== 'Employee',
             locked_until: null,
             failed_login_attempts: 0,
             photo: null
@@ -1041,12 +1210,14 @@
 
         global.ActivityLogService.log('Users', 'Import', `Imported ${valids.length} ${selectedRole}(s) via bulk import`, 'user', null, []);
         global.UI.toast(`Successfully imported ${valids.length} ${selectedRole}(s).`);
-        global.Router.navigate('/users');
+        global.Router.navigate(selectedRole === 'Employee' ? '/employees' : '/users');
       });
     }
 
     render();
-  });
+  }
+  global.Router.register('/users/import', (ctx) => renderImport(ctx, 'app'));
+  global.Router.register('/employees/import', (ctx) => renderImport(ctx, 'employees'));
 
   global.UserHelpers = { openDeactivateDialog, flagFutureDriverDutiesUnassigned };
 })(window);

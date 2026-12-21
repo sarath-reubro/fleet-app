@@ -1,0 +1,24 @@
+/* Trip requests, trip sheets and outside vehicles. */
+.r7-status-tabs { overflow: visible; flex-wrap: wrap; row-gap: 0.25rem; }
+.r7-status-tabs .nav-link { white-space: normal; }
+.r7-map { height: 280px; border-radius: 8px; background: #eef2f6; }
+#tripChanges .r7-map { height: 180px; }
+.r7-fit { max-width: 100%; overflow-x: auto; }
+.r7-fit > table { width: 100%; table-layout: fixed; }
+.r7-fit th, .r7-fit td { white-space: normal; word-break: break-word; vertical-align: top; }
+.r7-row-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.r7-row-actions .btn { padding: 0.15rem 0.4rem; font-size: 0.75rem; line-height: 1.2; }
+
+@media (max-width: 1200px) {
+  .r7-status-tabs { margin-bottom: 0.75rem; }
+  .r7-fit th, .r7-fit td { font-size: 0.75rem; padding: 0.3rem 0.3rem; }
+  .r7-row-actions { flex-direction: column; align-items: stretch; }
+}
+
+@media print {
+  .r7-map, .no-print, .btn, .nav-tabs { display: none !important; }
+  .enterprise-card { break-inside: avoid; }
+}
+
+/* The driver's photo with a task outcome. */
+.r7-outcome-photo { width: 120px; border-radius: 6px; border: 1px solid #e2e8f0; }

@@ -245,3 +245,41 @@ The data and the rules change here. The screens stay the v1.0 screens, kept work
   - the user form makes email optional for employees and writes `department_id` and `app_access`;
   - the admin's approve, cancel and on-behalf driver actions call the shared rules.
 - **Checks:** `.app-verify-v1.1/rules/run-all.mjs` (data and rule scripts). The v1.0 flows are copied in `.app-verify-v1.1/flows`, adapted to seed 3.2.0. Four that log in as an employee passenger are kept for R8.
+
+### R7 (21 Dec 2026): the web admin panel, spec 13
+Every row of the spec 13 web table now works in the panel, on the R1 data and rules. The seed (3.2.0), the ids and the app's screens did not change; the app's own v1.1 screens come in R8.
+
+- **Settings**
+  - **Departments** (new): add, rename, deactivate, delete an unused one, and move people, all or some, to another department. General (company) is protected.
+  - **Roles & permissions:** the Department Head column and the three new switches (request for any department, arrange outside vehicles, live map).
+  - **Lists and types:** break types (one in use is switched off, not deleted) and vehicle types with "Outside only".
+  - **Trip categories:** the Emergency switch and the three priorities.
+  - **Company and rules:** nearby distance, driver-change answer time, arrival radius, location interval, and the "employees on no run" switch.
+- **People:** App Users and Employees are two pages. A head and an employee need a department; employees need no email; an empty Employees page says that staff runs work without names.
+- **Locations:** one search box (saved places, then "Google results (demo)", then "Drop a pin"), a map with a pin that can be dragged, the "To check" filter and "Merge into…", which moves every reference. The same place search is used in every form of the panel.
+- **Trip requests:** department, priority and time window; Emergency first, then Fixed by time, then Flexible by its limit; filters, also from the address (`?status=open&priority=Fixed`). Requests on behalf of a department, edit, cancel, "What changed" with Keep the plan / Plan again. The approve dialog has one button that follows the chosen way: new trip, add to a trip, combine, outside vehicle, or the department arranges it.
+- **Trip sheets:** department (General by default), three priorities, the driver's day with "Add to this trip", Suggest order on the stops on the screen, company or outside vehicle. The detail page shows outcomes and remarks, the driver's change requests on a small map, the requests on the trip, the outside booking, and a Route tab from the recorded positions.
+- **Outside vehicles** (new, under Trip Sheets): To arrange, Booked, Completed, Cancelled; record or change the booking, mark done, cancel. No tracking and no driver app.
+- **Fleet board:** On break, who holds a vehicle and where, "Ask to bring it back" with the driver's answer, Outside vehicles today, and a Map tab with the last seen time and the track.
+- **Dispatch calendar:** breaks on the driver rows, outside vehicles, and the flexible requests waiting this week.
+- **Timetables and the daily chart:** passengers are optional, with an expected number instead; PDF and "Copy as text" for Teams; the WhatsApp button is gone.
+- **Dashboard:** open requests by priority, changes waiting, outside vehicles to arrange, vehicles with drivers.
+- **Reports:** department filter and column (utilisation, trips, punctuality); trip stops in punctuality; breaks in driver hours; the Outside vehicles report.
+- **Notifications** show the v1.1 events. Closing a **vehicle issue** needs a comment.
+
+**Rules changed in R7** (all in `services/request-service.js`, so the app follows them too)
+- **Cancelling a trip** that carries requests sends each request back to Pending with its tasks and tells the requesters (`cancelTrip`). In v1.0 the requests stayed behind on a cancelled trip.
+- **Editing a trip** keeps the tasks of its requests: they can be reordered but not removed or changed there (`saveTripStops`). A combined trip also keeps the goods or passengers its requests brought.
+- **A combined trip** counts the passengers of all its passenger requests, also next to goods.
+- **Another driver or vehicle:** the driver who loses the trip and every requester on it are told, from the panel and from the app (`tellReassigned`).
+- **Approving with a driver who is in production** asks for the release first.
+- **One task on the driver's behalf** can be done, partly done or not done, with a remark.
+- **Suggest order** says when it adds distance to keep a fixed time, and works on a trip that is not saved yet.
+- "Add to this trip" is offered only for a company trip that has not started.
+- A driver's change that nobody answers goes to the planners on time, on every page.
+- **New ids keep the width of their list** (DEP-09 after DEP-08, VT-10 after VT-09).
+
+**New shared parts:** `components/map.js` (Leaflet 1.9.4, in `assets/vendor/leaflet`, with OpenStreetMap tiles), `components/place-picker.js` and `services/place-service.js`. The map pictures need the internet; everything else works offline. The Google results are a fixed demo list; Google is never called.
+
+**Checks:** the flows `.app-verify-v1.1/flows/r7-*.mjs`, one per area; `verify.mjs admin --session R7` opens every page at 1440 and 1100 px; `rules/run-all.mjs` has two new scripts, `places` and `office`.
+

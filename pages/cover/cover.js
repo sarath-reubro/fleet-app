@@ -47,7 +47,7 @@
           <div class="col-6 col-md-3"><div class="enterprise-card p-3"><div class="small text-muted">Duties in the leave</div><div class="fs-4 fw-bold">${rows.length}</div></div></div>
           <div class="col-6 col-md-3"><div class="enterprise-card p-3"><div class="small text-muted">Need cover</div><div class="fs-4 fw-bold ${open.length ? 'text-danger' : 'text-success'}">${open.length}</div></div></div>
           <div class="col-6 col-md-3"><div class="enterprise-card p-3"><div class="small text-muted">Covered</div><div class="fs-4 fw-bold text-success">${covered.length}</div></div></div>
-          <div class="col-6 col-md-3"><div class="enterprise-card p-3"><div class="small text-muted">In progress (stay with him)</div><div class="fs-4 fw-bold">${locked.length}</div></div></div>
+          <div class="col-6 col-md-3"><div class="enterprise-card p-3"><div class="small text-muted">In progress (stay with the driver)</div><div class="fs-4 fw-bold">${locked.length}</div></div></div>
         </div>
 
         ${open.length ? `

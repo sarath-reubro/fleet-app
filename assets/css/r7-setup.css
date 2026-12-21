@@ -1,0 +1,102 @@
+/* R7 setup: place search, map, departments. */
+.place-picker { position: relative; }
+.place-picker-menu {
+  position: fixed;
+  z-index: 2000;
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+  overflow: auto;
+  padding: 0.25rem 0;
+}
+.place-picker-h {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #6c757d;
+  padding: 0.35rem 0.75rem 0.15rem;
+}
+.place-picker-opt {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0.35rem 0.75rem;
+  color: inherit;
+}
+.place-picker-opt.is-active,
+.place-picker-opt:hover { background: #e7f1ff; }
+.place-picker-empty { padding: 0.5rem 0.75rem; color: #6c757d; font-size: 0.875rem; }
+.r7-map {
+  height: 320px;
+  min-height: 240px;
+  background: #e5e7eb;
+  border-radius: 0.375rem;
+  border: 1px solid #dee2e6;
+}
+.r7-map-note {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  z-index: 800;
+  background: rgba(255, 255, 255, 0.94);
+  color: #4b5563;
+  font-size: 0.8rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.25rem;
+  pointer-events: none;
+}
+.r7-pin-wrap { background: transparent; border: 0; }
+.r7-pin {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.r7-check-list { max-height: 240px; overflow: auto; }
+.table-enterprise.r7-emp-table { width: 100%; table-layout: fixed; }
+.table-enterprise.r7-emp-table thead th {
+  white-space: normal;
+  letter-spacing: 0.01em;
+  font-size: 0.68rem;
+  line-height: 1.15;
+  padding: 0.35rem 0.3rem;
+}
+.table-enterprise.r7-emp-table tbody td { padding: 0.35rem 0.3rem; vertical-align: middle; font-size: 0.8125rem; }
+.table-enterprise.r7-emp-table th:nth-child(1),
+.table-enterprise.r7-emp-table td:nth-child(1) { width: 12%; }
+.table-enterprise.r7-emp-table th:nth-child(2),
+.table-enterprise.r7-emp-table td:nth-child(2) { width: 10%; }
+.table-enterprise.r7-emp-table th:nth-child(3),
+.table-enterprise.r7-emp-table td:nth-child(3) { width: 10%; }
+.table-enterprise.r7-emp-table th:nth-child(4),
+.table-enterprise.r7-emp-table td:nth-child(4) { width: 13%; }
+.table-enterprise.r7-emp-table th:nth-child(5),
+.table-enterprise.r7-emp-table td:nth-child(5) { width: 13%; }
+.table-enterprise.r7-emp-table th:nth-child(6),
+.table-enterprise.r7-emp-table td:nth-child(6) { width: 14%; }
+.table-enterprise.r7-emp-table th:nth-child(7),
+.table-enterprise.r7-emp-table td:nth-child(7) { width: 7%; }
+.table-enterprise.r7-emp-table th:nth-child(8),
+.table-enterprise.r7-emp-table td:nth-child(8) { width: 12%; }
+.table-enterprise.r7-emp-table th:nth-child(9),
+.table-enterprise.r7-emp-table td:nth-child(9) { width: 9%; }
+.table-enterprise.r7-emp-table .r7-phone,
+.table-enterprise.r7-emp-table .r7-empid,
+.table-enterprise.r7-emp-table .r7-route,
+.table-enterprise.r7-emp-table .r7-sub { white-space: nowrap; }
+.table-enterprise.r7-emp-table .r7-route,
+.table-enterprise.r7-emp-table .r7-sub { font-size: 0.72rem; }
+.table-enterprise.r7-emp-table .r7-abs { font-size: 0.72rem; line-height: 1.25; white-space: normal; }
+.table-enterprise.r7-emp-table .r7-sub { color: #64748b; }
+.table-enterprise.r7-emp-table .dropdown-toggle { padding: 0.15rem 0.35rem; font-size: 0.72rem; }
+
+/* A label that stays above a marker, for example a plate on the live map. */
+.r7-map-tag { padding: 1px 6px; font-size: 0.72rem; font-weight: 600; color: #0f172a; border-radius: 6px; }
+
+/* Long page lists wrap instead of widening the page; row buttons in two short lines. */
+#mainContent .pagination { flex-wrap: wrap; }
+.r7-row-actions { display: grid; grid-template-columns: repeat(2, max-content); gap: 4px; }
