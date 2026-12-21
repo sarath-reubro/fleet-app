@@ -283,3 +283,43 @@ Every row of the spec 13 web table now works in the panel, on the R1 data and ru
 
 **Checks:** the flows `.app-verify-v1.1/flows/r7-*.mjs`, one per area; `verify.mjs admin --session R7` opens every page at 1440 and 1100 px; `rules/run-all.mjs` has two new scripts, `places` and `office`.
 
+### R8 (21 Dec 2026): the mobile app, spec 13
+Every row of the spec 13 mobile table now works in the app, on the same data and rules as the panel. The seed (3.2.0) and the ids did not change.
+
+- **The employee login is gone:** no Employee persona and no E01 home. My transport (A09) stays for a person with staff transport.
+- **Department head** (new role in the app): Home with the changes waiting for an answer, the outside vehicles to book and the department's requests; Requests; Fleet, view only; Me.
+- **Requests:** department, category, the priorities each category allows, a place search (saved places, Google demo results, a pin on the map), several stops, goods or passengers, "My department arranges it". Change, cancel by the spec 5 table, history, and Request again for what was left.
+- **Approve a change** (H02): the old and the new place on a map, the reason, and the time to answer by. After 10 minutes the planners can answer too.
+- **Driver**
+  - Today: Take a break and End break, the vehicle the driver keeps, and "Please bring it back" with On my way or Can't now.
+  - Trip: "You are at … Mark reached?", Open in Google Maps, Job Done as Done, Partly done or Not done with a remark, Request a change, and the notice that the location is shared.
+  - End of the day: the reading and "Where is the vehicle tonight?".
+  - The trip sheet and My hours show breaks; a run without names shows the expected number; the vehicle page shows how an issue was repaired.
+- **Production manager**
+  - Home: open requests by priority, driver changes, outside vehicles to arrange, vehicles held.
+  - Trips: department and status filters; results, change requests, the outside block and Stop order on the trip.
+  - New trip: department, places and stops, priority, the driver's day with "Add to this trip", a company or an outside vehicle.
+  - Requests: Can go with, and four ways to approve: new trip, add to a trip, combine, outside vehicle. Keep the plan or plan again after a change.
+  - Fleet: who holds a vehicle, where and since when, and "Ask to bring it back"; the Live map; Outside vehicles.
+- **Management:** the live map, and a department filter on every report.
+- **Presenter:** Move Joshy near the next stop, Pass 10 minutes, and a quick switch between Shaji, Jayesh and Joshy. `app/demo.html` shows the panel with two or three phones and has a story script for stories 2, 3 and 6.
+- **"Copy for Teams"** replaces the WhatsApp text in the trip sheet and the daily chart.
+
+**Rules changed in R8** (in `services/request-service.js` and `field-service.js`, so the panel follows them too)
+- **A change to an approved request** is always compared with what was approved, also when it is changed twice. Putting everything back takes the change back. New stops wait until the planner decides: Plan again uses them; Keep the plan is refused when the stops, the load or the vehicle type changed, or when there are too few seats.
+- **A stop on hold** is skipped by the driver. If the trip ends before the planner decides, the stop leaves the trip and is planned again.
+- **Finish trip** asks for a reason for each stop that has no result.
+- **Breaks and vehicles:** a break blocks Start; a vehicle that goes out on a trip or a run is no longer "kept", and an open "bring it back" closes by itself when the vehicle is back.
+- **An Emergency trip** planned from a request reaches the driver as the full-screen alert.
+- **Flight and hospital details** have their own fields, and stand once in the note for the driver.
+- **Messages of the same second** keep their order.
+
+**Changed in the web panel with it:** the request page shows the asked stops of a change, the flight, hospital and attachment; the fleet board uses the shared words for a held vehicle; a repeated trip keeps its vehicle type.
+
+**Different from the Stitch designs, on purpose**
+- P03 has no "Edit time" and P04 no "Repeat this trip": both are in the web panel.
+- P05 has Review on each card; Reject is on the request page, with its reason.
+- P04 asks for the start and the expected end, not for the first stop time and a duration.
+- The reports keep the v1.0 bars, with From, To and Department; the ring, the daily trend and the "By driver" list of the designs are not built.
+
+**Checks:** `verify.mjs app --session R8` (every app login, the states of every new screen, 393 and 360 px, and `--foldable`); `flows/r8-*.mjs`, with one flow for each of the nine stories; `tools/design-pairs.mjs` puts each screen next to its design.

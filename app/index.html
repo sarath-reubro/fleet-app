@@ -16,7 +16,11 @@
     }
   </script>
   <link rel="stylesheet" href="../assets/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="../assets/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="css/app.css">
+  <link rel="stylesheet" href="css/v11.css">
+  <link rel="stylesheet" href="css/v11-driver.css">
+  <link rel="stylesheet" href="css/v11-office.css">
 </head>
 <body>
   <div class="stage">
@@ -41,7 +45,7 @@
   </div>
   <button type="button" class="presenter-fab" id="presenterFab" aria-label="Open presenter panel"><i class="bi bi-sliders"></i></button>
 
-  <!-- Shared data and services (bible Part 2.2). Never load authentication-service.js, assets/js/app.js, components/ or pages/ here. -->
+  <!-- Shared data and services. Never load authentication-service.js, assets/js/app.js, or pages/ here. components/map.js is loaded below: it only needs Leaflet (L) and UI.esc. -->
   <script src="../data/seed-data.js"></script>
   <script src="../services/storage-service.js"></script>
   <script src="../services/validation-service.js"></script>
@@ -50,13 +54,18 @@
   <script src="../services/notification-service.js"></script>
   <script src="../services/trip-sheet-service.js"></script>
   <script src="../services/ops-service.js"></script>
+  <script src="../services/place-service.js"></script>
   <script src="../services/request-service.js"></script>
   <script src="../services/field-service.js"></script>
 
-  <!-- App core -->
+  <!-- App core. Leaflet and the map come after UI, because a marker tooltip calls UI.esc. -->
   <script src="js/core/session.js"></script>
   <script src="js/core/ui.js"></script>
+  <script src="../assets/vendor/leaflet/leaflet.js"></script>
+  <script src="../components/map.js"></script>
+  <script src="js/core/places.js"></script>
   <script src="js/core/router.js"></script>
+  <script src="js/core/demo-tools.js"></script>
   <script src="js/core/presenter.js"></script>
   <script src="js/core/push.js"></script>
   <script src="js/core/offline.js"></script>
@@ -65,11 +74,15 @@
   <script src="js/screens/shared.js"></script>
   <script src="js/screens/transport.js"></script>
   <script src="js/screens/requests.js"></script>
-  <script src="js/screens/employee.js"></script>
+  <script src="js/screens/department.js"></script>
+  <script src="js/screens/outside.js"></script>
+  <script src="js/screens/breaks.js"></script>
+  <script src="js/screens/live-map.js"></script>
   <script src="js/screens/driver.js"></script>
   <script src="js/screens/vehicle.js"></script>
   <script src="js/screens/driver-day.js"></script>
   <script src="js/screens/pm.js"></script>
+  <script src="js/screens/pm-requests.js"></script>
   <script src="js/screens/pm-trip-form.js"></script>
   <script src="js/screens/fleet.js"></script>
   <script src="js/screens/report-data.js"></script>

@@ -4,38 +4,75 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0040D3">
-  <title>MSPV Transport · Live demo</title>
+  <title>MSPV Transport · Live demo v1.1</title>
   <link rel="icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/demo.css">
   <script defer src="../data/seed-data.js"></script>
   <script defer src="../services/storage-service.js"></script>
   <script defer src="../services/validation-service.js"></script>
+  <script defer src="js/core/auth-shim.js"></script>
+  <script defer src="../services/activity-log-service.js"></script>
+  <script defer src="../services/notification-service.js"></script>
+  <script defer src="../services/trip-sheet-service.js"></script>
+  <script defer src="../services/ops-service.js"></script>
+  <script defer src="../services/place-service.js"></script>
+  <script defer src="../services/request-service.js"></script>
   <script defer src="../services/field-service.js"></script>
+  <script defer src="js/core/demo-tools.js"></script>
   <script defer src="js/demo.js"></script>
 </head>
 <body>
   <header>
-    <h1>MSPV Transport</h1>
+    <h1>MSPV Transport <span class="version">v1.1</span></h1>
+    <div class="tools">
+      <button id="near" type="button">Move Joshy near the next stop</button>
+      <button id="pass" type="button">Pass 10 minutes</button>
+      <button id="third" type="button" aria-pressed="false">Third phone</button>
+    </div>
     <p>Demo clock <time id="demoClock"></time></p>
     <button id="reset" type="button">Reset to the sample data</button>
   </header>
   <main>
-    <iframe class="admin" id="admin" name="admin" title="Admin panel" src="../index.html"></iframe>
-    <section class="phone" aria-label="Phone A">
+    <div class="side">
+      <iframe class="admin" id="admin" name="admin" title="Admin panel" src="../index.html"></iframe>
+      <section class="script" aria-label="Demo stories">
+        <div class="script-head">
+          <strong>Stories</strong>
+          <div id="stories" role="group" aria-label="Choose a story"></div>
+          <button id="hideScript" type="button" aria-expanded="true">Hide</button>
+        </div>
+        <div class="script-body">
+          <p id="said" role="status" hidden></p>
+          <div class="step" id="step"></div>
+        </div>
+      </section>
+    </div>
+    <section class="phone" aria-label="Phone A" data-phone="a">
       <div class="controls">
         <label for="persona-a">Phone A</label>
+        <div class="quick" data-quick="a" role="group" aria-label="Phone A, quick switch"></div>
         <select id="persona-a" data-slot="a"></select>
         <button type="button" data-offline="a" aria-pressed="false">Offline</button>
       </div>
       <div class="phone-fit"><iframe id="phone-a" name="phone-a" title="Phone A" src="index.html?slot=a&amp;embed=1"></iframe></div>
     </section>
-    <section class="phone" aria-label="Phone B">
+    <section class="phone" aria-label="Phone B" data-phone="b">
       <div class="controls">
         <label for="persona-b">Phone B</label>
+        <div class="quick" data-quick="b" role="group" aria-label="Phone B, quick switch"></div>
         <select id="persona-b" data-slot="b"></select>
         <button type="button" data-offline="b" aria-pressed="false">Offline</button>
       </div>
       <div class="phone-fit"><iframe id="phone-b" name="phone-b" title="Phone B" src="index.html?slot=b&amp;embed=1"></iframe></div>
+    </section>
+    <section class="phone" aria-label="Phone C" data-phone="c" hidden>
+      <div class="controls">
+        <label for="persona-c">Phone C</label>
+        <div class="quick" data-quick="c" role="group" aria-label="Phone C, quick switch"></div>
+        <select id="persona-c" data-slot="c"></select>
+        <button type="button" data-offline="c" aria-pressed="false">Offline</button>
+      </div>
+      <div class="phone-fit"><iframe id="phone-c" name="phone-c" title="Phone C" data-src="index.html?slot=c&amp;embed=1"></iframe></div>
     </section>
   </main>
 </body>

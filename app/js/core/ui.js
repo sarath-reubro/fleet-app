@@ -92,6 +92,7 @@
   const btnPrimary = (label, o = {}) => btn('btn-primary', label, { block: true, ...o });
   const btnSecondary = (label, o = {}) => btn('btn-secondary', label, { block: true, ...o });
   const btnDanger = (label, o = {}) => btn('btn-danger', label, { block: true, ...o });
+  const btnDangerOutline = (label, o = {}) => btn('btn-danger-outline', label, { block: true, ...o });
   const btnText = (label, o = {}) => btn(`btn-text${o.danger ? ' danger' : ''}`, label, o);
 
   // The driver's main action: full width, at least 56 px, fixed above the tab bar (router places it).
@@ -139,11 +140,11 @@
   // ---------------------------------------------------------------- Status
   // Same words as the admin; colours from Part 3.1.
   const TONES = {
-    success: ['completed', 'approved', 'free', 'available', 'active', 'reached', 'done', 'valid', 'motorable', 'resolved', 'sent', 'on duty'],
+    success: ['completed', 'approved', 'free', 'available', 'active', 'reached', 'done', 'valid', 'motorable', 'resolved', 'sent', 'on duty', 'booked'],
     warning: ['pending', 'delayed', 'expiring', 'expiring soon', 'expiring today', 'under maintenance', 'in workshop', 'unassigned', 'late', 'waiting', 'open', 'in production', 'needs attention',
       'change requested', 'partly done', 'on break', 'to arrange', 'on hold'],
     danger: ['emergency', 'cancelled', 'rejected', 'not motorable', 'expired', 'restricted', 'blocked', 'critical', 'failed', 'on leave'],
-    info: ['on trip', 'assigned', 'in progress', 'started', 'returning', 'on call', 'busy', 'booked']
+    info: ['on trip', 'assigned', 'in progress', 'started', 'returning', 'on call', 'busy']
   };
   function chipTone(status) {
     const s = String(status || '').trim().toLowerCase();
@@ -157,6 +158,77 @@
     const t = tone || chipTone(status);
     const isLive = live !== undefined ? live : /^on trip$/i.test(String(status || ''));
     return `<span class="chip${t ? ' ' + t : ''}${isLive ? ' live' : ''}">${esc(status)}</span>`;
+  }
+
+  // Emergency red, Fixed blue, Flexible grey. A status chip is the wrong colour for these words.
+  function priorityPill(priority) {
+    const p = priority === 'Emergency' || priority === 'Flexible' ? priority : 'Fixed';
+    const cls = p === 'Emergency' ? 'pri-emergency' : p === 'Flexible' ? 'pri-flexible' : 'pri-fixed';
+    return `<span class="pri-pill ${cls}">${esc(p)}</span>`;
+  }
+
+  function mapsHref(lat, lng) {
+    if (lat === null || lat === undefined || lat === '' || lng === null || lng === undefined || lng === '') return '';
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat)},${encodeURIComponent(lng)}`;
+  }
+  function mapsLink(lat, lng) {
+    const href = mapsHref(lat, lng);
+    return href ? `<a class="map-link" href="${esc(href)}" target="_blank" rel="noopener">${icon('geo-alt')}<span>Open in Google Maps</span></a>` : '';
+  }
+
+  // Done / Partly done / Not done. The remark is required for the last two (the service checks it).
+  // A list of choices, one per line, with a second line of text: { value, label, sub }.
+  function radioCards({ label, name, options = [], value, required, hint } = {}) {
+    return fieldWrap({ label, name, required, hint }, `<div class="radio-cards" role="radiogroup" aria-label="${esc(label || name)}">${options.filter(Boolean).map(o => `<label class="radio-card"><input type="radio" name="${esc(name)}" value="${esc(o.value)}"${String(o.value) === String(value) ? ' checked' : ''}><span class="rc-main"><span class="rc-label">${esc(o.label)}</span>${o.sub ? `<span class="rc-sub">${esc(o.sub)}</span>` : ''}</span><span class="rc-dot" aria-hidden="true"></span></label>`).join('')}</div>`);
+  }
+  function outcomePicker({ name = 'outcome', value = 'done', remark = '', remarkName = 'remark' } = {}) {
+    const opts = [{ value: 'done', label: 'Done', icon: 'check-circle' }, { value: 'partly_done', label: 'Partly done', icon: 'circle-half' }, { value: 'not_done', label: 'Not done', icon: 'x-circle' }];
+    return `<div class="outcome-picker" data-outcome-picker>
+      <div class="outcome-opts" role="radiogroup" aria-label="Result">${opts.map(o => `<label class="outcome-card ${esc(o.value)}"><input type="radio" name="${esc(name)}" value="${esc(o.value)}"${o.value === value ? ' checked' : ''}>${icon(o.icon)}<span>${esc(o.label)}</span></label>`).join('')}</div>
+      <div data-outcome-remark${value === 'done' ? ' hidden' : ''}>${textarea({ label: 'What was left, and why?', name: remarkName, value: remark, max: 300, rows: 3, placeholder: 'For example: 9 of 10 items; the cutter is out of stock', required: true })}</div>
+    </div>`;
+  }
+
+  // One line with an icon. value may be {html}.
+  function iconLine(ic, value, cls = '') {
+    if (value === null || value === undefined || value === '') return '';
+    return `<div class="ic-line${cls ? ' ' + cls : ''}">${icon(ic)}<span>${value.html !== undefined ? value.html : esc(value)}</span></div>`;
+  }
+  // The one card for a request, a trip, a driver's change or a booking: number and pills, a title, icon lines, a quote, one action.
+  // lines: [[icon, text, class]]. pills: ready html. With href the whole card is the link.
+  function infoCard({ id, pills = '', title, lines = [], quote, alert, action, actionIcon, href, tone, attrs: a } = {}) {
+    const tag = href ? 'a' : 'article';
+    return `<${tag} class="card info-card${tone ? ' ' + tone : ''}"${href ? ` href="${esc(href)}"` : ''}${attrs(a)}>
+      ${id || pills ? `<div class="ic-top"><span class="ic-id num">${esc(id || '')}</span><span class="ic-pills">${pills}</span></div>` : ''}
+      ${title ? `<div class="ic-title">${esc(title)}</div>` : ''}
+      ${lines.filter(Boolean).map(l => iconLine(...l)).join('')}
+      ${quote ? `<div class="ic-quote">“${esc(quote)}”</div>` : ''}
+      ${alert ? `<div class="ic-alert">${icon('clock')}<span>${esc(alert)}</span></div>` : ''}
+      ${action ? `<div class="ic-action">${icon(actionIcon)}<span>${esc(action)}</span></div>` : ''}
+    </${tag}>`;
+  }
+  // A person with a phone: name, number, Call.
+  function contactRow({ name, sub, phone, telHref, lead } = {}) {
+    return `<div class="contact-row">${lead || avatar(name)}<div class="cr-main"><div class="cr-val">${esc(name || '—')}</div>${sub || phone ? `<div class="cr-label num dotted"><div>${[sub, phone].filter(Boolean).map(x => `<span>${esc(x)}</span>`).join(' ')}</div></div>` : ''}</div>
+      ${phone && telHref ? `<a class="icon-btn call" href="${esc(telHref(phone))}" aria-label="Call ${esc(name || 'contact')}">${icon('telephone-fill')}</a>` : ''}</div>`;
+  }
+  // Two buttons fixed at the bottom (Reject and Approve). The router places it, as it does the driver's big action.
+  const actionPair = (left, right) => `<div class="big-action-bar action-pair" data-big-action>${left}${right}</div>`;
+
+  // One stop: place, activity, what to do, contact with Call, outcome and remark, and the map link. extra: ready html under the place.
+  function taskCard(t, { telHref, number, extra = '' } = {}) {
+    const x = t || {};
+    const state = x.cancelled ? chip('Cancelled by requester') : (x.on_hold ? chip('On hold') : (x.outcome_label ? chip(x.outcome_label) : ''));
+    return `<article class="card task-card">
+      <div class="task-head">${number ? `<span class="task-no">${esc(number)}</span>` : ''}<div class="task-main"><div class="task-place">${esc(x.place || '—')}</div>
+        ${x.activity_label ? `<div class="t-caption">${esc(x.activity_label)}</div>` : ''}</div>${state}</div>
+      ${x.moved_from ? iconLine('arrow-return-right', `Moved from ${x.moved_from}`, 'muted') : ''}
+      ${extra}
+      ${x.description ? `<p class="task-do">${esc(x.description)}</p>` : ''}
+      ${x.outcome_remark ? `<div class="ic-quote">${esc(x.outcome_remark)}</div>` : ''}
+      ${x.contact_name || x.contact_phone ? contactRow({ name: x.contact_name || 'Contact', phone: x.contact_phone, telHref }) : ''}
+      ${x.latitude != null && x.longitude != null ? mapsLink(x.latitude, x.longitude) : ''}
+    </article>`;
   }
 
   function avatar(name, { size } = {}) {
@@ -516,6 +588,12 @@
     });
 
     appEl.addEventListener('change', e => {
+      const radio = e.target.closest && e.target.closest('[data-outcome-picker] input[type=radio]');
+      if (radio) {
+        const box = radio.closest('[data-outcome-picker]');
+        const remark = box.querySelector('[data-outcome-remark]');
+        if (remark) remark.hidden = radio.value === 'done';
+      }
       const file = e.target.closest('[data-photo] input[type=file]');
       if (!file || !file.files || !file.files[0]) return;
       const wrap = file.closest('[data-photo]');
@@ -541,9 +619,9 @@
   global.UI = {
     esc, attrs, icon, dayLabel, fullDate, time, duration, km, kg, initials,
     bell, appHeader, homeHeader, tabBar, CURVE_SMALL, CURVE_BIG,
-    btnPrimary, btnSecondary, btnDanger, btnText, bigAction,
+    btnPrimary, btnSecondary, btnDanger, btnDangerOutline, btnText, bigAction,
     card, listRow, sectionTitle, keyValue, statTile, splitView,
-    chip, chipTone, avatar, vehicleThumb,
+    chip, chipTone, priorityPill, mapsHref, mapsLink, outcomePicker, radioCards, taskCard, infoCard, iconLine, contactRow, actionPair, avatar, vehicleThumb,
     timeline, progressBar, segmented,
     field, select, dateField, timeField, chips, stepper, photoField, textarea, formValues, setFieldError,
     sheet, confirmSheet, isSheetOpen, closeAllSheets, toast, pushBanner, emergencyAlert, beep,

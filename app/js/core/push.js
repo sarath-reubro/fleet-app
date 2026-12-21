@@ -24,6 +24,31 @@
     return S().peek('dailyTransportRuns').find(r => r.id === ref || r.run_number === ref) || null;
   }
 
+  function driverProfile(user) {
+    return user ? S().peek('driverProfiles').find(d => d.user_id === user.id) || null : null;
+  }
+  function planner(user) {
+    return !!user && (user.role === 'Production Manager' || (F() && F().can('approve_requests', user.id)));
+  }
+  function openable(hash) { return global.App.canOpen(hash) ? hash : null; }
+  function seesRequest(r, user) {
+    if (!r || !user) return false;
+    if (r.requester_id === user.id || r.created_by_user_id === user.id) return true;
+    if (user.role === 'Department Head' && r.department_id === user.department_id) return true;
+    return planner(user);
+  }
+  function requestHash(r, user) {
+    if (!seesRequest(r, user)) return null;
+    if (user.role === 'Production Manager') return openable(`#/pm/request/${r.id}`) || openable(`#/requests/${r.id}`);
+    return openable(`#/requests/${r.id}`) || openable(`#/pm/request/${r.id}`);
+  }
+  function bookingOf(id) {
+    return S().peek('outsideBookings').find(b => b.id === id) || null;
+  }
+  function outsideForJob(job) {
+    return job ? S().peek('outsideBookings').find(b => b.job_id === job.id) || null : null;
+  }
+
   function hashFor(d, user) {
     if (!d || !user) return '#/alerts';
     let type = d.related_type || null;
@@ -33,29 +58,52 @@
       const m = text.match(/\b(REQ-\d+|TRP-\d+|RUN-\d{8}-\d+|RUN-\d+)\b/);
       if (m) { id = m[1]; type = id.startsWith('REQ') ? 'vehicleRequest' : id.startsWith('TRP') ? 'job' : 'run'; }
     }
-    const candidates = [];
-    if (type === 'vehicleRequest') {
-      const r = findRequest(id);
-      if (r && r.requester_id === user.id) candidates.push(`#/requests/${r.id}`);
-      if (r) candidates.push(`#/pm/request/${r.id}`);
-    } else if (type === 'job') {
-      const j = findJob(id);
-      if (j) {
-        if (user.role === 'Driver') candidates.push(`#/driver/trip/${j.id}`);
-        const req = j.vehicle_request_id ? findRequest(j.vehicle_request_id) : null;
-        if (req && req.requester_id === user.id) candidates.push(`#/requests/${req.id}`);
-        candidates.push(`#/pm/trip/${j.id}`);
-      }
-    } else if (type === 'run') {
-      const r = findRun(id);
-      if (r) {
-        if (user.role === 'Driver') candidates.push(`#/driver/run/${r.id}`);
-        candidates.push('#/my-transport');
-      }
-    } else if (type === 'user') {
-      candidates.push('#/my-transport');
+    const drv = driverProfile(user);
+    if (type === 'vehicleRequest') return requestHash(findRequest(id), user) || '#/alerts';
+    if (type === 'tripChangeRequest') {
+      const c = S().peek('tripChangeRequests').find(x => x.id === id);
+      if (!c) return '#/alerts';
+      const job = findJob(c.job_id);
+      if (drv && job && job.driver_id === drv.id) return openable(`#/driver/trip/${job.id}`) || '#/alerts';
+      const req = c.request_id ? findRequest(c.request_id) : null;
+      const RS = global.RequestService;
+      const actor = RS && RS.actorUser ? RS.actorUser(user.id) : null;
+      const forThem = !!(req && actor && RS.actsForRequester(actor, req));
+      if (forThem || planner(user)) return openable(`#/changes/${c.id}`) || '#/alerts';
+      return '#/alerts';
     }
-    return candidates.find(h => global.App.canOpen(h)) || '#/alerts';
+    if (type === 'bringBackRequest') {
+      const b = S().peek('bringBackRequests').find(x => x.id === id);
+      if (drv && b && b.driver_id === drv.id) return openable('#/driver/today') || '#/alerts';
+      return openable('#/fleet/vehicles') || '#/alerts';
+    }
+    if (type === 'outsideBooking') {
+      const b = bookingOf(id);
+      if (b && (planner(user) || b.arranger_user_id === user.id)) return openable(`#/outside/${b.id}`) || '#/alerts';
+      const req = b && b.request_id ? findRequest(b.request_id) : null;
+      return requestHash(req, user) || '#/alerts';
+    }
+    if (type === 'job') {
+      const j = findJob(id);
+      if (!j) return '#/alerts';
+      if (drv && j.driver_id === drv.id) return openable(`#/driver/trip/${j.id}`) || '#/alerts';
+      const booking = outsideForJob(j);
+      if (j.vehicle_mode === 'outside' && booking && (planner(user) || booking.arranger_user_id === user.id)) return openable(`#/outside/${booking.id}`) || '#/alerts';
+      if (planner(user)) return openable(`#/pm/trip/${j.id}`) || '#/alerts';
+      const RS = global.RequestService;
+      if (RS) {
+        const mine = RS.requestIdsOfTrip(j).map(rid => findRequest(rid)).find(r => requestHash(r, user));
+        if (mine) return requestHash(mine, user);
+      }
+      return '#/alerts';
+    }
+    if (type === 'run') {
+      const r = findRun(id);
+      if (r && user.role === 'Driver') return openable(`#/driver/run/${r.id}`) || '#/alerts';
+      return openable('#/my-transport') || '#/alerts';
+    }
+    if (type === 'user') return openable('#/my-transport') || '#/alerts';
+    return '#/alerts';
   }
 
   function open(d) {

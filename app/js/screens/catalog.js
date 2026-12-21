@@ -64,7 +64,8 @@
   }
 
   function chipsBlock(ref, now) {
-    const words = ['Assigned', 'On Trip', 'Completed', 'Cancelled', 'Pending', 'Approved', 'Rejected', 'Delayed', 'Emergency', 'Free', 'Not motorable', 'Expiring soon'];
+    const words = ['Assigned', 'On Trip', 'Completed', 'Cancelled', 'Pending', 'Approved', 'Rejected', 'Delayed', 'Emergency', 'Free', 'Not motorable', 'Expiring soon',
+      'Change requested', 'Partly done', 'On hold', 'On break', 'To arrange', 'Booked'];
     const drivers = S().peek('driverProfiles').map(d => ({ d, st: O().getDriverStatusAt(d.id, ref, now) }));
     return `<div class="wrap-gap">${words.map(w => U().chip(w)).join('')}</div>
       <div class="t-caption" style="margin:12px 0 6px">Drivers now (${esc(now)}), live</div>
@@ -142,6 +143,16 @@
     return `<div class="stack-gap">${one(live)}${one(next)}</div>`;
   }
 
+  // v1.1: the parts of requests and tasks. The task is a real one of the sample data.
+  function requestParts() {
+    const t = global.RequestService.tasksOfRequest('REQ-0026')[0];
+    const view = t && { place: loc(t.location_id), activity_label: global.RequestService.ACTIVITIES[t.activity], description: t.description, outcome_label: global.RequestService.OUTCOMES[t.outcome], outcome_remark: t.outcome_remark };
+    return `<div class="stack-gap"><div class="wrap-gap">${['Emergency', 'Fixed', 'Flexible'].map(p => U().priorityPill(p)).join('')}</div>
+      ${view ? U().taskCard(view, { number: 1 }) : ''}${U().card(U().outcomePicker({ name: 'c_outcome' }))}</div>`;
+  }
+
+  function mapBlock() { return U().card('<div data-cat-map role="img" aria-label="Map with the trips on the road" style="height:200px;border-radius:12px;overflow:hidden"></div>'); }
+
   function avatars() {
     const ids = global.Presenter.PERSONAS.flatMap(g => g.ids);
     return `<div class="wrap-gap">${ids.map(id => S().getById('users', id)).filter(Boolean).map(u => U().avatar(fullName(u))).join('')}${(() => { const u = S().getById('users', 'USR-126'); return u ? U().avatar(fullName(u), { size: 'lg' }) : ''; })()}</div>`;
@@ -203,6 +214,8 @@
       ${block('Vehicles: live from the admin panel', vehicleRows(ref, now))}
       ${block('Key-value and vehicle photo', vehicleDetail())}
       ${block('Timeline and progress', timelines(ref))}
+      ${block('Priority, task and result', requestParts())}
+      ${block('Live map', mapBlock())}
       ${block('Segmented', segmentedBlock())}
       ${block('Avatars', avatars())}
       ${block('Form controls', forms(ref, now))}
@@ -212,6 +225,9 @@
   }
 
   function mount(root) {
+    const box = root.querySelector('[data-cat-map]');
+    const points = global.RequestService.livePositions().map(p => ({ id: p.job_id, lat: Number(p.latitude), lng: Number(p.longitude), tone: 'info', tag: (S().getById('vehicles', p.vehicle_id) || {}).registration_number || p.trip_number }));
+    if (box && global.MapUI) { try { global.MapUI.create(box, { points }); } catch (e) { box.textContent = 'The map is not available.'; } }
     root.addEventListener('click', async e => {
       const b = e.target.closest('[data-demo]');
       if (!b) return;

@@ -22,12 +22,13 @@
 
   // FieldService writes that go to the outbox, with the position of their opts argument ({at}); -1: no time (read receipts).
   const QUEUED = {
-    startRun: 1, reachStop: 2, reportRunDelay: 2, startTrip: 1, reachPoint: 1, completeTask: 2, setDestinationPhase: 2, addPod: 2,
+    startRun: 1, reachStop: 2, reportRunDelay: 2, startTrip: 1, reachPoint: 1, reachTask: 2, completeTask: 2, startBreak: 1, endBreak: 1, answerBringBack: 3, bringBackDone: 1, setDestinationPhase: 2, addPod: 2,
     finishTrip: 2, reportTripDelay: 2, flagProblem: 3, logOdometer: 3, reportIssue: 2, setOnCallAvailability: 3,
     markRead: -1, markAllRead: -1
   };
-  const REFUSED = ['login', 'changePassword', 'resetPassword', 'submitRequest', 'cancelRequest', 'markNotTravelling', 'cancelNotTravelling',
-    'createTrip', 'reassignTrip', 'cancelTrip', 'approveRequest', 'rejectRequest', 'releaseDriver'];
+  const REFUSED = ['login', 'changePassword', 'resetPassword', 'createRequest', 'editRequest', 'cancelRequest', 'decideChange', 'askChange', 'recordBooking', 'markOutsideDone', 'cancelOutside', 'savePlace', 'markNotTravelling', 'cancelNotTravelling',
+    'createTrip', 'reassignTrip', 'cancelTrip', 'approveRequest', 'rejectRequest', 'releaseDriver',
+    'planRequests', 'addRequestToTrip', 'approveOutside', 'approveHeadArrangement', 'keepPlan', 'planAgain', 'applyStopOrder', 'addStopsToTrip', 'askBringBack'];
   const OFFLINE_ERROR = 'You are offline. Try again when your phone is back online.';
 
   const orig = {};
@@ -61,6 +62,11 @@
       case 'reportRunDelay': return { label: `${runRef(args[0])}: delay ~${r.delay ? r.delay.estimated_minutes : ''} min`, ref: { kind: 'run', id: args[0] } };
       case 'startTrip': return { label: `${tripRef(args[0])}: started at ${r.time}`, ref: { kind: 'trip', id: args[0] } };
       case 'reachPoint': return { label: `${tripRef(r.point && r.point.job_id)}: reached ${r.name} at ${r.time}`, ref: { kind: 'trip', id: r.point && r.point.job_id, point: args[0] } };
+      case 'reachTask': return { label: `${tripRef(r.task && r.task.job_id)}: reached ${r.name} at ${r.time}`, ref: { kind: 'trip', id: r.task && r.task.job_id, point: args[0] } };
+      case 'startBreak': return { label: `${r.break ? r.break.break_type : 'Break'} started at ${U().time(r.break && r.break.started_at)}`, ref: { kind: 'break', id: 'break' } };
+      case 'endBreak': return { label: `Break ended at ${U().time(r.break && r.break.ended_at)}`, ref: { kind: 'break', id: 'break' } };
+      case 'answerBringBack': return { label: `Bring back: ${args[1]}`, ref: { kind: 'bringback', id: args[0] } };
+      case 'bringBackDone': return { label: 'The vehicle is back', ref: { kind: 'bringback', id: args[0] } };
       case 'completeTask': return { label: `${tripRef(r.task && r.task.job_id)}: Job Done, ${r.label}`, ref: { kind: 'trip', id: r.task && r.task.job_id, point: args[0] } };
       case 'setDestinationPhase': return { label: `${tripRef(args[0])}: ${args[1] === 'Waiting' ? 'waiting at' : 'returning to'} ${r.place}`, ref: { kind: 'trip', id: args[0] } };
       case 'addPod': return { label: `${tripRef(args[0])}: proof of delivery`, ref: { kind: 'trip', id: args[0] } };

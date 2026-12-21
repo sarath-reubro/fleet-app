@@ -109,6 +109,8 @@
   const RS = () => global.RequestService;
   const fail = (error, field) => ({ ok: false, error, field: field || null });
   const norm = (v) => String(v || '').trim();
+  // Newest first. Two records can carry the same second on the demo clock; then the one made last is the newest.
+  const newestFirst = (field) => (a, b) => String(b[field] || '').localeCompare(String(a[field] || '')) || (b._created_seq || 0) - (a._created_seq || 0);
   const nameOf = (u) => (u ? fullName(u) : '');
 
   // ---------------------------------------------------------------- Account (bible Part 2.4; mirrors services/authentication-service.js)
@@ -304,7 +306,7 @@
 
   function latestRunDelay(run) {
     return S().peek('dailyTransportRunDelays').filter(d => d.run_id === run.id && String(d.reported_at || '').slice(0, 10) === run.date)
-      .sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at)))[0] || null;
+      .sort(newestFirst('reported_at'))[0] || null;
   }
 
   function stopView(stop, fallback) {
@@ -390,112 +392,6 @@
       .sort((a, b) => (b._created_seq || 0) - (a._created_seq || 0));
   }
 
-  function nextRequestNumber() {
-    let max = 0;
-    S().peek('vehicleRequests').forEach(r => {
-      [r.id, r.request_number].forEach(v => { const m = String(v || '').match(/^REQ-(\d+)$/); if (m) max = Math.max(max, Number(m[1])); });
-    });
-    return `REQ-${String(max + 1).padStart(4, '0')}`;
-  }
-
-  // Production managers who may approve (Settings → Roles), never the requester.
-  function approversFor(requesterId) {
-    return S().peek('users').filter(u => u.status === 'Active' && u.role === 'Production Manager' && u.id !== requesterId && S().roleCan(u.role, 'approve_requests'));
-  }
-
-  const DEFAULT_REQUEST_MINUTES = 90; // when no return time is given; the approver confirms the end time
-
-  // form: { trip_type_id, pickup_location_id, drop_location_id, date, time, passengers, guest_details, purpose, instructions,
-  //         return_needed, return_time, flight_number, flight_time, hospital_mode, goods_items: [{material, custom_material, quantity, unit, weight_kg}] }
-  function validateRequest(form, u) {
-    const errors = {};
-    const cat = form.trip_type_id ? S().getById('tripTypes', form.trip_type_id) : null;
-    if (!cat || cat.status === 'Inactive') errors.trip_type_id = 'Choose what the trip is for.';
-    const isGoods = cat && cat.classification === 'Goods';
-    const locOk = (id) => !!(id && S().getById('locations', id));
-    if (!locOk(form.pickup_location_id)) errors.pickup_location_id = 'Choose where to start.';
-    if (!locOk(form.drop_location_id)) errors.drop_location_id = 'Choose where to go.';
-    if (!errors.pickup_location_id && !errors.drop_location_id && form.pickup_location_id === form.drop_location_id) errors.drop_location_id = 'Choose a different place from the start.';
-    const ref = S().getRefDate();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(norm(form.date))) errors.date = 'Choose the date.';
-    else if (form.date < ref) errors.date = 'Choose today or a later date.';
-    if (!/^\d{2}:\d{2}$/.test(norm(form.time))) errors.time = 'Choose the time.';
-    else if (form.date === ref && V().timeToMinutes(form.time) < S().getNowMinutes()) errors.time = `Choose a time after ${S().getNowTime()}.`;
-    if (!isGoods) {
-      const n = Number(form.passengers);
-      if (!Number.isInteger(n) || n < 1) errors.passengers = 'At least 1 passenger.';
-      else if (n > 60) errors.passengers = 'For more than 60 people, call your administrator.';
-    } else {
-      const items = form.goods_items || [];
-      if (!items.length) errors.goods_items = 'Add at least one item.';
-      else if (items.some(g => !g.material || (g.material === 'Other' && !norm(g.custom_material)) || !(Number(g.quantity) > 0) || !g.unit)) errors.goods_items = 'Each item needs a material, a quantity and a unit.';
-    }
-    if (form.return_needed) {
-      if (!/^\d{2}:\d{2}$/.test(norm(form.return_time))) errors.return_time = 'Choose when you need to be back.';
-      else if (!errors.time && V().timeToMinutes(form.return_time) <= V().timeToMinutes(form.time)) errors.return_time = 'The return must be after the start time.';
-    }
-    if (cat && (cat.extra_fields || []).includes('flight_details') && form.flight_time && !/^\d{2}:\d{2}$/.test(form.flight_time)) errors.flight_time = 'Choose the flight time.';
-    if (norm(form.purpose).length < 3) errors.purpose = 'Say why you need the vehicle.';
-    if (norm(form.purpose).length > 200) errors.purpose = 'Keep it under 200 characters.';
-    if (norm(form.instructions).length > 300) errors.instructions = 'Keep it under 300 characters.';
-    if (norm(form.guest_details).length > 120) errors.guest_details = 'Keep it under 120 characters.';
-    if (!u || !can('request_vehicle', u.id)) errors.form = 'You cannot request a vehicle. Ask your administrator.';
-    return errors;
-  }
-
-  function submitRequest(form) {
-    const u = me();
-    const errors = validateRequest(form || {}, u);
-    if (Object.keys(errors).length) return { ok: false, errors, error: errors.form || Object.values(errors)[0] };
-    const cat = S().getById('tripTypes', form.trip_type_id);
-    const isGoods = cat.classification === 'Goods';
-    const ef = cat.extra_fields || [];
-    const start = `${form.date}T${form.time}`;
-    const end = form.return_needed ? `${form.date}T${form.return_time}`
-      : (() => { const m = V().timeToMinutes(form.time) + DEFAULT_REQUEST_MINUTES; return m >= 1440 ? `${V().addDaysToDate(form.date, 1)}T${V().minutesToTime(m - 1440)}` : `${form.date}T${V().minutesToTime(m)}`; })();
-    // The admin's approval copies `instructions` into the trip, so the details the category asks for travel with it.
-    const lines = [];
-    if (ef.includes('flight_details') && (norm(form.flight_number) || form.flight_time)) lines.push(`Flight ${norm(form.flight_number) || ''}${form.flight_time ? ' at ' + form.flight_time : ''}`.replace(/\s+/g, ' ').trim() + '.');
-    if (ef.includes('hospital_details') && form.hospital_mode) lines.push(`Hospital: ${form.hospital_mode}.`);
-    if (form.return_needed) lines.push(`Return trip needed, back by ${form.return_time}.`);
-    if (norm(form.instructions)) lines.push(norm(form.instructions));
-    const goods = isGoods ? (form.goods_items || []).map(g => ({
-      material: g.material, custom_material: g.material === 'Other' ? norm(g.custom_material) : '',
-      quantity: Number(g.quantity), unit: g.unit, weight_kg: g.weight_kg === '' || g.weight_kg === null || g.weight_kg === undefined ? null : Number(g.weight_kg)
-    })) : [];
-    const num = nextRequestNumber();
-    const name = nameOf(u);
-    const day = V().formatDayShort(form.date);
-    const from = S().getLocationName(form.pickup_location_id);
-    const to = S().getLocationName(form.drop_location_id);
-    const rec = {
-      // Same fields as the seed requests:
-      guest_details: isGoods ? '' : norm(form.guest_details), instructions: lines.join(' '),
-      reviewed_by: '', reviewed_at: null, approval_remarks: '', rejection_reason: '', linked_job_id: null,
-      goods_items: goods, passengers: isGoods ? 0 : Number(form.passengers),
-      id: num, request_number: num, requester_id: u.id, trip_type_id: cat.id,
-      requested_start: start, requested_end: end,
-      pickup_location_id: form.pickup_location_id, drop_location_id: form.drop_location_id,
-      purpose: norm(form.purpose), status: 'Pending',
-      // New, additive (Mobile app, Dec 2026):
-      created_at: stamp(), source: 'App', return_needed: !!form.return_needed,
-      flight_number: ef.includes('flight_details') ? norm(form.flight_number) : '', flight_time: ef.includes('flight_details') ? (form.flight_time || '') : '',
-      hospital_mode: ef.includes('hospital_details') ? (form.hospital_mode || '') : ''
-    };
-    let created = null;
-    S().batch(() => {
-      created = S().create('vehicleRequests', rec, 'REQ');
-      // v1.1: the department, priority, start and the one task at the drop (RequestService), so the planners see it as any request.
-      if (RS()) { RS().adoptLegacyRequest(num, RS().actorUser(u.id)); created = S().getById('vehicleRequests', num); }
-      const emergency = !!cat.is_emergency;
-      const msg = `${name} asks for ${cat.name} on ${day} at ${form.time}: ${from} → ${to}.`;
-      global.NotificationService.notify(emergency ? 'EMERGENCY request' : 'New vehicle request', `${num} from ${name}: ${cat.name} on ${day} at ${form.time}, ${from} → ${to}.`, 'vehicleRequest', num);
-      approversFor(u.id).forEach(pm => global.OpsService.notifyEvent(emergency ? 'emergency_request' : 'request_submitted', { user_id: pm.id }, emergency ? `EMERGENCY ${num}` : `New request ${num}`, msg, { type: 'vehicleRequest', id: num }));
-      global.ActivityLogService.log('Vehicle Requests', 'Create', `${name} requested ${num}: ${cat.name} on ${form.date} ${form.time}, ${from} → ${to}`, 'vehicleRequest', num, []);
-    });
-    return { ok: true, request: created };
-  }
-
   // v1.1: the spec 5 table (RequestService.cancelRequest). Pending: cancelled at once. Approved, not started: its stops leave
   // the trip and a trip left with nothing is cancelled. In progress: the trip carries on, the driver gets an urgent "skip".
   // The requester or a head of the request's department may cancel.
@@ -509,6 +405,60 @@
     const res = RS().cancelRequest(r.id, reason, actor);
     if (!res.ok) return { ...res, field: res.field || 'form' };
     return { ok: true, request: res.request, tripCancelled: res.tripsCancelled.length > 0, mode: res.mode };
+  }
+
+  // v1.1 writers. Screens call these; RequestService does the rule. opts.at is the demo clock (the offline outbox replays with it).
+  function actorOfMe() {
+    const u = me();
+    if (!u) return null;
+    return RS() ? RS().actorUser(u.id) : null;
+  }
+  function createRequest(form, opts) {
+    const actor = actorOfMe();
+    if (!actor) return fail('Log in again.', 'form');
+    return RS().createRequest(form, actor, opts);
+  }
+  function editRequest(requestId, patch, opts) {
+    const actor = actorOfMe();
+    if (!actor) return fail('Log in again.', 'form');
+    return RS().editRequest(requestId, patch, actor, opts);
+  }
+  function decideChange(changeId, approve, reason, opts) {
+    const actor = actorOfMe();
+    if (!actor) return fail('Log in again.', 'form');
+    return RS().decideChange(changeId, approve, reason, actor, opts);
+  }
+  function recordBooking(bookingId, details, opts) {
+    const actor = actorOfMe();
+    if (!actor) return fail('Log in again.', 'form');
+    return RS().recordBooking(bookingId, details, actor, opts);
+  }
+  function markOutsideDone(bookingId, input, opts) {
+    const actor = actorOfMe();
+    if (!actor) return fail('Log in again.', 'form');
+    return RS().markOutsideDone(bookingId, input, actor, opts);
+  }
+  function cancelOutside(bookingId, reason, opts) {
+    const actor = actorOfMe();
+    if (!actor) return fail('Log in again.', 'form');
+    return RS().cancelOutside(bookingId, reason, actor, opts);
+  }
+  // A Google result or a pin saved from the phone. An already-saved Google result comes back as the saved place.
+  function savePlace(kind, payload) {
+    const u = me();
+    if (!u) return fail('Log in again.', 'form');
+    if (!global.PlaceService) return fail('Places are not available.', 'place');
+    const opts = { source: 'app', by: nameOf(u), from: 'app', needs_check: true };
+    const body = payload || {};
+    const res = kind === 'google'
+      ? global.PlaceService.saveGoogleResult(body, opts)
+      : global.PlaceService.savePin({ name: body.name, lat: body.latitude != null ? body.latitude : body.lat, lng: body.longitude != null ? body.longitude : body.lng, address: body.address || '' }, opts);
+    if (!res || res.ok === false) return { ok: false, error: (res && res.error) || 'Could not save the place.', field: (res && res.field) || 'place' };
+    if (res.created && res.location) {
+      S().update('locations', res.location.id, { notes: 'Added from the app. The office checks it.' });
+      res.location = S().getById('locations', res.location.id);
+    }
+    return res;
   }
 
 // ================================================================== S03 Driver I: today, trips, runs and trip sheets
@@ -611,17 +561,19 @@
     const run = findRun(runId);
     if (!run) return null;
     const { stops, pax } = runStopsAndPax(run);
+    // Without names a run has the timetable's expected number: getting on at the pick-ups, off at the drop-offs (spec 12).
+    const expected = pax.length ? 0 : O().runPassengerCount(run);
     const view = stops.map(s => {
       const loc = locOf(s.location_id);
       return {
-        ...s, name: S().getLocationName(s.location_id), maps: mapsHref(loc),
+        ...s, name: S().getLocationName(s.location_id), maps: mapsHref(loc), expected: expected && /pick|drop/i.test(s.activity || '') ? expected : 0,
         on: pax.filter(p => Number(p.pickup_stop_seq) === Number(s.sequence)).map(p => personRow(p.user_id)),
         off: pax.filter(p => Number(p.dropoff_stop_seq) === Number(s.sequence)).map(p => personRow(p.user_id))
       };
     });
-    const delays = run.is_projected ? [] : S().peek('dailyTransportRunDelays').filter(d => d.run_id === run.id).sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at)));
+    const delays = run.is_projected ? [] : S().peek('dailyTransportRunDelays').filter(d => d.run_id === run.id).sort(newestFirst('reported_at'));
     return {
-      kind: 'run', run, stops: view, passengers: pax.length, next: runNext(run, view),
+      kind: 'run', run, stops: view, passengers: pax.length, expected, next: runNext(run, view),
       reached: view.filter(s => s.status === 'Reached').length,
       delay: delays[0] || null, delays,
       handovers: (run.assignment_history || []).filter(h => h.type === 'Hand-over'),
@@ -631,17 +583,25 @@
   }
 
   function pointDone(p) { return p.kind === 'task' ? !!(p.completed_at || p.status === 'Completed' || p.status === 'Cancelled') : !!(p.reached_at || p.status === 'Reached'); }
-  function isDeliveryTask(t) { return /deliver/i.test(`${t.instructions || ''} ${t.description || ''}`); }
+  function isDeliveryTask(t) { return t.activity === 'deliver' || /deliver/i.test(`${t.instructions || ''} ${t.description || ''}`); }
+  // A stop of the trip as the driver sees it: whose it is, who to call there, and what happened to it.
+  function taskPoint(t) {
+    const req = t.request_id ? S().getById('vehicleRequests', t.request_id) : null;
+    return { ...t, kind: 'task', label: t.description || t.instructions || 'Task', activity_label: RS().ACTIVITIES[t.activity] || t.instructions || '',
+      department: req ? RS().departmentName(req.department_id) : '', fixed: !!(req && RS().isFixedStop && RS().isFixedStop(t)),
+      cancelled: t.status === 'Cancelled', outcome_label: t.outcome ? RS().OUTCOMES[t.outcome] : '',
+      moved_from: t.moved_from_location_id ? S().getLocationName(t.moved_from_location_id) : '' };
+  }
 
   function tripPoints(job) {
     return [
       ...S().peek('jobPickupPoints').filter(p => p.job_id === job.id).map(p => ({ ...p, kind: 'pickup', label: p.instructions || 'Pick-up' })),
-      ...S().peek('jobTasks').filter(t => t.job_id === job.id && !t.trip_point).map(t => ({ ...t, kind: 'task', label: t.status === 'Cancelled' ? `Cancelled by the requester: ${t.description || t.instructions || 'Task'}` : (t.description || t.instructions || 'Task') }))
+      ...S().peek('jobTasks').filter(t => t.job_id === job.id && !t.trip_point).map(taskPoint)
     ].sort((a, b) => Number(a.sequence) - Number(b.sequence)).map(p => ({ ...p, name: S().getLocationName(p.location_id), maps: mapsHref(locOf(p.location_id)), done: pointDone(p) }));
   }
 
-  // What the driver does next on a trip sheet: Start → Reached (pick-ups) / Job Done (tasks, any order; the button offers the
-  // first one) → Waiting or Returning to <place> when the trip asks for it → Finish trip. Goods: a delivery task and Finish
+  // What the driver does next on a trip sheet: Start → Reached and Job Done for each stop (any order; the button offers the
+  // first open one; a stop on hold is skipped; a stop the phone already saw by GPS goes straight to Job Done) → Waiting or Returning to <place> when the trip asks for it → Finish trip. Goods: a delivery task and Finish
   // need a proof of delivery (bible Q6).
   function tripNext(job, points, isGoods) {
     if (!job || !ACTIVE(job.status)) return null;
@@ -650,15 +610,22 @@
       if (job.date !== S().getRefDate()) return { key: 'wait', label: `Starts ${V().formatDayShort(job.date)} at ${at}`, disabled: true };
       return { key: 'start', label: 'Start trip', sub: startSub(at, S().getLocationName(job.start_location_id)) };
     }
-    const pending = points.filter(p => !p.done);
+    const pending = points.filter(p => !p.done && !p.on_hold);
     if (pending.length) {
       const p = pending[0];
       if (p.kind === 'pickup') return { key: 'reach', label: `Reached ${p.name}`, sub: p.label, point: p };
+      if (!p.reached_at && !p.gps_arrived_at) return { key: 'arrive', label: `Reached ${p.name}`, sub: p.label, point: p };
       return { key: 'task', label: 'Job Done', sub: p.label, point: p, needsPod: isGoods && isDeliveryTask(p) };
     }
     if (job.destination_action === 'Wait at Destination' && !job.driver_phase) return { key: 'phase', phase: 'Waiting', label: 'Waiting at destination', sub: S().getLocationName(job.end_location_id) };
     if (job.destination_action === 'Return to Base' && !job.driver_phase) return { key: 'phase', phase: 'Returning', label: `Returning to ${S().getLocationName(job.return_location_id || job.start_location_id)}`, sub: 'After the drop' };
     return { key: 'finish', label: 'Finish trip', sub: `Job Done at ${S().getLocationName(job.end_location_id)}`, needsPod: isGoods && !job.pod };
+  }
+
+  // Everyone whose request is on the trip, with the department: a combined trip has several.
+  function tripRequesters(job) {
+    return RS().requestIdsOfTrip(job).map(id => S().getById('vehicleRequests', id)).filter(r => r && r.requester_id && r.status !== 'Cancelled')
+      .map(r => ({ ...personRow(r.requester_id), request_id: r.id, department: RS().departmentName(r.department_id) }));
   }
 
   function tripView(jobId) {
@@ -675,13 +642,17 @@
       start: { name: S().getLocationName(job.start_location_id), maps: mapsHref(locOf(job.start_location_id)) },
       dest: { name: S().getLocationName(job.end_location_id), maps: mapsHref(locOf(job.end_location_id)) },
       returnTo: job.destination_action === 'Return to Base' ? S().getLocationName(job.return_location_id || job.start_location_id) : '',
-      delays: S().peek('jobDelays').filter(d => d.job_id === job.id).sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at))),
-      request: req, requester: req ? personRow(req.requester_id) : null,
+      delays: S().peek('jobDelays').filter(d => d.job_id === job.id).sort(newestFirst('reported_at')),
+      request: req, requester: req ? personRow(req.requester_id) : null, requesters: tripRequesters(job),
+      endTask: S().peek('jobTasks').find(t => t.job_id === job.id && t.trip_point === 'end' && !t.outcome && t.status !== 'Cancelled') || null,
+      changes: S().peek('tripChangeRequests').filter(c => c.job_id === job.id).map(c => ({ ...c })).sort((a, b) => String(a.requested_at).localeCompare(String(b.requested_at))),
       flag: job.driver_flag || null,
       vehicle: job.vehicle_id ? S().getById('vehicles', job.vehicle_id) : null,
       endTime: (job.revised_end || job.expected_end || '').slice(11, 16)
     };
   }
+
+  const paxText = (v) => (v.expected ? `${v.expected} expected` : `${v.passengers} passenger${v.passengers === 1 ? '' : 's'}`);
 
   // One duty (run or trip) for the Today and Trips lists. Times are minutes relative to the day asked for (OpsService).
   function dutyView(x) {
@@ -691,20 +662,33 @@
       const first = v.stops[0]; const last = v.stops[v.stops.length - 1];
       return { ...base, title: x.run.name, short: shortRunName(x.run), icon: 'bus-front', href: `#/driver/run/${encodeURIComponent(x.id)}`,
         startText: x.run.planned_start, endText: x.run.planned_end,
-        sub: first ? `${first.name} → ${last.name} · ${v.passengers} passenger${v.passengers === 1 ? '' : 's'}` : `${v.passengers} passengers`,
+        sub: first ? `${first.name} → ${last.name} · ${paxText(v)}` : paxText(v),
         progress: { done: v.reached, total: v.stops.length, unit: 'stops' }, next: v.next, delay: v.delay && String(v.delay.reported_at).slice(0, 10) === x.date ? v.delay : null,
         nextPlace: (v.stops.find(s => s.status !== 'Reached') || {}).name || '', vehicle: v.vehicle, flag: v.flag };
     }
     const v = tripView(x.id);
     const j = v.job;
-    return { ...base, title: `${v.cat ? v.cat.name : 'Trip'}`, short: v.cat ? v.cat.name : 'Trip', icon: v.icon, href: `#/driver/trip/${encodeURIComponent(x.id)}`,
+    const stops = v.points.filter(p => p.kind === 'task' && !p.cancelled);
+    const deps = [...new Set(v.requesters.map(r => r.department))];
+    const places = stops.some(p => p.request_id) ? [...new Set(stops.map(p => p.name))] : [];
+    return { ...base, departments: deps, held: stops.filter(p => p.on_hold).length, moved: stops.some(p => p.moved_from && !p.outcome), title: `${v.cat ? v.cat.name : 'Trip'}`, short: v.cat ? v.cat.name : 'Trip', icon: v.icon, href: `#/driver/trip/${encodeURIComponent(x.id)}`,
       startText: (j.planned_start || '').slice(11, 16), endText: v.endTime, revised: !!j.revised_end,
-      sub: `${v.start.name} → ${v.dest.name}`, progress: v.points.length ? { done: v.done, total: v.points.length, unit: v.points.every(p => p.kind === 'task') ? 'jobs' : 'stops' } : null,
-      next: v.next, delay: v.delays[0] || null, nextPlace: (v.points.find(p => !p.done) || {}).name || v.dest.name, vehicle: v.vehicle, flag: v.flag, isGoods: v.isGoods, phase: j.driver_phase || null };
+      sub: [places.length ? places.join(' → ') : `${v.start.name} → ${v.dest.name}`, deps.length > 1 ? `${deps.length} departments` : deps[0]].filter(Boolean).join(' · '), progress: v.points.length ? { done: v.done, total: v.points.length, unit: v.points.every(p => p.kind === 'task') ? 'jobs' : 'stops' } : null,
+      next: v.next, delay: v.delays[0] || null, nextPlace: (v.points.find(p => !p.done && !p.on_hold) || {}).name || v.dest.name, vehicle: v.vehicle, flag: v.flag, isGoods: v.isGoods, phase: j.driver_phase || null };
   }
 
   function dutiesFor(driverId, date) {
     return O().getDriverDuties(driverId, date).filter(x => x.status !== 'Cancelled').map(dutyView);
+  }
+
+  // Vehicles this driver keeps away from base, and the office's "please bring it back" (open, or answered "Can't now").
+  function heldVehicles(driverId) {
+    return S().peek('vehicleCustodyLogs').filter(c => c.driver_id === driverId && !c.to).map(c => RS().custodyOf(c.vehicle_id)).filter(Boolean);
+  }
+  function bringBackFor(driverId) {
+    return S().peek('bringBackRequests').filter(b => b.driver_id === driverId && b.status !== 'Done' && (RS().custodyOf(b.vehicle_id) || {}).driver_id === driverId)
+      .map(b => ({ ...b, vehicle: S().getById('vehicles', b.vehicle_id), to: S().getLocationName(b.to_location_id) })).sort(newestFirst('asked_at'))
+      .filter((b, i, l) => l.findIndex(x => x.vehicle_id === b.vehicle_id) === i);
   }
 
   // D01: the driver's day at the demo clock.
@@ -728,6 +712,7 @@
       driver: S().getDriverWithUser(d.id), status: O().getDriverStatusAt(d.id), onCall: O().getDriverOnCallAt(d.id, ref, nowMin),
       partTime: S().isPartTime(d), inWindow, beforeWindow: !!(win && nowMin < win.start), window: { start: d.duty_start, end: d.duty_end },
       weeklyOff: S().isDriverWeeklyOff(d.id, ref), leave: S().hasDriverLeaveOnDate(d.id, ref),
+      onBreak: RS().currentBreak(d.id), custody: heldVehicles(d.id), bringBack: bringBackFor(d.id), canBreak: !all.some(x => x.status === 'On Trip') && !S().hasDriverLeaveOnDate(d.id, ref),
       now: nowDuty, overdue, upNext, done: all.filter(x => x.status === 'Completed'),
       tomorrow: { date: tomorrow, runs: tmr.filter(x => x.kind === 'run').length, trips: tmr.filter(x => x.kind === 'trip').length, weeklyOff: S().isDriverWeeklyOff(d.id, tomorrow), leave: S().hasDriverLeaveOnDate(d.id, tomorrow) }
     };
@@ -794,6 +779,7 @@
     if (run.date !== at.date) return fail(`This run is on ${V().formatDayShort(run.date)}. Start it on that day.`, 'form');
     const busy = otherOnTrip(c, run.id);
     if (busy) return fail(`Finish ${busy.ref} first.`, 'form');
+    if (RS().currentBreak(c.d.id)) return { ...fail('End your break first.', 'form'), onBreak: true };
     const stops = runStops(run.id);
     if (!stops.length) return fail('This run has no stops. Call the office.', 'form');
     const first = stops[0];
@@ -803,6 +789,7 @@
       const patch = { status: 'On Trip', actual_start: at.time };
       if (stops.length === 1) { patch.status = 'Completed'; patch.actual_end = at.time; }
       S().update('dailyTransportRuns', run.id, patch);
+      RS().vehicleTakenOut(run.vehicle_id, run.run_number, { at: at.stamp });
       LOG('Staff Runs', 'Progress', `${run.name}: ${loc} reached at ${at.time}, run started by the driver`, 'run', run.id, []);
     });
     return { ok: true, run: S().getById('dailyTransportRuns', run.id), stop: { ...first, name: loc }, time: at.time };
@@ -831,7 +818,7 @@
   }
 
   // A dailyTransportRunDelays row in the seed DRD shape. The passengers still to be picked up or dropped are told, each with
-  // their own stop and new time (event run_delay); the admin inbox gets "Delay reported".
+  // their own stop and new time (event run_delay), but only passengers who have the app (staff have no login in v1.1); the admin inbox gets "Delay reported".
   function reportRunDelay(runId, input, opts) {
     const c = driverCtx(); if (c.error) return c.error;
     const r = myRun(c, runId); if (r.error) return r.error;
@@ -849,7 +836,7 @@
     const revised = revisedAt(next);
     const nextName = S().getLocationName(next.location_id);
     const description = di.reason === 'Other' ? `${di.note} (near ${near})` : `${di.reason} near ${near}${di.note ? '. ' + di.note : ''}`;
-    const pax = S().peek('dailyTransportRunPassengers').filter(p => p.run_id === run.id && Number(p.dropoff_stop_seq) >= Number(next.sequence));
+    const pax = S().peek('dailyTransportRunPassengers').filter(p => p.run_id === run.id && Number(p.dropoff_stop_seq) >= Number(next.sequence) && (S().getById('users', p.user_id) || {}).app_access !== false);
     const bySeq = {}; stops.forEach(s => { bySeq[Number(s.sequence)] = s; });
     let rec = null;
     S().batch(() => {
@@ -867,7 +854,7 @@
           : `${di.text}.`;
         O().notifyEvent('run_delay', { user_id: p.user_id }, title, msg, { type: 'run', id: run.id });
       });
-      global.NotificationService.notify('Delay reported', `${run.name} (${run.run_number}), driver ${c.name}: ${lcFirst(di.text)}, about ${di.minutes} min late. ${nextName} now about ${revised}. ${pax.length} passenger${pax.length === 1 ? '' : 's'} told.`, 'run', run.id);
+      global.NotificationService.notify('Delay reported', `${run.name} (${run.run_number}), driver ${c.name}: ${lcFirst(di.text)}, about ${di.minutes} min late. ${nextName} now about ${revised}.${pax.length ? ` ${pax.length} passenger${pax.length === 1 ? '' : 's'} told in the app.` : ''}`, 'run', run.id);
       LOG('Staff Runs', 'Delay', `${run.name} ${run.date}: driver reported a delay of about ${di.minutes} min (${di.text})`, 'run', run.id, []);
     });
     return { ok: true, delay: rec, told: pax.length, revised, stop: { ...next, name: nextName } };
@@ -893,6 +880,9 @@
     if (job.date !== at.date) return fail(`${tripNo(job)} is on ${V().formatDayShort(job.date)}. Start it on that day.`, 'form');
     const busy = otherOnTrip(c, job.id);
     if (busy) return fail(`Finish ${busy.ref} first.`, 'form');
+    if (RS().currentBreak(c.d.id)) return { ...fail('End your break first.', 'form'), onBreak: true };
+    const open = tripPoints(job).filter(p => !p.done);
+    if (open.length && open.every(p => p.on_hold)) return fail(`${[...new Set(open.map(p => p.department))].filter(Boolean).join(' and ') || 'The office'} is changing this trip. Wait for the office.`, 'form');
     const tno = tripNo(job);
     const veh = job.vehicle_id ? S().getById('vehicles', job.vehicle_id) : null;
     S().batch(() => {
@@ -966,6 +956,32 @@
     return { ok: true, pod };
   }
 
+  // Why a stop cannot be worked on now: its requester cancelled it, or its department is changing it.
+  function taskBlocked(t) {
+    if (t.status === 'Cancelled') return fail(`${taskPoint(t).department || 'The requester'} cancelled this stop. Skip it.`, 'form');
+    if (t.on_hold) return fail(`${taskPoint(t).department || 'The office'} is changing this stop. Wait for the office.`, 'form');
+    return null;
+  }
+
+  // The driver taps Reached at a stop. input.gps: the tap answers the arrival prompt, so the GPS time is stored next to it (once).
+  function reachTask(taskId, input, opts) {
+    const c = driverCtx(); if (c.error) return c.error;
+    const r = onTripJobFor(c, 'jobTasks', taskId); if (r.error) return r.error;
+    const t = r.point;
+    if (t.reached_at) return { ok: true, already: true, task: t };
+    if (t.outcome || t.status === 'Completed') return fail('This stop is already done.', 'form');
+    const blocked = taskBlocked(t); if (blocked) return blocked;
+    const at = atOf(opts);
+    const loc = S().getLocationName(t.location_id);
+    S().batch(() => {
+      if (input && input.gps) RS().recordGpsArrival(t.id, { at: at.stamp });
+      S().update('jobTasks', t.id, { reached_at: at.time });
+      tripLog(r.job.id, `Driver tapped Reached at ${loc}`, at);
+      LOG('Trip Sheet', 'Progress', `${tripNo(r.job)}: driver reached ${loc} at ${at.time}`, 'job', r.job.id, []);
+    });
+    return { ok: true, task: S().getById('jobTasks', t.id), name: loc, time: at.time };
+  }
+
   // Mirrors the on-behalf "Mark task done" without updated_by_admin. Tasks go in any order. A delivery task on a goods trip
   // needs a proof of delivery first (input.pod), unless the trip already has one for this task.
   function completeTask(taskId, input, opts) {
@@ -973,13 +989,14 @@
     const r = onTripJobFor(c, 'jobTasks', taskId); if (r.error) return r.error;
     const t = r.point;
     if (t.completed_at || t.status === 'Completed') return { ok: true, already: true, task: t };
+    const blocked = taskBlocked(t); if (blocked) return blocked;
+    const outcome = (input && input.outcome) || 'done';
     const cat = S().getById('tripTypes', r.job.trip_type_id);
     const isGoods = (r.job.vehicle_class || (cat && cat.classification)) === 'Goods';
     const hasPod = (r.job.pods || []).some(p => p.task_id === t.id);
     let pi = null;
     if (input && input.pod) { pi = podInput(input.pod); if (pi.error) return pi.error; }
-    else if (isGoods && isDeliveryTask(t) && !hasPod) return { ...fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod'), needsPod: true };
-    const outcome = (input && input.outcome) || 'done';
+    else if (isGoods && isDeliveryTask(t) && !hasPod && outcome !== 'not_done') return { ...fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod'), needsPod: true };
     if (input && input.outcome) {
       if (!RS().OUTCOMES[outcome]) return fail('Choose Done, Partly done or Not done.', 'outcome');
       if (outcome !== 'done' && norm(input.remark).length < 3) return fail('Say what was not done, for example "9 of 10 items; the cutter is out of stock".', 'remark');
@@ -989,7 +1006,7 @@
     const label = t.description || t.instructions || 'Task';
     S().batch(() => {
       if (pi) writePod(S().getById('jobs', r.job.id), pi, at, t.id);
-      S().update('jobTasks', t.id, { reached_at: at.time, completed_at: at.time, status: 'Completed' });
+      S().update('jobTasks', t.id, { reached_at: t.reached_at || at.time, completed_at: at.time, status: 'Completed' });
       if (RS()) RS().applyTaskOutcome(t.id, { outcome, remark: input && input.remark, photo: input && input.photo }, at, c.name);
       tripLog(r.job.id, `Driver tapped Job Done: ${label} at ${loc}${outcome !== 'done' ? ` (${RS().OUTCOMES[outcome].toLowerCase()}: ${norm(input.remark)})` : ''}`, at);
       LOG('Trip Sheet', 'Progress', `${tripNo(r.job)}: driver finished "${label}" at ${loc} at ${at.time}`, 'job', r.job.id, []);
@@ -1016,19 +1033,33 @@
     return { ok: true, job: S().getById('jobs', job.id), place, time: at.time };
   }
 
-  // Mirrors jobs.js "Driver taps Job Done" for the trip: Completed + actual_end, log as seed JSL-0060. A goods trip needs a POD.
-  // Points the driver did not tap stay as they are (the confirm sheet says so).
+  // Goods trips need a proof of delivery before Finish, unless nothing was done at any stop.
+  function finishNeedsPod(job, results, outcome) {
+    if (outcome === 'not_done') return false;
+    const cat = S().getById('tripTypes', job.trip_type_id);
+    if ((job.vehicle_class || (cat && cat.classification)) !== 'Goods' || job.pod) return false;
+    const tasks = tripPoints(job).filter(p => p.kind === 'task' && !p.cancelled && !p.on_hold);
+    return !tasks.length || tasks.some(t => (t.outcome ? t.outcome !== 'not_done' : (t.done || !(results && results[t.id]))));
+  }
+
+  // Mirrors jobs.js "Driver taps Job Done" for the trip: Completed + actual_end, log as seed JSL-0060.
+  // input: { pod, outcome, remark (the trip's end point), results: { taskId: reason } }. A stop without a result needs a
+  // reason and is closed as Not done; a pick-up the driver did not tap stays as it is.
   function finishTrip(jobId, input, opts) {
     const c = driverCtx(); if (c.error) return c.error;
     const j = myJob(c, jobId); if (j.error) return j.error;
     const job = j.job;
     if (job.status === 'Completed') return fail(`${tripNo(job)} is already done.`, 'form');
     if (job.status !== 'On Trip') return fail('Start the trip first.', 'form');
-    const cat = S().getById('tripTypes', job.trip_type_id);
-    const isGoods = (job.vehicle_class || (cat && cat.classification)) === 'Goods';
+    const results = {};
+    Object.entries((input && input.results) || {}).forEach(([id, why]) => { results[id] = norm(why); });
+    const open = tripPoints(job).filter(p => p.kind === 'task' && !p.done && !p.on_hold);
+    const silent = open.find(t => (results[t.id] || '').length < 3);
+    if (silent) return { ...fail(`Say why ${silent.name} was not done.`, `why_${silent.id}`), open: open.map(t => t.id) };
+    if (input && input.outcome && input.outcome !== 'done' && norm(input.remark).length < 3) return fail('Say what was not done, and why.', 'remark');
     let pi = null;
     if (input && input.pod) { pi = podInput(input.pod); if (pi.error) return pi.error; }
-    else if (isGoods && !job.pod) return { ...fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod'), needsPod: true };
+    else if (finishNeedsPod(job, results, input && input.outcome)) return { ...fail('Add a photo of the delivery note or the name of the person who received the goods.', 'pod'), needsPod: true };
     const at = atOf(opts);
     const tno = tripNo(job);
     const left = tripPoints(job).filter(p => !p.done);
@@ -1037,7 +1068,7 @@
       S().update('jobs', job.id, { status: 'Completed', actual_end: `${at.date}T${at.time}` });
       tripLog(job.id, 'Driver tapped Job Done; trip completed', at);
       // v1.1: the trip's end point gets the outcome given at Finish (default Done); request stops never tapped are Not done.
-      if (RS()) RS().onTripFinished(job.id, input && input.outcome ? { outcome: input.outcome, remark: input.remark } : null, { at: at.stamp });
+      if (RS()) RS().onTripFinished(job.id, { outcome: input && input.outcome, remark: input && input.remark, results }, { at: at.stamp });
       notifyRequester(job, 'trip_completed', `${tno} completed`, `${tno} is completed at ${at.time}: ${S().getLocationName(job.end_location_id)}. ${dot(`Driver ${c.name}`)}`);
       LOG('Trip Sheet', 'Complete', `${tno} completed by the driver at ${at.time}${left.length ? ` (${left.length} stop(s) not tapped)` : ''}`, 'job', job.id, []);
     });
@@ -1192,13 +1223,15 @@
     const docs = S().peek('vehicleDocuments').filter(x => x.owner_type === 'Vehicle' && x.owner_id === v.id && x.is_current)
       .map(x => ({ ...x, info: S().getDocumentExpiryInfo(x) })).sort((a, b) => String(a.expiry_date || '9').localeCompare(String(b.expiry_date || '9')));
     const issues = S().peek('vehicleIssues').filter(i => i.vehicle_id === v.id && i.status !== 'Closed')
-      .sort((a, b) => String(b.reported_at).localeCompare(String(a.reported_at))).map(i => ({ ...i }));
+      .sort(newestFirst('reported_at')).map(i => ({ ...i }));
+    const repaired = S().peek('vehicleIssues').filter(i => i.vehicle_id === v.id && i.status === 'Closed' && i.resolution && S().daysBetween(String(i.resolution.resolved_at || i.reported_at).slice(0, 10), ref) <= 30)
+      .sort((a, b) => String(b.resolution.resolved_at).localeCompare(String(a.resolution.resolved_at))).map(i => ({ ...i }));
     const duties = d ? O().getDriverDuties(d.id, ref).filter(x => x.vehicle_id === v.id && x.status !== 'Cancelled' && x.date === ref).map(x => ({ kind: x.kind, id: x.id, ref: x.ref, title: x.kind === 'run' ? shortRunName(x.run) : x.title, start: hhmm(x.start), status: x.status })) : [];
     const oncall = onCallSlots(userId).filter(sl => sl.roster.vehicle_id === v.id);
     const capacity = v.vehicle_class === 'Goods'
       ? [v.load_capacity_kg ? `${Number(v.load_capacity_kg).toLocaleString('en-GB')} kg load` : '', v.passenger_capacity ? `${v.passenger_capacity} seats` : ''].filter(Boolean).join(' · ')
       : `${v.passenger_capacity || 0} seats`;
-    return { vehicle: v, capacity, motorable: mot.motorable, blocking: mot.blockingIssues, eligible: elig.eligible, reasons: elig.reasons, docs, issues, service: serviceInfo(v), odometer: odometerState(v.id, userId), duties, oncall, mine: !!(d && ((d.assigned_vehicle_ids || []).includes(v.id) || duties.length || oncall.length)) };
+    return { vehicle: v, capacity, motorable: mot.motorable, blocking: mot.blockingIssues, eligible: elig.eligible, reasons: elig.reasons, docs, issues, repaired, custody: RS().custodyOf(v.id), service: serviceInfo(v), odometer: odometerState(v.id, userId), duties, oncall, mine: !!(d && ((d.assigned_vehicle_ids || []).includes(v.id) || duties.length || oncall.length)) };
   }
 
   // The driver's licence, for the Vehicle tab's documents (same expiry rule as the vehicle documents).
@@ -1243,11 +1276,15 @@
     if (log.end_km !== null && log.end_km !== undefined) return fail(`You already entered the end reading for ${v.registration_number} today: ${fmtKm(log.end_km)}.`, 'km');
     if (km < Number(log.start_km)) return fail(`The end reading can't be lower than the start (${fmtKm(log.start_km)}).`, 'km');
     const dist = km - Number(log.start_km);
+    const tonight = (input && input.tonight) || {};
+    if (!['base', 'accommodation', 'other'].includes(tonight.place)) return fail(`Where is ${v.registration_number} tonight?`, 'tonight');
+    if (tonight.place === 'other' && !locOf(tonight.location_id)) return fail('Choose the place.', 'tonight_location');
     if (dist > ODO_WARN_KM && !(input && input.confirmHigh)) return { ...fail(`That is ${fmtKm(dist)} in one day. Check the number.`, 'km'), warn: true };
     S().batch(() => {
       const patch = { end_km: km, end_time: at.time };
       if (photo) patch.end_photo = photo;
       rec = S().update('vehicleOdometerLogs', log.id, patch);
+      RS().setOvernightCustody(v.id, c.d.id, tonight, null, { at: at.stamp });
       if (km > (S().getById('vehicles', v.id).current_odometer || 0)) S().update('vehicles', v.id, { current_odometer: km });
       LOG('Vehicles', 'Odometer', `${v.registration_number}: end reading ${km} km entered by the driver ${c.name} (${dist} km today)`, 'vehicle', v.id, []);
     });
@@ -1386,7 +1423,7 @@
     const oc = S().peek('emergencyOnCallRosters').filter(o => o.driver_id === d.id && o.date === date && o.status === 'Active')
       .map(o => ({ ...o, vehicle: S().getVehicleFullLabel(o.vehicle_id), unavailable: (() => { const l = S().peek('driverAvailabilityLogs').filter(x => x.roster_id === o.id).sort((a, b) => String(b.at).localeCompare(String(a.at)))[0]; return l && l.available === false ? l : null; })() }));
     const rows = duties.map(x => {
-      let route = '';
+      let route = ''; let stops = [];
       const remarks = [];
       if (x.kind === 'run') {
         const st = x.is_projected ? E().ttStops(x.timetable_id) : runStops(x.id);
@@ -1402,6 +1439,7 @@
         const j = x.job;
         const pts = tripPoints(j);
         route = [S().getLocationName(j.start_location_id), ...pts.map(p => `${p.name}${p.description ? ' (' + p.description + ')' : ''}`), S().getLocationName(j.end_location_id)].join(' → ');
+        stops = pts.filter(p => p.kind === 'task').map(p => ({ place: p.name, what: p.label, department: p.department, result: p.cancelled ? 'Cancelled' : p.on_hold ? 'On hold' : p.outcome_label, remark: p.outcome_remark || '', at: p.completed_at || '' }));
         if (j.priority === 'Emergency') remarks.push('Emergency');
         S().peek('jobDelays').filter(q => q.job_id === j.id).forEach(q => remarks.push(`Delay ~${q.estimated_minutes} min: ${q.reason}`));
         (j.pods || (j.pod ? [j.pod] : [])).forEach(pd => remarks.push(pd.received_by ? `POD: received by ${pd.received_by}` : 'POD: photo'));
@@ -1409,12 +1447,33 @@
         if (j.driver_flag) remarks.push(`Flagged: ${j.driver_flag.reason}`);
       }
       return { kind: x.kind, id: x.id, ref: x.ref, title: x.kind === 'run' ? x.run.name : x.title, time: `${hhmm(x.start)}–${hhmm(((x.end % 1440) + 1440) % 1440)}`, start: x.start,
-        vehicle: S().getVehicleFullLabel(x.vehicle_id), vehicleShort: plateLabel(x.vehicle_id), route, status: x.status,
+        vehicle: S().getVehicleFullLabel(x.vehicle_id), vehicleShort: plateLabel(x.vehicle_id), route, stops, status: x.status,
         actual: x.actual_start ? `${x.actual_start}–${x.actual_end || '…'}` : '', remarks };
     });
     const company = (S().peekSettings().company || {}).name || '';
-    return { driver: drv, date, company, rows, oncall: oc, odometer: odo, summary: O().getDriverDaySummary(d.id, date), partTime: S().isPartTime(d), leave: S().hasDriverLeaveOnDate(d.id, date), weeklyOff: S().isDriverWeeklyOff(d.id, date) };
+    const breaks = RS().breaksOn(d.id, date).map(b => ({ ...b, from: String(b.started_at).slice(11, 16), to: b.ended_at ? String(b.ended_at).slice(11, 16) : '', place: S().getLocationName(b.location_id), vehicle: b.vehicle_id ? plateLabel(b.vehicle_id) : '' }));
+    return { driver: drv, date, company, rows, breaks, oncall: oc, odometer: odo, summary: O().getDriverDaySummary(d.id, date), partTime: S().isPartTime(d), leave: S().hasDriverLeaveOnDate(d.id, date), weeklyOff: S().isDriverWeeklyOff(d.id, date) };
   }
+
+  // ---------------------------------------------------------------- Breaks, custody and changes from the phone (D15–D17)
+  // What the break sheets offer: the types from Settings, the vehicles (the one just used first) and the accommodation first.
+  function breakOptions(userId) {
+    const d = myDriver(userId);
+    if (!d) return null;
+    const ref = S().getRefDate();
+    const last = RS().lastVehicleOf(d.id, ref);
+    const today = O().getDriverDuties(d.id, ref).filter(x => x.date === ref && x.status !== 'Cancelled').map(x => x.vehicle_id);
+    const ids = [...new Set([last, ...heldVehicles(d.id).map(c => c.vehicle_id), ...today, ...(d.assigned_vehicle_ids || [])].filter(Boolean))];
+    const u = userById(d.user_id) || {};
+    return { types: RS().breakTypes(), vehicles: ids.map(id => S().getById('vehicles', id)).filter(v => v && !['Retired', 'Inactive'].includes(v.status)),
+      lastVehicle: last, home: u.accommodation_id ? S().getById('locations', u.accommodation_id) : null };
+  }
+  const asDriver = (fn) => { const c = driverCtx(); return c.error || fn(c, actorOfMe()); };
+  const startBreak = (input, opts) => asDriver((c, a) => RS().startBreak(c.d.id, input, a, opts));
+  const endBreak = (input, opts) => asDriver((c, a) => RS().endBreak(c.d.id, input, a, opts));
+  const answerBringBack = (id, answer, reason, opts) => asDriver((c, a) => RS().answerBringBack(id, answer, reason, a, opts));
+  const bringBackDone = (id, opts) => asDriver((c, a) => RS().bringBackDone(id, a, opts));
+  const askChange = (jobId, input) => asDriver((c, a) => RS().askChange(jobId, input, a));
 
   // ---------------------------------------------------------------- My hours (D14)
   // Today and this week (Monday to today), from OpsService: driving, overtime (driving outside duty hours) and, for part-time
@@ -1430,8 +1489,6 @@
 
   // ================================================================== S05 Production manager
   const PM_DESTINATIONS = ['Complete at Destination', 'Wait at Destination', 'Return to Base'];
-  const PM_PASSENGER_STOPS = ['Start', 'Arrival', 'Pickup', 'Drop-off', 'Pickup & Drop-off', 'End'];
-  const PM_GOODS_STOPS = ['Start', 'Arrival', 'Collection', 'Delivery', 'Task', 'End'];
   const pmCan = perm => me()?.role === 'Production Manager' && can(perm);
   const pmActor = () => nameOf(global.AuthService.getCurrentAdmin());
   const pmWeight = items => (items || []).reduce((sum, item) => sum + (Number(item.weight_kg) || 0), 0);
@@ -1490,10 +1547,8 @@
     return { vehicles, drivers, roster };
   }
 
-  function pmPendingRequests(userId) {
-    return S().peek('vehicleRequests').filter(r => r.status === 'Pending' && !r.linked_job_id && r.requester_id !== userId)
-      .sort((a, b) => String(a.requested_start).localeCompare(String(b.requested_start)));
-  }
+  // The same list and order as the web inbox: Pending and Change requested, Emergency first.
+  function pmOpenRequests() { return RS().inbox(); }
 
   function nextTripNumber() {
     const max = S().peek('jobs').reduce((n, j) => {
@@ -1515,10 +1570,13 @@
       passengers: job.passenger_count || 0, weight: job.total_weight_kg || 0, mode: 'reassign', job });
   }
 
-  function pmApprovalOptions(request, form) {
-    const category = S().getById('tripTypes', request.trip_type_id);
-    return pmResources({ ...form, classification: category?.classification || 'Passenger', passengers: Number(form.passengers || 1),
-      weight: pmWeight(request.goods_items), mode: 'approval' });
+  // One request, or several on one trip: goods on any of them asks for a goods vehicle.
+  function pmApprovalOptions(requests, form) {
+    const list = [].concat(requests || []);
+    const classOf = r => S().getById('tripTypes', r.trip_type_id)?.classification || 'Passenger';
+    const goods = list.some(r => classOf(r) === 'Goods');
+    const passengers = goods ? 0 : (list.length === 1 ? Number(form.passengers || list[0].passengers || 1) : list.reduce((sum, r) => sum + (Number(r.passengers) || 0), 0) || 1);
+    return pmResources({ ...form, classification: goods ? 'Goods' : classOf(list[0]), passengers, weight: list.reduce((sum, r) => sum + pmWeight(r.goods_items), 0), mode: 'approval' });
   }
 
   function validateTripDetails(form, category) {
@@ -1535,10 +1593,14 @@
         if (Number(item.weight_kg) < 0) return fail('Enter a weight of zero or more.', `goods_${i}_weight_kg`);
       }
     }
-    const activities = goods ? PM_GOODS_STOPS : PM_PASSENGER_STOPS;
-    if ((form.stops || []).some(s => !S().getById('locations', s.location_id) || !activities.includes(s.activity))) {
-      return fail('Choose a location and activity for each stop.', 'stops');
+    if (!S().getById('locations', form.start_location_id)) return fail('Choose the start place.', 'start_location_id');
+    if (!form.stops?.length) return fail('Add a stop.', 'stops');
+    for (const [i, stop] of form.stops.entries()) {
+      if (!S().getById('locations', stop.location_id)) return fail(`Choose a place for stop ${i + 1}.`, `stop_${i}_location_id`);
+      if (!RS().ACTIVITIES[stop.activity]) return fail(`Choose what happens at stop ${i + 1}.`, `stop_${i}_activity`);
     }
+    if (!PM_DESTINATIONS.includes(form.destination_action)) return fail('Choose what happens after the last stop.', 'destination_action');
+    if (form.destination_action === 'Return to Base' && !S().getById('locations', form.return_location_id)) return fail('Choose where the driver should return.', 'return_location_id');
     return { ok: true };
   }
 
@@ -1546,16 +1608,21 @@
     if (!form.trip_date) return fail('Enter the trip date.', 'trip_date');
     if (!form.start_time) return fail('Enter the start time.', 'start_time');
     if (!form.end_time) return fail('Enter the expected end time.', 'end_time');
-    if (!S().getById('locations', form.start_location_id)) return fail('Choose the start location.', 'start_location_id');
-    if (!S().getById('locations', form.end_location_id)) return fail('Choose the destination.', 'end_location_id');
-    if (!PM_DESTINATIONS.includes(form.destination_action)) return fail('Choose the destination action.', 'destination_action');
-    if (form.destination_action === 'Return to Base' && !S().getById('locations', form.return_location_id)) {
-      return fail('Choose where the driver should return.', 'return_location_id');
-    }
+    if (form.end_time === form.start_time) return fail('The trip ends when it starts. Enter a later end time.', 'end_time');
     return { ok: true };
   }
 
+  // Who can arrange an outside vehicle: the active planners and heads whose role has the permission (the web form's list).
+  function pmArrangers() {
+    return S().peek('users').filter(u => u.status === 'Active' && ['Production Manager', 'Department Head'].includes(u.role) && S().roleCan(u.role, 'arrange_outside'));
+  }
+
   function validateTripAssignment(form) {
+    if (form.vehicle_mode === 'outside') {
+      if (!S().getById('vehicleTypes', form.outside_type_id)) return fail('Choose the vehicle type.', 'outside_type_id');
+      if (!pmArrangers().some(u => u.id === form.arranger_user_id)) return fail('Choose who arranges the vehicle.', 'arranger_user_id');
+      return { ok: true, outside: true, conflicts: [], conflictText: '' };
+    }
     const { start, end } = pmTripDates(form);
     const options = pmTripOptions(form);
     const vehicle = options.vehicles.find(v => v.vehicle.id === form.vehicle_id);
@@ -1605,6 +1672,17 @@
     return form.confirmRelease ? null : fail('Confirm the release from production.', 'release');
   }
 
+  function createOutsideTrip(form, category, department_id, lastStop, opts) {
+    const goods = category.classification === 'Goods';
+    return RS().createDirectOutsideTrip({
+      vehicle_type_id: form.outside_type_id, arranger_user_id: form.arranger_user_id, date: form.trip_date, start_time: form.start_time, end_time: form.end_time,
+      start_location_id: form.start_location_id, end_location_id: lastStop.location_id, trip_type_id: category.id, priority: form.priority, department_id,
+      destination_action: form.destination_action, return_location_id: form.destination_action === 'Return to Base' ? form.return_location_id : '',
+      passenger_count: goods ? 0 : Number(form.passenger_count || 1), passenger_name: goods ? '' : norm(form.passenger_name), contact_number: goods ? '' : norm(form.contact_number),
+      goods_items: goods ? form.goods_items : [], attachment: form.attachment || null, note: norm(form.outside_note) || norm(form.instructions), tasks: form.stops
+    }, actorOfMe(), opts);
+  }
+
   function createTrip(form, opts) {
     if (!pmCan('create_trips')) return fail('You do not have permission to create trips.');
     const category = S().getById('tripTypes', form.trip_type_id);
@@ -1614,6 +1692,11 @@
     if (!schedule.ok) return schedule;
     const assignment = validateTripAssignment(form);
     if (!assignment.ok) return assignment;
+    const departments = RS().departments();
+    const department_id = form.department_id || (RS().generalDepartment() || {}).id || null;
+    if (!departments.some(d => d.id === department_id)) return fail('Choose a department.', 'department_id');
+    const lastStop = form.stops[form.stops.length - 1];
+    if (assignment.outside) return createOutsideTrip(form, category, department_id, lastStop, opts);
     const releaseError = checkRelease(assignment.driver, form);
     if (releaseError) return releaseError;
     const emergencyReason = norm(form.emergencyReason);
@@ -1650,24 +1733,20 @@
         passenger_count: goods ? 0 : Number(form.passenger_count || 1), passenger_name: goods ? '' : norm(form.passenger_name),
         contact_number: goods ? '' : norm(form.contact_number), flight_number: !goods && airport ? norm(form.flight_number) : '',
         flight_datetime: !goods && airport ? (form.flight_datetime || '') : '', goods_items: goods ? form.goods_items : [], total_weight_kg: goods ? pmWeight(form.goods_items) : 0,
-        start_location_id: form.start_location_id, end_location_id: form.end_location_id, destination_action: form.destination_action,
+        start_location_id: form.start_location_id, end_location_id: lastStop.location_id, destination_action: form.destination_action,
         return_location_id: form.destination_action === 'Return to Base' ? form.return_location_id : null, instructions: norm(form.instructions),
         attachment: form.attachment || '', status: 'Assigned', job_number: number, trip_number: number,
         revised_end: null, actual_start: null, actual_end: null, created_by: actor, cancel_reason: '',
-        // v1.1: a trip made directly by a planner belongs to General (company) until a department is chosen (R8 form)
-        department_id: (S().peek('departments').find(d => d.is_system) || {}).id || null, vehicle_mode: 'company',
+        department_id, vehicle_mode: 'company',
         vehicle_type_id: (S().getById('vehicles', form.vehicle_id) || {}).vehicle_type_id || null
       }, 'JOB');
       tripLog(job.id, `Trip Assigned by ${actor} (${driverName})`, at);
-      (form.stops || []).forEach((s, index) => {
-        const point = { job_id: job.id, sequence: index + 1, location_id: s.location_id };
-        if (['Pickup', 'Start', 'Arrival', 'Pickup & Drop-off'].includes(s.activity)) {
-          S().create('jobPickupPoints', { ...point, instructions: s.description || s.activity, planned_time: s.planned_time || form.start_time, reached_at: null, status: 'Pending' }, 'JPP');
-        } else {
-          S().create('jobTasks', { ...point, description: s.description || s.activity, instructions: s.activity, planned_time: s.planned_time || form.end_time,
-            reached_at: null, completed_at: null, status: 'Pending' }, 'JTK');
-        }
-      });
+      // The same writer as the web form. One stop is the trip's end point, as on an approved request.
+      RS().saveTripStops(job.id, form.stops, actorOfMe());
+      if (form.stops.length === 1 && job.destination_action === PM_DESTINATIONS[0]) {
+        const only = RS().tasksOfTrip(job.id)[0];
+        S().update('jobTasks', only.id, { trip_point: 'end', planned_time: only.planned_time || form.end_time });
+      }
       if (assignment.driver.needsRelease) releaseDriver(job.driver_id, form.start_time, form.end_time, job.id, { directCreation: true });
       const related = { type: 'job', id: job.id };
       const recipient = { driver_id: job.driver_id };
@@ -1720,78 +1799,123 @@
     return RS().cancelTrip(jobId, reason, RS().actorUser(me().id), opts);
   }
 
-  function reviewableRequest(requestId) {
+  const whenText = v => `${V().formatDayShort(String(v).slice(0, 10))} ${String(v).slice(11, 16)}`;
+
+  // A planner may not decide on an own request; the other planner does.
+  function reviewableRequest(requestId, statuses = ['Pending']) {
     if (!pmCan('approve_requests')) return fail('You do not have permission to review requests.');
     const request = S().getById('vehicleRequests', requestId);
-    if (!request || request.status !== 'Pending' || request.linked_job_id) return fail('This request has already been processed.');
+    if (!request || !statuses.includes(request.status) || (request.status === 'Pending' && request.linked_job_id)) return fail('This request has already been processed.');
     if (request.requester_id === currentUserId()) return fail('Waiting for another approver.');
     return { ok: true, request };
   }
-
-  function approveRequest(requestId, form, opts) {
-    const result = reviewableRequest(requestId);
-    if (!result.ok) return result;
-    const { request } = result;
-    const { start, end, vehicleId, driverId } = form;
-    if (!start || !end || !vehicleId || !driverId || end <= start) return fail('Confirmed start, valid expected end, vehicle, and driver are required.');
-    const conflicts = pmConflicts(vehicleId, driverId, start, end);
-    if (conflicts.length) return fail(`Conflict detected: ${conflicts.map(c => `${c.ref} (${c.resource})`).join(', ')}.`);
-    const options = pmApprovalOptions(request, form);
-    const vehicle = options.vehicles.find(v => v.vehicle.id === vehicleId);
-    const pick = options.drivers.find(d => d.driver.id === driverId);
-    if (!vehicle?.selectable || !pick?.selectable) return fail('Choose an eligible vehicle and driver.');
-    const releaseError = checkRelease(pick, form);
-    if (releaseError) return releaseError;
-
-    const category = S().getById('tripTypes', request.trip_type_id);
-    const classification = category?.classification || 'Passenger';
-    const at = atOf(opts);
-    // The same writer as the web approve screen, so the phone and the panel build one trip.
-    const base = RS() && RS().currentActor();
-    const named = base ? { ...base, name: pmActor() } : { kind: 'admin', id: me().id, name: pmActor(), role: 'Production Manager' };
-    const res = RS().planNewTrip([request.id], {
-      date: start.slice(0, 10), start_time: start.slice(11, 16), end_time: end.slice(11, 16),
-      vehicle_id: vehicleId, driver_id: driverId,
-      passengers: classification === 'Goods' ? 0 : Number(form.passengers || 1),
-      remarks: norm(form.remarks), release: !!form.confirmRelease,
-      flight_number: /airport/i.test(category?.name || '') ? norm(form.flightNumber) : '',
-      flight_time: norm(form.flightTime)
-    }, named, { legacyEndPoint: true, at: at.stamp });
-    if (!res.ok) return res;
-    return { ok: true, request: S().getById('vehicleRequests', request.id), job: res.job };
+  function reviewableAll(ids) {
+    const list = [];
+    for (const id of [...new Set([].concat(ids || []))]) {
+      const result = reviewableRequest(id);
+      if (!result.ok) return { ...result, error: list.length || [].concat(ids).length > 1 ? `${id}: ${result.error}` : result.error };
+      list.push(result.request);
+    }
+    return list.length ? { ok: true, list } : fail('Choose a request.');
+  }
+  // A flexible request is planned inside the time the requester gave.
+  function outsideWindow(list, start) {
+    const late = list.find(r => r.priority === 'Flexible' && r.window_from && r.needed_by && (start < r.window_from.slice(0, 16) || start > r.needed_by.slice(0, 16)));
+    return late ? fail(`${late.request_number || late.id} is flexible: ${whenText(late.window_from)} to ${whenText(late.needed_by)}. Choose a start inside that time.`, 'start') : null;
   }
 
+  // Outcomes 1 and 3: a new company trip for one request, or for several together.
+  function planRequests(ids, form, opts) {
+    const result = reviewableAll(ids);
+    if (!result.ok) return result;
+    const { list } = result;
+    const { start, end, vehicleId, driverId } = form;
+    if (!start || !end || !vehicleId || !driverId || end <= start) return fail('Choose the start, a later end, a vehicle and a driver.');
+    const windowError = outsideWindow(list, start);
+    if (windowError) return windowError;
+    const conflicts = pmConflicts(vehicleId, driverId, start, end);
+    if (conflicts.length) return fail(`Busy at this time: ${conflicts.map(c => `${c.ref} (${c.resource.toLowerCase()})`).join(', ')}.`, 'conflicts');
+    const options = pmApprovalOptions(list, form);
+    const vehicle = options.vehicles.find(v => v.vehicle.id === vehicleId);
+    const pick = options.drivers.find(d => d.driver.id === driverId);
+    if (!vehicle?.selectable) return fail(vehicle ? `${vehicle.vehicle.registration_number}: ${vehicle.reasons.join(', ')}.` : 'Choose a vehicle.', 'vehicle');
+    if (!pick?.selectable) return fail(pick ? `${pick.driver.full_name}: ${pick.reasons.join('; ')}.` : 'Choose a driver.', 'driver');
+    const releaseError = checkRelease(pick, form);
+    if (releaseError) return releaseError;
+    const category = S().getById('tripTypes', list[0].trip_type_id);
+    const single = list.length === 1;
+    const res = RS().planNewTrip(list.map(r => r.id), {
+      date: start.slice(0, 10), start_time: start.slice(11, 16), end_time: end.slice(11, 16), vehicle_id: vehicleId, driver_id: driverId,
+      ...(single ? { passengers: category?.classification === 'Goods' ? 0 : Number(form.passengers || 1) } : {}),
+      remarks: norm(form.remarks), release: !!form.confirmRelease,
+      flight_number: single && /airport/i.test(category?.name || '') ? norm(form.flightNumber) : '', flight_time: norm(form.flightTime)
+    }, { ...actorOfMe(), name: pmActor() }, { ...(single ? { legacyEndPoint: true } : {}), at: atOf(opts).stamp });
+    return res.ok ? { ...res, request: S().getById('vehicleRequests', list[0].id) } : res;
+  }
+  const approveRequest = (requestId, form, opts) => planRequests([requestId], form || {}, opts);
+
+  // Outcome 2.
+  function addRequestToTrip(requestId, jobId, opts) {
+    const result = reviewableRequest(requestId);
+    return result.ok ? RS().addToTrip(requestId, jobId, actorOfMe(), opts) : result;
+  }
+  // Outcome 4: the planner names the arranger, or approves the head's own arrangement.
+  function approveOutside(ids, form, opts) {
+    const result = reviewableAll(ids);
+    if (!result.ok) return result;
+    const windowError = form.date && form.start_time ? outsideWindow(result.list, `${form.date}T${form.start_time}`) : null;
+    return windowError || RS().planOutside(result.list.map(r => r.id), form, actorOfMe(), opts);
+  }
+  function approveHeadArrangement(requestId, opts) {
+    const result = reviewableRequest(requestId);
+    return result.ok ? RS().approveHeadArrangement(requestId, actorOfMe(), opts) : result;
+  }
   function rejectRequest(requestId, reason, opts) {
     const result = reviewableRequest(requestId);
     if (!result.ok) return result;
-    const why = norm(reason);
-    if (!why) return fail('Enter a rejection reason.', 'reason');
-    const { request } = result;
-    const actor = pmActor();
-    return S().batch(() => {
-      const reviewed = S().update('vehicleRequests', request.id, { status: 'Rejected', rejection_reason: why, reviewed_by: actor, reviewed_at: atOf(opts).stamp, closed_at: atOf(opts).stamp });
-      if (RS()) RS().addRequestEvent(request.id, 'Rejected', `Rejected by ${actor}: ${why}`, actor, { at: atOf(opts).stamp });
-      global.NotificationService.notify('Vehicle request rejected', `${request.request_number} was rejected by ${actor}: ${why}`, 'vehicleRequest', request.id);
-      O().notifyEvent('request_rejected', { user_id: request.requester_id }, `Request ${request.request_number} rejected`, why, { type: 'vehicleRequest', id: request.id });
-      LOG('Vehicle Requests', 'Reject', `Rejected ${request.request_number}: ${why}`, 'vehicleRequest', request.id, [{ field: 'Status', previous: 'Pending', updated: 'Rejected' }]);
-      return { ok: true, request: reviewed };
-    });
+    return norm(reason) ? RS().rejectRequest(requestId, reason, actorOfMe(), opts) : fail('Enter a rejection reason.', 'reason');
+  }
+  // The requester changed an approved request.
+  function keepPlan(requestId, opts) {
+    const result = reviewableRequest(requestId, ['Change requested']);
+    return result.ok ? RS().keepPlan(requestId, actorOfMe(), opts) : result;
+  }
+  function planAgain(requestId, opts) {
+    const result = reviewableRequest(requestId, ['Change requested']);
+    return result.ok ? RS().planAgain(requestId, actorOfMe(), opts) : result;
   }
 
-  function dailyChart(date) {
-    const trips = S().peek('jobs').filter(j => j.date === date && j.status !== 'Cancelled').sort((a, b) => a.planned_start.localeCompare(b.planned_start));
-    const groups = new Map();
-    E().getRunsBetween(date, date).filter(r => r.status !== 'Cancelled').forEach(run => {
-      const { stops, pax } = runStopsAndPax(run);
-      const absent = E().expandTimetablePassengers(run.timetable_id, date, { includeAbsent: true }).filter(p => p.absent);
-      const row = { run, status: E().getRunAssignmentStatus(run), driver: run.driver_id ? S().getDriverWithUser(run.driver_id) : null,
-        stops: stops.map(s => ({ ...s, on: pax.filter(p => Number(p.pickup_stop_seq) === Number(s.sequence)),
-          off: pax.filter(p => Number(p.dropoff_stop_seq) === Number(s.sequence)) })), absent };
-      if (!groups.has(run.vehicle_id)) groups.set(run.vehicle_id, { vehicle: S().getById('vehicles', run.vehicle_id), runs: [] });
-      groups.get(run.vehicle_id).runs.push(row);
-    });
-    return { date, company: S().peekSettings().company?.name || '', trips, groups: [...groups.values()] };
+  // The order of a trip's open stops, suggested or moved by hand.
+  function applyStopOrder(jobId, taskIds, opts) {
+    if (!pmCan('create_trips')) return fail('You do not have permission to change trips.');
+    const job = S().getById('jobs', jobId);
+    if (!job || !ACTIVE(job.status)) return fail('This trip is over.');
+    return RS().applyOrder(jobId, taskIds, actorOfMe(), opts);
   }
+  // Add to this trip, from the driver's day: the stops typed in a new trip join a trip that has not started.
+  function addStopsToTrip(jobId, stops, opts) {
+    if (!pmCan('create_trips')) return fail('You do not have permission to change trips.');
+    const job = S().getById('jobs', jobId);
+    if (!job || job.vehicle_mode === 'outside' || job.actual_start || !ACTIVE(job.status) || job.status === 'On Trip') return fail('This trip can take no more stops.');
+    const fresh = (stops || []).filter(s => s.location_id);
+    if (!fresh.length) return fail('Add a stop first.', 'stops');
+    const old = [...S().peek('jobPickupPoints').filter(p => p.job_id === jobId).map(p => ({ ...p, kind: 'pickup', description: p.instructions || '' })),
+      ...S().peek('jobTasks').filter(t => t.job_id === jobId).map(t => ({ ...t, kind: 'task' }))].sort((a, b) => (a.sequence || 0) - (b.sequence || 0));
+    const number = tripRef(job);
+    const names = fresh.map(s => S().getLocationName(s.location_id)).join(', ');
+    return S().batch(() => {
+      const saved = RS().saveTripStops(jobId, [...old, ...fresh], actorOfMe());
+      if (!saved.ok) return saved;
+      tripLog(jobId, `${names} added by ${pmActor()}`, atOf(opts));
+      O().notifyEvent('trip_changed', { driver_id: job.driver_id }, `Trip ${number}`, `${number}: new stop${fresh.length > 1 ? 's' : ''} ${names}.`, { type: 'job', id: jobId });
+      LOG('Trip Sheet', 'Update', `Added ${names} to ${number}`, 'job', jobId, []);
+      return { ok: true, job: S().getById('jobs', jobId) };
+    });
+  }
+  function askBringBack(vehicleId, opts) {
+    return RS().askBringBack(vehicleId, actorOfMe(), opts);
+  }
+
 
   global.FieldService = {
     resetDemo: () => S().resetDemoData(),
@@ -1801,15 +1925,19 @@
     APP_ROLES, DEMO_PASSWORD, findUserByEmail, login, logout, changePassword, requestCode, getChallenge, verifyCode, resetPassword, passwordProblem, helpContact,
     myAbsences, markNotTravelling, cancelNotTravelling,
     myTransport, nextRide, runStops,
-    myRequests, validateRequest, submitRequest, cancelRequest, nextRequestNumber, approversFor,
+    myRequests, createRequest, editRequest, cancelRequest,
+    decideChange, recordBooking, markOutsideDone, cancelOutside, savePlace,
     // S03
     driverToday, driverTrips, runView, tripView, categoryIcon, isPlaceholderPod, isDeliveryTask,
-    startRun, reachStop, reportRunDelay, startTrip, reachPoint, completeTask, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem,
+    startRun, reachStop, reportRunDelay, startTrip, reachPoint, reachTask, completeTask, finishNeedsPod, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem,
     // S04
     ISSUE_TYPES, SEVERITIES, MOTORABILITIES, ODO_WARN_KM, myVehicles, vehicleView, licenceInfo, odometerState, startReadingFor, lastReading,
     logOdometer, validateIssue, reportIssue, onCallSlots, setOnCallAvailability, driverSheet, driverHours,
+    // v1.1 (R8)
+    breakOptions, startBreak, endBreak, answerBringBack, bringBackDone, askChange,
     // S05
-    PM_DESTINATIONS, PM_PASSENGER_STOPS, PM_GOODS_STOPS, pmPendingRequests, pmTripOptions, pmReassignOptions, pmApprovalOptions,
-    validateTripDetails, validateTripSchedule, validateTripAssignment, createTrip, reassignTrip, cancelTrip, approveRequest, rejectRequest, releaseDriver, dailyChart
+    PM_DESTINATIONS, pmOpenRequests, pmTripOptions, pmReassignOptions, pmApprovalOptions,
+    validateTripDetails, validateTripSchedule, validateTripAssignment, createTrip, reassignTrip, cancelTrip, approveRequest, rejectRequest, releaseDriver,
+    pmArrangers, planRequests, addRequestToTrip, approveOutside, approveHeadArrangement, keepPlan, planAgain, applyStopOrder, addStopsToTrip, askBringBack
   };
 })(window);

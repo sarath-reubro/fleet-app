@@ -98,6 +98,9 @@ body { background: #E9EDF5; }
 .pp-btn.danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
 .pp-btn.block { width: 100%; justify-content: center; }
 .pp-btns { display: grid; gap: 8px; }
+.pp-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; } .pp-quick .pp-btn { justify-content: center; padding: 0 6px; }
+.pp-quick .pp-btn.current { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+[data-pp-said]:not(:empty) { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); } [data-pp-said].bad:not(:empty) { background: #FDECEC; color: var(--danger); }
 .pp-toggle { display: flex; align-items: center; justify-content: space-between; padding: 6px 0; color: var(--text); }
 .pp-toggle.disabled { color: var(--muted); cursor: not-allowed; }
 .pp-switch { width: 40px; height: 24px; border-radius: 12px; background: #D5DAE3; position: relative; flex: none; }
@@ -365,14 +368,6 @@ body { background: #E9EDF5; }
 .offline-bar { font-size: 12.5px; padding: 6px 12px; line-height: 1.3; }
 .offline-bar i { color: #FFB547; }
 .updated-pill { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 20; display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px; border-radius: var(--r-pill); border: 0; background: var(--primary); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 8px 20px rgba(0, 64, 211, .3); cursor: pointer; white-space: nowrap; }
-
-/* ------------------------------------------------------------------ Placeholder screens (S01 only; gone by S07) */
-.ph { text-align: center; padding: 32px 8px 8px; }
-.ph .ph-code { display: inline-block; font-size: 12px; font-weight: 700; color: var(--primary); background: var(--primary-soft); border-radius: var(--r-pill); padding: 4px 12px; margin-bottom: 16px; }
-.ph .ph-title { font-size: 22px; font-weight: 800; color: var(--title); margin: 0 0 6px; }
-.ph .ph-when { font-size: 15px; font-weight: 600; color: var(--warning); margin: 0 0 16px; }
-.ph ul { text-align: left; margin: 0 auto; padding: 0 0 0 18px; max-width: 300px; color: var(--text); font-size: 14px; }
-.ph li + li { margin-top: 6px; }
 
 /* ------------------------------------------------------------------ A01 Login: the designer's v0 PNG (393 x 852 at 2x)
    Positions are the PNG's, measured below the 44 px status bar. Type sizes follow bible 3.2 (26/800, 15, 14/600), which are

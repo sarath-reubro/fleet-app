@@ -1,21 +1,44 @@
 :root { color-scheme: light; font: 14px/1.4 system-ui, sans-serif; color: #15223a; background: #e9edf5; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
-header { display: flex; align-items: center; gap: 20px; padding: 8px 16px; background: #fff; border-bottom: 1px solid #d9dee6; }
-h1 { margin: 0; font-size: 20px; }
-p { margin: 0 0 0 auto; color: #4b5563; }
+header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: #fff; border-bottom: 1px solid #d9dee6; }
+h1 { margin: 0; font-size: 18px; white-space: nowrap; }
+.version { padding: 2px 8px; border-radius: 99px; font-size: 12px; background: #e8eefc; color: #0040d3; vertical-align: 2px; }
+.tools { display: flex; gap: 8px; }
+header p { margin: 0 0 0 auto; color: #4b5563; white-space: nowrap; }
 time { margin-left: 6px; font-weight: 700; color: #15223a; font-variant-numeric: tabular-nums; }
-button, select { font: inherit; background: #fff; color: inherit; border: 1px solid #9ba9bc; border-radius: 8px; padding: 6px 10px; min-height: 40px; }
-button, select { cursor: pointer; }
+button, select { font: inherit; background: #fff; color: inherit; border: 1px solid #9ba9bc; border-radius: 8px; padding: 6px 10px; min-height: 40px; cursor: pointer; }
+button:focus-visible, select:focus-visible { outline: 3px solid #9db7f7; outline-offset: 1px; }
+button:disabled { opacity: .45; cursor: default; }
 button[aria-pressed="true"] { color: #fff; background: #0040d3; border-color: #0040d3; }
-#reset { color: #a51923; }
+#reset { color: #a51923; white-space: nowrap; }
 #reset.armed { background: #a51923; color: #fff; border-color: #a51923; }
-main { display: grid; grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 1.05fr)); gap: 10px; padding: 10px; }
+main { display: grid; min-height: 0; grid-template-columns: minmax(0, 3fr) repeat(2, minmax(0, 1.05fr)); gap: 10px; padding: 10px; }
+main.three { grid-template-columns: minmax(0, 2.1fr) repeat(3, minmax(0, 1.05fr)); }
 iframe { border: 0; display: block; }
+.side { min-height: 0; min-width: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
 .admin { width: 100%; height: 100%; background: #fff; border-radius: 12px; }
-.phone { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
-.controls { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; }
-.controls label { grid-column: 1 / -1; font-weight: 700; }
-.controls select { width: 100%; min-width: 0; }
+.script { background: #fff; border-radius: 12px; padding: 8px 12px; }
+.script-head { display: flex; align-items: center; gap: 10px; }
+#stories { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; }
+.script-body { margin-top: 8px; min-height: 92px; }
+.script.closed .script-body { display: none; }
+#said { margin: 0 0 8px; padding: 6px 10px; border-radius: 8px; background: #e6f4ea; color: #14532d; }
+#said.bad { background: #fdecec; color: #a51923; }
+.hint { margin: 0; color: #4b5563; }
+.step { display: grid; gap: 8px; }
+.step-row { display: flex; align-items: baseline; gap: 10px; font-size: 15px; min-height: 42px; }
+.count { flex: none; color: #4b5563; font-variant-numeric: tabular-nums; }
+.where { flex: none; padding: 2px 8px; border-radius: 6px; background: #e8eefc; color: #0040d3; font-weight: 700; }
+.step-nav { display: flex; flex-wrap: wrap; gap: 6px; }
+#stepNext:not(:disabled) { color: #fff; background: #0040d3; border-color: #0040d3; }
+.phone { min-height: 0; min-width: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
+.controls { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 6px; }
+.controls label { font-weight: 700; white-space: nowrap; }
+.quick { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.quick button { min-height: 32px; padding: 2px 4px; }
+.controls select { grid-column: 1 / 3; width: 100%; min-width: 0; }
 .phone-fit { display: grid; place-items: center; position: relative; overflow: hidden; }
-.phone-fit iframe { position: absolute; top: 50%; left: 50%; width: 417px; height: 876px; transform: translate(-50%, -50%) scale(var(--phone-scale, 0)); }
+.phone-fit iframe { position: absolute; top: 0; left: 50%; width: 417px; height: 876px; transform-origin: top center; transform: translateX(-50%) scale(var(--phone-scale, 0)); }
+@media (max-width: 1500px) { header { gap: 8px; } .tools button, #reset { padding: 6px 8px; font-size: 13px; } .step-row { font-size: 14px; } }

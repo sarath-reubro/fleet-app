@@ -12,9 +12,9 @@
   const PERSONAS = [
     { group: 'Drivers', ids: ['USR-125', 'USR-126', 'USR-123', 'USR-122', 'USR-124'] },
     // v1.1: employees no longer log in; the department heads do (Shaji and Liju share Store).
-    { group: 'Department heads', ids: ['USR-128', 'USR-129', 'USR-130', 'USR-136', 'USR-131', 'USR-132', 'USR-134'] },
-    { group: 'Production managers', ids: ['USR-119', 'USR-118'] },
-    { group: 'Management', ids: ['USR-120'] }
+    { group: 'Department heads', ids: ['USR-128', 'USR-129', 'USR-130', 'USR-136', 'USR-131', 'USR-132', 'USR-133', 'USR-134', 'USR-135'] },
+    { group: 'Production managers', ids: ['USR-118', 'USR-119'] },
+    { group: 'Management', ids: ['USR-120', 'USR-121'] }
   ];
   const PERSONA_IDS = PERSONAS.flatMap(g => g.ids);
   const FOLDABLE_KEY = 'fdms11_app_foldable:' + global.AppAuth.slot;
@@ -39,7 +39,9 @@
     if (u.role === 'Driver') return driverNote(u);
     if (u.role === 'Department Head') {
       const mine = pendingRequests().filter(r => r.department_id && r.department_id === u.department_id).map(r => r.request_number || r.id);
-      return `${u.designation || 'Department head'}${mine.length ? ' · ' + mine.join(', ') + ' pending' : ''}`;
+      const dep = global.RequestService.departmentName(u.department_id);
+      const title = u.designation || 'Department head';
+      return `${title.toLowerCase().includes(dep.toLowerCase()) ? title : `${dep} · ${title}`}${mine.length ? ' · ' + mine.join(', ') + ' pending' : ''}`;
     }
     if (u.role === 'Production Manager') {
       const toApprove = pendingRequests().filter(r => r.requester_id !== u.id).length;
@@ -66,13 +68,21 @@
       </div>
       <div class="pp-body">
         <div data-pp-who></div>
+        <div class="pp-section"><div class="pp-label">Demo stories</div>
+          <div class="pp-quick" role="group" aria-label="Quick switch">${global.DemoTools.QUICK.map(([id, n]) => `<button type="button" class="pp-btn" data-persona="${esc(id)}" data-quick>${esc(n)}</button>`).join('')}</div>
+          <div class="pp-btns">
+            <button type="button" class="pp-btn block" data-pp="near"><i class="bi bi-geo-alt"></i>Move Joshy near the next stop</button>
+            <button type="button" class="pp-btn block" data-pp="pass"><i class="bi bi-clock-history"></i>Pass 10 minutes</button>
+          </div>
+          <div class="pp-hint" data-pp-said role="status"></div>
+        </div>
         <div class="pp-section"><div class="pp-label">Log in as</div><div data-pp-personas></div>
           <div class="pp-group">All users…</div>
           <input class="pp-search" type="search" placeholder="Search by name, role or ID" data-pp-search aria-label="Search all users">
           <div class="pp-all" data-pp-all></div>
         </div>
         <div class="pp-section"><div class="pp-label">Demo clock</div><div class="pp-clock" data-pp-clock></div>
-          <div class="pp-hint">Change in the admin panel → Prototype tools</div></div>
+          <div class="pp-hint">Set another time in the admin panel, Prototype tools.</div></div>
         <div class="pp-section"><div class="pp-label">Prototype</div>
           <div class="pp-btns">
             <a class="pp-btn block" href="../index.html" target="_blank" rel="noopener" data-pp="admin"><i class="bi bi-box-arrow-up-right"></i>Open admin panel</a>
@@ -95,6 +105,7 @@
   }
 
   function renderPersonas(user) {
+    el.querySelectorAll('[data-quick]').forEach(b => { b.classList.toggle('current', !!user && b.dataset.persona === user.id); b.setAttribute('aria-pressed', String(!!user && b.dataset.persona === user.id)); });
     const users = S().peek('users');
     el.querySelector('[data-pp-personas]').innerHTML = PERSONAS.map(g => {
       const list = g.ids.map(id => users.find(u => u.id === id)).filter(u => u && u.status === 'Active');
@@ -173,6 +184,7 @@
     const note = el.querySelector('[data-pp-push]');
     note.hidden = true;
     note.textContent = '';
+    el.querySelector('[data-pp-said]').textContent = '';
     U().toast('Sample data restored. Everyone is logged out.');
     refresh();
   }
@@ -222,6 +234,12 @@
       if (act === 'collapse') { const c = el.classList.toggle('collapsed'); global.sessionStorage.setItem(COLLAPSE_KEY, c ? '1' : '0'); global.dispatchEvent(new Event('resize')); }
       else if (act === 'close') close();
       else if (act === 'reset') onReset(a);
+      else if (act === 'near' || act === 'pass') {
+        const r = act === 'near' ? global.DemoTools.moveNear() : global.DemoTools.passTime(10);
+        const said = el.querySelector('[data-pp-said]');
+        said.textContent = r.text; said.classList.toggle('bad', !r.ok);
+        if (r.ok) global.App.dataChanged(); // this phone; the others follow by themselves
+      }
       else if (act === 'logout') { global.AppSession.logout(); global.App.go('#/login'); close(); }
       else if (act === 'catalog') close();
       else if (act === 'foldable') {

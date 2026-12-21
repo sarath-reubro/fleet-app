@@ -17,51 +17,11 @@
     return d.kind === 'run' ? `#/daily-transport/detail/${d.id}` : `#/trip-sheets/detail/${d.id}`;
   }
 
-  function custodyOf(vehicleId) {
-    return global.RequestService.custodyOf(vehicleId);
-  }
-
-  function custodyPhrase(v) {
-    const c = custodyOf(v.id);
-    if (!c) return '';
-    const since = (c.from || '').slice(11, 16);
-    const kind = c.kind === 'overnight' ? 'overnight' : ((c.kind === 'break' || c.break_id) ? 'break' : (c.kind || 'held'));
-    return `With ${c.driver || '—'} at ${c.place || '—'} (${kind}) since ${since}`;
-  }
-
-  function awayFromBase(v) {
-    const c = custodyOf(v.id);
-    if (!c || !c.driver_id) return null;
-    if (v.base_site_id && c.location_id === v.base_site_id) return null;
-    return c;
-  }
-
-  function latestBringBack(vehicleId) {
-    return S().peek('bringBackRequests').filter(b => b.vehicle_id === vehicleId).sort((a, b) => String(b.asked_at).localeCompare(String(a.asked_at)))[0] || null;
-  }
-
-  // The line stays only for the open custody this ask belongs to, and not after Done.
-  function activeBringBack(v) {
-    const c = custodyOf(v.id);
-    if (!c) return null;
-    const b = latestBringBack(v.id);
-    if (!b || b.status === 'Done') return null;
-    if (c.from && b.asked_at && String(b.asked_at) < String(c.from)) return null;
-    return b;
-  }
-
-  function bringBackLine(b) {
-    if (!b) return '';
-    const asked = (b.asked_at || '').slice(11, 16);
-    if (b.status === 'Asked') return `Asked at ${asked}, waiting for an answer`;
-    if (b.answer === 'On my way') return `On my way (${(b.answered_at || '').slice(11, 16)})`;
-    if (b.answer === "Can't now") return `Can't now: ${b.reason || '—'}`;
-    return b.status || '';
-  }
+  const holdOf = (v) => global.RequestService.holdOf(v.id);
 
   function askBringBack(v, onDone) {
-    const held = awayFromBase(v);
-    if (!held) return;
+    const held = holdOf(v);
+    if (!held || !held.away) return;
     const { modalEl, modal } = global.UI.showModal({
       title: `Ask ${held.driver} to bring ${v.registration_number} back?`,
       bodyHtml: `<p class="small mb-2">The vehicle is at ${esc(held.place)}, away from base. The driver is asked to bring it back.</p>
@@ -97,6 +57,7 @@
             const duty = st.duty;
             const next = st.next;
             const off = ['workshop', 'not_motorable', 'blocked'].includes(st.code);
+            const hold = duty ? null : holdOf(v);
             return `<div class="col-md-6 col-xl-4"><div class="status-card status-stripe-${st.tone}">
               <div class="status-head">
                 <div class="d-flex gap-2 align-items-center">${v.photo ? `<img src="${v.photo}" alt="" class="veh-thumb">` : ''}<div><a href="#/vehicles/detail/${v.id}" class="fw-bold text-decoration-none">${esc(v.make)} ${esc(v.model)}</a><div class="small text-muted">${esc(v.registration_number)} · ${v.vehicle_class === 'Goods' ? `${(v.load_capacity_kg || 0).toLocaleString()} kg` : `${v.passenger_capacity} seats`} · ${esc(v.licence_category)}</div></div></div>
@@ -104,11 +65,11 @@
               </div>
               <div class="small">${duty ? `<a href="${dutyLink(duty)}">${esc(duty.ref)}</a> ${esc(duty.title)} · ${esc(S().getDriverName(duty.driver_id))}` : esc(st.detail || '')}</div>
               ${next && duty ? `<div class="small text-muted">Next: ${esc(next.title)} at ${V().minutesToTime(next.start)}</div>` : ''}
-              ${!duty && custodyPhrase(v) ? `<div class="small r7-custody"><i class="bi bi-person me-1" aria-hidden="true"></i><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>${esc(custodyPhrase(v))}</div>` : ''}
-              ${!duty && bringBackLine(activeBringBack(v)) ? `<div class="small r7-bring">${esc(bringBackLine(activeBringBack(v)))}</div>` : ''}
+              ${hold ? `<div class="small r7-custody"><i class="bi bi-person me-1" aria-hidden="true"></i><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>${esc(hold.phrase)}</div>` : ''}
+              ${hold && hold.ask_text ? `<div class="small r7-bring">${esc(hold.ask_text)}</div>` : ''}
               <div class="mt-auto d-flex flex-wrap gap-2">
                 ${off ? `<a href="#/vehicles/replace/${v.id}" class="btn btn-sm btn-outline-danger">Plan replacement</a>` : `<a href="#/trip-sheets/add?vehicle=${v.id}" class="btn btn-sm btn-outline-primary">Create trip</a>`}
-                ${!duty && awayFromBase(v) && (!activeBringBack(v) || activeBringBack(v).status !== 'Asked') ? `<button type="button" class="btn btn-sm btn-outline-primary ask-back" data-id="${v.id}">Ask to bring it back</button>` : ''}
+                ${hold && hold.can_ask ? `<button type="button" class="btn btn-sm btn-outline-primary ask-back" data-id="${v.id}">Ask to bring it back</button>` : ''}
                 <a href="#/fleet-board/calendar" class="btn btn-sm btn-outline-secondary">Day view</a>
               </div>
             </div></div>`;
@@ -182,25 +143,10 @@
   // ---------------- Live map ----------------
   let mapView = null;
   global.Router.register('/fleet-board/map', ({ container }) => {
-    function seenText(at) {
-      const day = (at || '').slice(0, 10);
-      const time = (at || '').slice(11, 16);
-      if (!time) return '—';
-      if (day !== S().getRefDate()) return `${time}, last known`;
-      const age = S().getNowMinutes() - V().timeToMinutes(time);
-      if (age > 5) return `${time}, last known`;
-      if (age <= 0) return `${time}, just now`;
-      if (age === 1) return `${time}, 1 min ago`;
-      return `${time}, ${age} min ago`;
-    }
-    function nextStop(jobId) {
-      const t = global.RequestService.tasksOfTrip(jobId).find(x => !x.outcome && x.status !== 'Cancelled' && !x.trip_point);
-      return t ? S().getLocationName(t.location_id) : '—';
-    }
     function render() {
       const rows = global.RequestService.livePositions().map(p => {
         const v = S().getById('vehicles', p.vehicle_id);
-        return { ...p, plate: v ? v.registration_number : '—', next: nextStop(p.job_id), seen: seenText(p.at) };
+        return { ...p, plate: v ? v.registration_number : '—', next: global.RequestService.nextStopName(p.job_id), seen: global.RequestService.seenText(p.at) };
       });
       container.innerHTML = `
         ${global.UI.pageHeader({ title: 'Fleet board', subtitle: 'Vehicles that are on a trip or a run. A break or off duty is not shown.', breadcrumbs: [{ label: 'Home', hash: '#/dashboard' }, { label: 'Fleet board' }] })}

@@ -258,9 +258,18 @@
     if (mode) db.meta.clock_mode = mode;
     saveDb(db);
   }
+  // Seconds come from the real clock, but two taps in the same demo minute must not sort backwards
+  // when the real second wraps (58 then 02). The counter is shared across tabs.
   function nowTimestamp() {
-    const ss = String(new Date().getSeconds()).padStart(2, '0');
-    return `${getRefDate()}T${getNowTime()}:${ss}`;
+    const base = `${getRefDate()}T${getNowTime()}`;
+    const KEY = 'fdms11_clock_ss';
+    let last = null;
+    try { last = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { last = null; }
+    const real = new Date().getSeconds();
+    let ss = real;
+    if (last && last.base === base && Number.isFinite(last.ss) && real <= last.ss) ss = Math.min(59, last.ss + 1);
+    try { localStorage.setItem(KEY, JSON.stringify({ base, ss })); } catch (e) { /* private mode */ }
+    return `${base}:${String(ss).padStart(2, '0')}`;
   }
 
   // A reset can restore identical JSON. Give it a separate event so every open phone still logs out.

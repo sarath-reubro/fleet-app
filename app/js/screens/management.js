@@ -42,12 +42,11 @@
       `<div class="mgmt-stat" data-mgmt-stat="${id}">${U().statTile({ label, value, icon })}${sub ? `<div class="mgmt-stat-sub t-caption">${esc(sub)}</div>` : ''}</div>`).join('')}</div>`;
     const roadRows = live.map(d => {
       const runStops = d.kind === 'run' ? stops.filter(s => s.run_id === d.id).sort((a, b) => a.sequence - b.sequence) : [];
-      const from = d.job?.start_location_id || runStops[0]?.location_id;
-      const to = d.job?.end_location_id || runStops.at(-1)?.location_id;
+      const route = d.job ? global.PMScreens.placesOf(d.job) : [runStops[0], runStops.at(-1)].filter(Boolean).map(s => S().getLocationName(s.location_id)).join(' → ');
       return `<li data-mgmt-live>
         <strong data-live-duty>${esc(d.ref)} ${esc(d.title)}</strong>
         <div class="t-caption" data-live-resources>${esc(S().getDriverName(d.driver_id))} · ${esc(S().getVehicleLabel(d.vehicle_id))}</div>
-        ${from && to ? `<div class="t-caption">${esc(S().getLocationName(from))} → ${esc(S().getLocationName(to))}</div>` : ''}
+        ${route ? `<div class="t-caption">${esc(route)}</div>` : ''}
         <div data-live-until>${U().chip(`Until ${V().minutesToTime(d.end)}`, { tone: 'info' })}</div>
       </li>`;
     });
@@ -61,6 +60,7 @@
         <section>${U().sectionTitle('On the road now')}
           ${roadRows.length ? U().card(`<ul class="mgmt-live">${roadRows.join('')}</ul>`) :
             U().card(U().emptyState({ icon: 'truck', text: 'No vehicle is on a run or trip at the moment.' }))}
+          ${F().can('view_live_map') ? `<a class="btn btn-primary btn-block mgmt-map" href="#/fleet/map" data-mgmt-map>${U().icon('map')}<span>Live map</span></a>` : ''}
           ${U().sectionTitle('Run punctuality today')}
           ${U().card(`<div class="mgmt-run-counts">${[['done', 'Done', doneRuns], ['on-time', 'On time', doneRuns - late], ['late', 'Late', late]]
             .map(([id, label, value]) => `<div><strong data-mgmt-run="${id}">${value}</strong><span>${label}</span></div>`).join('')}</div>
@@ -94,46 +94,92 @@
     return U().card(U().emptyState({ icon, text: message }));
   }
 
+  const depWord = dep => (dep ? ` · ${global.RequestService.departmentName(dep)}` : '');
+  const punctual = (title, id, f, none) => reportRow(title, (f.checked ? bar(f.pct + '%', f.pct, f.pct >= 90 ? 'success' : 'warning') : bar('—', 0)) +
+    `<dl class="report-counts" data-punctuality="${id}">${[['checked', 'Stops checked', f.checked], ['on-time', 'On time', f.onTime], ['late', 'Late', f.late]]
+      .map(([key, label, value]) => `<div><dt>${label}</dt><dd data-punctuality-count="${key}">${f.checked ? value : '—'}</dd></div>`).join('')}</dl>${f.checked ? '' : `<p class="t-caption">${esc(none)}</p>`}`);
+
   const reports = [
     { slug: 'utilisation', title: 'Vehicle utilisation', icon: 'truck-front', screen: 'M04', sub: 'Hours on the road per vehicle',
-      body(from, to) {
-        const { rows, win, days } = R().utilisation(from, to);
-        if (!rows.length) return empty('truck-front', 'No active vehicles.');
-        return `<p class="t-caption report-context">${esc(win.start)}–${esc(win.end)} working window · ${days} working ${days === 1 ? 'day' : 'days'} (Sundays excluded)</p>
+      body(from, to, dep) {
+        const { rows, win, days } = R().utilisation(from, to, dep);
+        if (!rows.length) return empty('truck-front', dep ? 'No finished trips for this department in this period.' : 'No active vehicles.');
+        return `<p class="t-caption report-context">${esc(win.start)}–${esc(win.end)} working window · ${days} working ${days === 1 ? 'day' : 'days'} (Sundays excluded). ${dep ? 'Only this department\'s trips.' : 'Outside vehicles are not counted.'}</p>
           <div class="report-grid">${rows.map(r => reportRow(r.label,
             bar(`${r.hours.toFixed(1)} h · ${r.pct === null ? '—' : r.pct.toFixed(0) + '%'}`, r.pct ?? 0, r.pct < 15 ? 'warning' : 'success'))).join('')}</div>`;
       } },
-    { slug: 'punctuality', title: 'Punctuality', icon: 'clock-history', screen: 'M05', sub: 'On-time arrivals at staff run stops',
-      body(from, to) {
-        const { tol, checked, onTime, late, pct } = R().punctuality(from, to);
-        return `<p class="t-caption report-context">Staff run stops · ${tol} min tolerance</p>
-          ${reportRow('On time', bar(pct + '%', pct, pct >= 90 ? 'success' : 'warning') +
-            `<dl class="report-counts">${[['checked', 'Stops checked', checked], ['on-time', 'On time', onTime], ['late', 'Late', late]]
-              .map(([id, label, value]) => `<div><dt>${label}</dt><dd data-punctuality-count="${id}">${value}</dd></div>`).join('')}</dl>`)}
-          ${checked ? '' : empty('clock-history', 'No stops reached in this period.')}`;
+    { slug: 'punctuality', title: 'Punctuality', icon: 'clock-history', screen: 'M05', sub: 'On-time arrivals at run and trip stops',
+      body(from, to, dep) {
+        const { tol, runs, trips } = R().punctuality(from, to, dep);
+        return `<p class="t-caption report-context">On time means within ${tol} minutes. The GPS arrival counts when there is one, else the driver's tap.</p>
+          <div class="report-grid">${punctual('Trip stops', 'trips', trips, 'No trip stops reached in this period.')}
+          ${dep ? '' : punctual('Staff run stops', 'runs', runs, 'No run stops reached in this period.')}</div>
+          ${dep ? '<p class="t-caption report-context">Staff runs belong to no department.</p>' : ''}`;
       } },
-    { slug: 'driver-activity', title: 'Driver hours', icon: 'person-badge', screen: 'M06', sub: 'Driving, production and overtime',
-      body(from, to) {
-        const rows = R().driverHours(from, to);
+    { slug: 'driver-activity', title: 'Driver hours', icon: 'person-badge', screen: 'M06', sub: 'Driving, production, overtime and breaks',
+      body(from, to, dep) {
+        const rows = R().driverHours(from, to, dep);
         const max = Math.max(1, ...rows.flatMap(r => [r.driving, r.production || 0, r.overtime || 0]));
-        return rows.length ? `<div class="report-grid">${rows.map(r => reportRow(r.label,
-          [['Driving', r.driving, 'info'], ['Production', r.production, 'success'], ['Overtime', r.overtime, 'warning']]
-            .map(([label, mins, tone]) => `<div class="report-metric"><span>${label}</span>${bar(mins === null ? '—' : V().formatHours(mins), (mins || 0) / max * 100, tone)}</div>`).join(''), r.type)).join('')}</div>`
-          : empty('person-badge', 'No drivers are listed.');
+        const metrics = dep ? [['Driving', 'driving', 'info']] : [['Driving', 'driving', 'info'], ['Production', 'production', 'success'], ['Overtime', 'overtime', 'warning']];
+        return rows.length ? `<p class="t-caption report-context">${dep ? 'Hours driven on this department\'s trips. Production, overtime and breaks cannot be split by department.' : 'Breaks count as neither driving nor production.'}</p>
+          <div class="report-grid">${rows.map(r => reportRow(r.label,
+          metrics.map(([label, key, tone]) => `<div class="report-metric"><span>${label}</span>${bar(r[key] === null ? '—' : V().formatHours(r[key]), (r[key] || 0) / max * 100, tone)}</div>`).join('')
+            + (r.breaks ? `<div data-report-breaks>${U().iconLine('cup-hot', `Breaks ${V().formatHours(r.breaks)}`, 'muted')}</div>` : ''), r.type)).join('')}</div>`
+          : empty('person-badge', dep ? 'Nobody drove for this department in this period.' : 'No drivers are listed.');
       } },
     { slug: 'trip-types', title: 'Trips by category', icon: 'bar-chart', screen: 'M07', sub: 'Staff runs and other trips by category',
-      body(from, to) {
-        const rows = R().categories(from, to);
+      body(from, to, dep) {
+        const rows = R().categories(from, to, dep);
         const max = Math.max(1, ...rows.map(r => r.count));
-        return rows.length ? `<div class="report-grid">${rows.map(r => reportRow(r.label, bar(r.count, r.count / max * 100))).join('')}</div>`
-          : empty('bar-chart', 'No runs or trips in this period.');
+        const total = rows.reduce((sum, r) => sum + r.count, 0);
+        return rows.length ? `<p class="t-caption report-context">${total} ${dep ? '' : 'runs and '}trip${total === 1 ? '' : 's'} in this period. Cancelled ones are left out.</p>
+          <div class="report-grid">${rows.map(r => reportRow(r.label, bar(r.count, r.count / max * 100))).join('')}</div>`
+          : empty('bar-chart', dep ? 'No trips for this department in this period.' : 'No runs or trips in this period.');
       } }
   ];
 
+  // The dates and the department stay the same from one report to the next, and when going back. A link may set them.
+  let kept = null;
+  function choice(ctx) {
+    const ref = S().getRefDate();
+    const q = ctx.query;
+    if (!kept || kept.user !== ctx.user.id || kept.ref !== ref) kept = { user: ctx.user.id, ref, from: V().addDaysToDate(ref, -6), to: ref, dep: '' };
+    if (q.get('from')) kept.from = q.get('from');
+    if (q.get('to')) kept.to = q.get('to');
+    if (q.has('dep')) kept.dep = q.get('dep');
+    if (!global.RequestService.departments({ includeInactive: true }).some(d => d.id === kept.dep)) kept.dep = '';
+    return kept;
+  }
+  function filters(c) {
+    const deps = global.RequestService.departments({ includeInactive: true }).map(d => ({ value: d.id, label: d.name }));
+    return `<form class="report-period" data-report-period>
+        ${U().dateField({ label: 'From', name: 'from', value: c.from, required: true })}
+        ${U().dateField({ label: 'To', name: 'to', value: c.to, required: true })}
+        <div class="report-dep">${U().select({ label: 'Department', name: 'dep', options: [{ value: '', label: 'All departments' }, ...deps], value: c.dep })}</div>
+        ${U().btnSecondary('Show', { type: 'submit' })}
+        <p class="t-caption" data-report-dates>${esc(U().fullDate(c.from))} – ${esc(U().fullDate(c.to))}${esc(depWord(c.dep))}</p>
+      </form>`;
+  }
+  function wireFilters(root, path) {
+    const form = root.querySelector('[data-report-period]');
+    const show = () => {
+      const { from, to, dep } = form.elements;
+      if (!from.value || !to.value) return;
+      Object.assign(kept, { from: from.value, to: to.value, dep: dep.value });
+      if (location.hash === path) A().rerender(); else A().go(path, { replace: true });
+    };
+    form.addEventListener('submit', e => { e.preventDefault(); show(); });
+    form.elements.dep.addEventListener('change', show);
+  }
+
   A().route('/reports', {
     ...MGT, perm: ['view_reports'], title: 'Reports', screen: 'M03', tab: 'reports', header: 'tab',
-    render: () => `<div class="screen-pad"><div class="report-grid">${reports.map(r =>
-      U().card(U().listRow({ title: r.title, sub: r.sub, icon: r.icon, href: '#/reports/' + r.slug }), { flush: true })).join('')}</div></div>`
+    render: ctx => {
+      const c = choice(ctx);
+      return `<div class="screen-pad">${filters(c)}<div class="report-grid">${reports.map(r =>
+        U().card(U().listRow({ title: r.title, sub: r.sub, icon: r.icon, href: '#/reports/' + r.slug }), { flush: true })).join('')}</div></div>`;
+    },
+    mount: root => wireFilters(root, '#/reports')
   });
 
   reports.forEach(report => {
@@ -141,24 +187,13 @@
     A().route(path.slice(1), {
       ...MGT, perm: ['view_reports'], title: report.title, screen: report.screen, parent: '#/reports',
       render: ctx => {
-        const ref = S().getRefDate();
-        const from = ctx.query.get('from') || V().addDaysToDate(ref, -6);
-        const to = ctx.query.get('to') || ref;
+        const c = choice(ctx);
         return `<div class="screen-pad">
-          <form class="report-period" data-report-period>
-            ${U().dateField({ label: 'From', name: 'from', value: from, required: true })}
-            ${U().dateField({ label: 'To', name: 'to', value: to, required: true })}
-            ${U().btnSecondary('Apply', { type: 'submit' })}
-            <p class="t-caption" data-report-dates>${esc(U().fullDate(from))} – ${esc(U().fullDate(to))}</p>
-          </form>
-          ${from > to ? empty('calendar-event', 'Choose an end date on or after the start date.') : report.body(from, to)}
+          ${filters(c)}
+          ${c.from > c.to ? empty('calendar-event', 'Choose an end date on or after the start date.') : report.body(c.from, c.to, c.dep)}
         </div>`;
       },
-      mount: root => root.querySelector('[data-report-period]').addEventListener('submit', e => {
-        e.preventDefault();
-        const { from, to } = e.target.elements;
-        if (from.value && to.value) A().go(path + '?' + new URLSearchParams({ from: from.value, to: to.value }));
-      })
+      mount: root => wireFilters(root, path)
     });
   });
 })(window);

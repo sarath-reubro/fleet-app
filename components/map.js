@@ -97,7 +97,7 @@
             autoPan: true
           });
           if (p.popupHtml) m.bindPopup(p.popupHtml);
-          if (p.tag) m.bindTooltip(global.UI.esc(p.tag), { permanent: true, direction: 'top', offset: [0, -8], className: 'r7-map-tag' });
+          if (p.tag) m.bindTooltip(global.UI.esc(p.tag), { permanent: true, direction: p.tagDir || 'top', offset: p.tagDir === 'bottom' ? [0, 8] : [0, -8], className: 'r7-map-tag' });
           if (p.draggable && typeof p.onDrag === 'function') {
             m.on('dragend', () => {
               const ll = m.getLatLng();

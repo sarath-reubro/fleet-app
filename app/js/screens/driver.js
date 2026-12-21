@@ -16,13 +16,16 @@
 
   // ------------------------------------------------------------------ Small pieces
   const STATUS_TONE = { driving: 'info', due: 'info', late: 'danger', free: 'success', production: 'neutral', on_call: 'warning', off_duty: 'neutral', leave: 'warning', weekly_off: 'neutral', unavailable: 'danger' };
-  const NEXT_ICON = { start: 'play-fill', reach: 'geo-alt-fill', task: 'check2-circle', phase: 'hourglass-split', finish: 'flag-fill', wait: 'clock' };
+  const NEXT_ICON = { start: 'play-fill', reach: 'geo-alt-fill', arrive: 'geo-alt-fill', task: 'check2-circle', phase: 'hourglass-split', finish: 'flag-fill', wait: 'clock' };
 
   // Offline (S04): taps saved on the phone and not sent yet.
   const waitChip = (kind, id) => (global.AppOffline && global.AppOffline.pendingFor(kind, id).length ? global.AppOffline.chip() : '');
 
+  // What changed on an open trip or run: a delay, a stop on hold, a stop that moved.
   function delayChip(d) {
-    return d.delay && ['Assigned', 'On Trip'].includes(d.status) ? U().chip(`Delayed ~${d.delay.estimated_minutes} min`, { tone: 'warning' }) : '';
+    if (!['Assigned', 'On Trip'].includes(d.status)) return '';
+    if (d.delay) return U().chip(`Delayed ~${d.delay.estimated_minutes} min`, { tone: 'warning' });
+    return d.held ? U().chip('On hold') : (d.moved ? U().chip('Changed', { tone: 'info' }) : '');
   }
 
   // Time first (drivers think in times), a type icon, the title, and one chip under the route (the title keeps the full width).
@@ -138,37 +141,8 @@
       SC().showErrors(form, res);
       if (!res.ok) return;
       s.close(true);
-      finish(res, isRun ? `Delay sent. ${res.told} passenger${res.told === 1 ? '' : 's'} told.` : `Delay sent. New end time ${res.revisedEnd}.`);
+      finish(res, isRun ? `Delay sent to the office.${res.told ? ` ${res.told} passenger${res.told === 1 ? '' : 's'} told in the app.` : ''}` : `Delay sent. New end time ${res.revisedEnd}.`);
     });
-  }
-
-  // ------------------------------------------------------------------ D06 Proof of delivery (sheet)
-  // A photo of the signed delivery note and/or "Received by" (at least one: bible Q6).
-  function openPod({ intro, confirmLabel, onSave }) {
-    const body = `<form novalidate data-pod-form>
-      <div data-form-alert></div>
-      ${intro ? `<p class="sh-msg">${intro}</p>` : ''}
-      ${U().photoField({ label: 'Photo of the delivery note', name: 'photo', text: 'Take a photo', sub: 'Opens the camera on your phone' })}
-      ${U().field({ label: 'Received by', name: 'receivedBy', placeholder: 'Name of the person who took the goods', autocomplete: 'off' })}
-      <p class="t-caption" style="margin:0">Add the photo, the name, or both.</p>
-    </form>`;
-    const s = U().sheet({ title: 'Proof of delivery', body, actions: `${U().btnPrimary(confirmLabel, { icon: 'check2-circle', attrs: { 'data-pod-ok': true } })}${U().btnText('Not now', { block: true, attrs: { 'data-pod-cancel': true } })}` });
-    const form = s.el.querySelector('[data-pod-form]');
-    clearOnEdit(form);
-    // "Add a photo or a name" is about both fields: it goes as soon as either is filled.
-    const clearAlert = () => { const a = form.querySelector('[data-form-alert]'); if (a) a.innerHTML = ''; };
-    form.addEventListener('change', clearAlert);
-    form.addEventListener('input', clearAlert);
-    s.el.querySelector('[data-pod-cancel]').addEventListener('click', () => s.close());
-    s.el.querySelector('[data-pod-ok]').addEventListener('click', () => {
-      const v = U().formValues(form);
-      const res = onSave({ photo: v.photo, receivedBy: v.receivedBy });
-      SC().showErrors(form, res, { photo: 'photo' });
-      if (!res.ok) return;
-      s.close(true);
-      if (res.message) finish(res, res.message);
-    });
-    return s;
   }
 
   // ------------------------------------------------------------------ D07 Flag a problem (sheet)
@@ -207,6 +181,7 @@
     if (!nx || nx.disabled) return;
     if (nx.key === 'start') {
       const first = nx.stop;
+      if (startAfterBreak(v.run.vehicle_id, 'End the break and start', () => runAction(runId), () => F().startRun(runId), 'run', runId)) return;
       // The first Start of the day on a vehicle asks for the odometer first (S04 D11); that sheet is the confirm.
       if (startWithOdometer('run', runId, earlyText(v.run.planned_start), 'Save and start run', () => F().startRun(runId))) return;
       const ok = await U().confirmSheet({
@@ -220,7 +195,7 @@
     }
     if (nx.key === 'reach') {
       const st = nx.stop;
-      const who = [st.on.length ? `${st.on.length} getting on` : '', st.off.length ? `${st.off.length} getting off` : ''].filter(Boolean).join(', ');
+      const who = [st.on.length ? `${st.on.length} getting on` : '', st.off.length ? `${st.off.length} getting off` : '', st.expected ? `${st.expected} expected` : ''].filter(Boolean).join(', ');
       const ok = await U().confirmSheet({
         title: `Reached ${st.name}?`, icon: 'geo-alt-fill', confirmLabel: nx.last ? 'Yes, run done' : 'Yes, reached',
         message: `${who ? who + '. ' : ''}Planned ${st.planned_time}.${nx.last ? ' This is the last stop: the run is completed.' : ''}`
@@ -231,18 +206,19 @@
     }
   }
 
-  async function tripAction(jobId, pointId) {
+  async function tripAction(jobId, pointId, step) {
     const v = F().tripView(jobId);
     if (!v) return;
     let nx = v.next;
     if (pointId) {
       const p = v.points.find(x => x.id === pointId);
       if (!p || p.done) return;
-      nx = p.kind === 'pickup' ? { key: 'reach', point: p } : { key: 'task', point: p, needsPod: v.isGoods && F().isDeliveryTask(p) };
+      nx = p.kind === 'pickup' ? { key: 'reach', point: p } : { key: step || 'task', point: p, needsPod: v.isGoods && F().isDeliveryTask(p) };
     }
     if (!nx || nx.disabled) return;
     const tno = v.job.trip_number;
     if (nx.key === 'start') {
+      if (startAfterBreak(v.job.vehicle_id, 'End the break and start', () => tripAction(jobId), () => F().startTrip(jobId), 'trip', jobId)) return;
       if (startWithOdometer('trip', jobId, earlyText((v.job.planned_start || '').slice(11, 16)), 'Save and start trip', () => F().startTrip(jobId))) return;
       const ok = await U().confirmSheet({
         title: `Start ${tno}?`, icon: 'play-fill', confirmLabel: 'Start trip',
@@ -253,29 +229,15 @@
       finish(res, res.ok ? `Started at ${res.time}` : '');
       return;
     }
-    if (nx.key === 'reach') {
+    if (['reach', 'arrive'].includes(nx.key)) {
       const p = nx.point;
       const ok = await U().confirmSheet({ title: `Reached ${p.name}?`, icon: 'geo-alt-fill', confirmLabel: 'Yes, reached', message: `${p.label}. Planned ${p.planned_time || '—'}.` });
       if (!ok) return;
-      const res = F().reachPoint(p.id);
+      const res = nx.key === 'arrive' ? F().reachTask(p.id, {}) : F().reachPoint(p.id);
       finish(res, res.ok ? `Reached ${res.name || p.name} at ${res.time || S().getNowTime()}` : '');
       return;
     }
-    if (nx.key === 'task') {
-      const p = nx.point;
-      if (nx.needsPod) {
-        openPod({
-          intro: `<b>${esc(p.label)}</b> at ${esc(p.name)}.`, confirmLabel: 'Save and Job Done',
-          onSave: (pod) => { const r = F().completeTask(p.id, { pod }); return r.ok ? { ...r, message: `Job Done: ${p.label}` } : r; }
-        });
-        return;
-      }
-      const ok = await U().confirmSheet({ title: 'Job Done?', icon: 'check2-circle', confirmLabel: 'Yes, Job Done', message: `${p.label} at ${p.name}.` });
-      if (!ok) return;
-      const res = F().completeTask(p.id);
-      finish(res, res.ok ? `Job Done: ${p.label}` : '');
-      return;
-    }
+    if (nx.key === 'task') { openResult(v, nx.point, nx.needsPod); return; }
     if (nx.key === 'phase') {
       const waiting = nx.phase === 'Waiting';
       const ok = await U().confirmSheet({
@@ -290,6 +252,19 @@
     if (nx.key === 'finish') finishFlow(v);
   }
 
+  // Start during a break: ending the break and starting is one step. The odometer still comes first when it is due.
+  function startAfterBreak(vehicleId, label, again, start, kind, id) {
+    const me = F().myDriver();
+    if (!me || !global.RequestService.currentBreak(me.id)) return false;
+    const reading = F().startReadingFor(kind, id);
+    global.Breaks.endBreak({ label: reading ? 'End the break' : label, vehicleId, run: () => {
+      if (reading) { global.App.rerender(); setTimeout(() => once(() => again()), 300); return; }
+      const res = start();
+      finish(res, res.ok ? `Started at ${res.time}` : '');
+    } });
+    return true;
+  }
+
   // Start of day on a vehicle without a reading from this driver today: the odometer sheet, then Start.
   function startWithOdometer(kind, id, early, label, start) {
     const need = F().startReadingFor(kind, id);
@@ -302,24 +277,79 @@
     return true;
   }
 
+  // Job Done: how it went (spec 4.3), with the proof of delivery in the same sheet where the goods are handed over.
+  function podFields(intro) {
+    return `<div data-pod>${intro ? `<h3 class="card-title">${intro}</h3>` : ''}${U().photoField({ label: 'Photo of the delivery note', name: 'pod_photo', text: 'Take a photo', sub: 'Opens the camera on your phone' })}
+      ${U().field({ label: 'Received by', name: 'received_by', placeholder: 'Name of the person who took the goods', autocomplete: 'off', hint: 'Add the photo, the name, or both.' })}</div>`;
+  }
+  const podOf = (x) => (x.pod_photo || (x.received_by || '').trim() ? { photo: x.pod_photo, receivedBy: x.received_by } : null);
+  const POD_FIELDS = { pod: 'received_by', photo: 'pod_photo', receivedBy: 'received_by' };
+
+  function openResult(v, p, needsPod) {
+    const s = U().sheet({
+      title: 'Job Done',
+      body: `<form novalidate data-result-form><div data-form-alert></div>
+        <p class="sh-msg"><b>${esc(p.name)}</b><br>${esc(p.label)}</p>${U().outcomePicker()}
+        ${needsPod ? podFields() : U().photoField({ label: 'Photo (optional)', name: 'photo', text: 'Take a photo', sub: 'Opens the camera on your phone' })}</form>`,
+      actions: `${U().btnPrimary('Save', { icon: 'check2-circle', attrs: { 'data-result-ok': true } })}${U().btnText('Not now', { block: true, attrs: { 'data-result-cancel': true } })}`
+    });
+    const form = s.el.querySelector('[data-result-form]');
+    form.addEventListener('change', () => { const pod = form.querySelector('[data-pod]'); if (pod) pod.hidden = U().formValues(form).outcome === 'not_done'; });
+    s.el.querySelector('[data-result-cancel]').addEventListener('click', () => s.close());
+    s.el.querySelector('[data-result-ok]').addEventListener('click', () => {
+      const x = U().formValues(form);
+      const pod = needsPod && x.outcome !== 'not_done' ? podOf(x) : null;
+      const res = F().completeTask(p.id, { outcome: x.outcome, remark: x.outcome === 'done' ? '' : x.remark, photo: x.photo || null, ...(pod ? { pod } : {}) });
+      SC().showErrors(form, res, POD_FIELDS);
+      if (!res.ok) return;
+      s.close(true);
+      finish(res, `${{ done: 'Job Done', partly_done: 'Partly done', not_done: 'Not done' }[x.outcome]}: ${p.name}`);
+    });
+  }
+
+  // Finish: a plain question when every stop has its result; else a sheet that asks for what is missing.
   async function finishFlow(v) {
+    const no = v.job.trip_number;
     const left = v.points.filter(p => !p.done);
-    const leftText = left.length ? `${left.length} stop${left.length === 1 ? ' is' : 's are'} not marked: ${left.map(p => p.label).join(', ')}. The office sees ${left.length === 1 ? 'it' : 'them'} as not done. ` : '';
-    const tellText = v.requester ? `${v.requester.name} is told. ` : '';
-    if (v.isGoods && !v.job.pod) {
-      openPod({
-        intro: `${esc(leftText)}Then ${esc(v.job.trip_number)} is completed.`, confirmLabel: 'Save and finish trip',
-        onSave: (pod) => { const r = F().finishTrip(v.job.id, { pod }); return r.ok ? { ...r, message: `${v.job.trip_number} completed at ${r.time}` } : r; }
-      });
+    const open = left.filter(p => p.kind === 'task' && !p.on_hold);
+    const held = left.filter(p => p.on_hold);
+    const untapped = left.filter(p => p.kind !== 'task');
+    const needsPod = F().finishNeedsPod(v.job, Object.fromEntries(open.map(p => [p.id, '-'])));
+    const notes = [
+      untapped.length ? `${untapped.length} stop${untapped.length === 1 ? ' is' : 's are'} not marked: ${untapped.map(p => p.label).join(', ')}. The office sees ${untapped.length === 1 ? 'it' : 'them'} as not done.` : '',
+      held.length ? `${held.map(p => p.name).join(', ')} is on hold and goes back to the office.` : '',
+      v.requesters.length ? `${v.requesters.map(r => r.name).filter((n, i, a) => a.indexOf(n) === i).join(' and ')} ${v.requesters.length === 1 ? 'is' : 'are'} told.` : ''].filter(Boolean).join(' ');
+    if (!open.length && !needsPod && !v.endTask) {
+      const ok = await U().confirmSheet({ title: `Finish ${no}?`, icon: 'flag-fill', confirmLabel: 'Finish trip', message: `${notes ? notes + ' ' : ''}The trip is marked completed at ${S().getNowTime()}.` });
+      if (!ok) return;
+      const res = F().finishTrip(v.job.id);
+      finish(res, res.ok ? `${no} completed at ${res.time}` : '');
       return;
     }
-    const ok = await U().confirmSheet({
-      title: `Finish ${v.job.trip_number}?`, icon: 'flag-fill', confirmLabel: 'Finish trip',
-      message: `${leftText}${tellText}The trip is marked completed at ${S().getNowTime()}.`
+    const s = U().sheet({
+      title: `Finish ${no}?`,
+      body: `<form novalidate data-finish-form><div data-form-alert></div>
+        ${open.length ? `<p class="sh-msg"><b>${open.length} stop${open.length === 1 ? ' has' : 's have'} no result.</b> Go back and tap Job Done, or say why ${open.length === 1 ? 'it was' : 'they were'} not done.</p>
+          ${open.map(p => `<div class="open-stop"><b>${esc(p.name)}</b>${U().textarea({ label: 'Why was it not done?', name: `why_${p.id}`, required: true, max: 300, rows: 2 })}</div>`).join('')}` : ''}
+        ${v.endTask ? `<h3 class="card-title">${esc(v.dest.name)}</h3>${U().outcomePicker()}` : ''}
+        ${needsPod ? podFields('Proof of delivery') : ''}
+        ${notes ? `<p class="t-caption">${esc(notes)}</p>` : ''}</form>`,
+      actions: `${U().btnPrimary('Finish trip', { icon: 'flag-fill', attrs: { 'data-finish-ok': true } })}${U().btnText('Go back', { block: true, attrs: { 'data-finish-cancel': true } })}`
     });
-    if (!ok) return;
-    const res = F().finishTrip(v.job.id);
-    finish(res, res.ok ? `${v.job.trip_number} completed at ${res.time}` : '');
+    const form = s.el.querySelector('[data-finish-form]');
+    form.addEventListener('change', () => { const pod = form.querySelector('[data-pod]'); if (pod && v.endTask) pod.hidden = U().formValues(form).outcome === 'not_done'; });
+    s.el.querySelector('[data-finish-cancel]').addEventListener('click', () => s.close());
+    s.el.querySelector('[data-finish-ok]').addEventListener('click', () => {
+      const x = U().formValues(form);
+      const missing = open.find(p => (x[`why_${p.id}`] || '').trim().length < 3);
+      if (missing) { SC().showErrors(form, { ok: false, field: `why_${missing.id}`, error: 'Say why, in a few words.' }); return; }
+      const pod = needsPod && x.outcome !== 'not_done' ? podOf(x) : null;
+      const res = F().finishTrip(v.job.id, { ...(pod ? { pod } : {}), results: Object.fromEntries(open.map(p => [p.id, x[`why_${p.id}`]])), ...(v.endTask ? { outcome: x.outcome, remark: x.outcome === 'done' ? '' : x.remark } : {}) });
+      SC().showErrors(form, res, POD_FIELDS);
+      if (!res.ok) return;
+      s.close(true);
+      finish(res, `${no} completed at ${res.time}`);
+    });
   }
 
   // ------------------------------------------------------------------ D01 Today
@@ -331,7 +361,7 @@
     else if (t.beforeWindow) line = `Off duty until ${t.window.start}`;
     else { line = 'Off duty'; sub = `Duty hours ${t.window.start}–${t.window.end}`; }
     const st = t.status;
-    const stText = `${st.label}${st.until && !['off_duty'].includes(st.code) ? ' until ' + st.until : ''}`;
+    const stText = st.code === 'break' ? `On break since ${st.since}` : `${st.label}${st.until && !['off_duty'].includes(st.code) ? ' until ' + st.until : ''}`;
     const shift = t.onCall ? (S().peekSettings().oncall_shifts || {})[t.onCall.shift] : null;
     return `<div class="card duty-card" data-duty-card>
       <div class="dc-row">
@@ -345,6 +375,9 @@
     </div>`;
   }
 
+  // A change the driver asked for on the trip that runs now: waiting, approved or not.
+  function changeOn(jobId) { const v = F().tripView(jobId); return v ? global.Breaks.changeNotes(v) : ''; }
+
   function nowCard(d) {
     const label = d.status === 'On Trip' ? 'On the road now' : (d.start <= S().getNowMinutes() ? 'Due now' : 'Next');
     const started = d.status === 'On Trip';
@@ -354,7 +387,7 @@
     const phase = d.phase ? `<div class="nc-next">${U().icon(d.phase === 'Waiting' ? 'hourglass-split' : 'arrow-return-left')}<span>${d.phase === 'Waiting' ? 'Waiting at the destination' : 'Returning'}</span></div>` : '';
     return `${U().sectionTitle(label)}
       <a class="card now-card${d.emergency ? ' is-emergency' : ''}" href="${esc(d.href)}" data-now="${esc(d.id)}">
-        <div class="nc-top"><span class="nc-kind">${U().icon(d.icon)}<span>${esc(kind)} · ${esc(d.ref)}</span></span><span class="nc-chips">${waitChip(d.kind, d.id)}${d.emergency ? U().chip('Emergency', { tone: 'danger' }) : ''}${U().chip(d.status)}</span></div>
+        <div class="nc-top"><span class="nc-kind">${U().icon(d.icon)}<span>${esc(kind)} · ${esc(d.ref)}</span></span><span class="nc-chips">${waitChip(d.kind, d.id)}${d.emergency ? U().chip('Emergency', { tone: 'danger' }) : ''}${d.held ? U().chip('On hold') : ''}${U().chip(d.status)}</span></div>
         <div class="nc-time num">${esc(d.startText)}<span class="nc-end">${d.endText ? '–' + esc(d.endText) : ''}${d.revised ? ' (new end)' : ''}</span>${d.start < 0 ? '<span class="nc-end"> · yesterday</span>' : ''}</div>
         <div class="nc-title">${esc(d.title)}</div>
         <div class="nc-route">${esc(d.sub)}</div>
@@ -385,9 +418,10 @@
     const t = F().driverToday(ctx.user.id);
     if (!t) return `<div class="screen-pad">${U().emptyState({ icon: 'person-x', text: 'Your driver profile was not found. Ask your administrator.' })}</div>`;
     const any = t.now || t.overdue.length || t.upNext.length || t.done.length;
-    let main = dutyCard(t);
+    let main = dutyCard(t) + global.Breaks.todayCards(t);
     if (global.DriverDay) main += global.DriverDay.onCallCards(ctx);
-    if (t.now) main += nowCard(t.now);
+    if (t.now) main += nowCard(t.now) + (t.now.kind === 'trip' && t.now.status === 'On Trip' ? changeOn(t.now.id) + global.Breaks.arrivalCard(t.now.id) : '');
+    main += global.Breaks.breakButton(t);
     let html = '';
     if (t.overdue.length) html += `${U().sectionTitle('Not started yet')}${note('warning', 'exclamation-triangle-fill', 'These were planned earlier today. Start them, or flag a problem so the office knows.')}<div class="card flush">${t.overdue.map(dutyRow).join('')}</div>`;
     if (t.upNext.length) html += `${U().sectionTitle('Up next')}<div class="card flush">${t.upNext.map(dutyRow).join('')}</div>`;
@@ -415,7 +449,7 @@
     ...DRV, title: 'Today', screen: 'D01', tab: 'today', header: 'home',
     homeHeader: (ctx) => SC().homeHeaderFor(ctx),
     render: (ctx) => todayBody(ctx),
-    mount: (root, ctx) => { wireNow(ctx); if (global.DriverDay) global.DriverDay.wireOnCall(root); }
+    mount: (root, ctx) => { wireNow(ctx); global.Breaks.wireToday(root); global.Breaks.wireArrival(root); if (global.DriverDay) global.DriverDay.wireOnCall(root); }
   });
 
   // ------------------------------------------------------------------ D02 Trips
@@ -443,7 +477,7 @@
   // ------------------------------------------------------------------ D03 Run
   function stopItem(s, v, current) {
     const state = s.status === 'Reached' ? 'done' : (current ? 'current' : 'pending');
-    const counts = [s.pickup_count || s.on.length ? `+${s.pickup_count || s.on.length} on` : '', s.dropoff_count || s.off.length ? `−${s.dropoff_count || s.off.length} off` : ''].filter(Boolean).join(' · ');
+    const counts = [s.pickup_count || s.on.length ? `+${s.pickup_count || s.on.length} on` : '', s.dropoff_count || s.off.length ? `−${s.dropoff_count || s.off.length} off` : '', s.expected ? `${s.expected} expected` : ''].filter(Boolean).join(' · ');
     const late = s.actual_time && tmin(s.actual_time) - tmin(s.planned_time) > 5;
     const people = s.on.length || s.off.length ? `<details class="sp-people"><summary>${U().icon('people')}<span>${[s.on.length ? `${s.on.length} getting on` : '', s.off.length ? `${s.off.length} getting off` : ''].filter(Boolean).join(', ')}</span>${U().icon('chevron-down', 'later-chev')}</summary>
         ${s.on.length ? `<div class="sp-group">Getting on</div>${personList(s.on)}` : ''}${s.off.length ? `<div class="sp-group">Getting off</div>${personList(s.off)}` : ''}
@@ -483,13 +517,14 @@
         <div class="ds-top"><span class="nc-kind">${U().icon('bus-front')}<span>Staff run · ${esc(run.run_number)}</span></span><span class="nc-chips">${waitChip('run', run.id)}${delayToday && open ? U().chip(`Delayed ~${delayToday.estimated_minutes} min`, { tone: 'warning' }) : ''}${U().chip(run.status === 'Unassigned' ? 'Needs driver' : run.status)}</span></div>
         <div class="ds-title">${esc(run.name)}</div>
         <div class="ds-when num">${esc(U().dayLabel(run.date))} · ${esc(run.planned_start)}–${esc(run.planned_end)}${actual ? ` · ${esc(actual)}` : ''}</div>
-        <div class="ds-facts"><span>${U().icon('people-fill')}${v.passengers} passenger${v.passengers === 1 ? '' : 's'}</span><span>${U().icon('geo-alt')}${v.stops.length} stops</span>${run.status === 'On Trip' ? `<span>${U().icon('check2-circle')}${v.reached} reached</span>` : ''}</div>
+        <div class="ds-facts"><span>${U().icon('people-fill')}${v.expected ? `${v.expected} expected` : `${v.passengers} passenger${v.passengers === 1 ? '' : 's'}`}</span><span>${U().icon('geo-alt')}${v.stops.length} stops</span>${run.status === 'On Trip' ? `<span>${U().icon('check2-circle')}${v.reached} reached</span>` : ''}</div>
         ${vehicleLine(v.vehicle, v.vehicle ? `${v.vehicle.vehicle_type || ''}${v.vehicle.passenger_capacity ? ` · ${v.vehicle.passenger_capacity} seats` : ''}` : '')}
       </div>
-      ${notes}
+      ${run.status === 'On Trip' && mine ? shareBand('run') : ''}
+      <div class="trip-notes">${notes}</div>
       ${U().sectionTitle('Stops')}
       <div class="card"><ol class="stops">${v.stops.map(s => stopItem(s, v, nextStop && s.id === nextStop.id)).join('')}</ol></div>
-      ${open ? `<div class="sec-actions">${U().btnSecondary('Report a delay', { icon: 'clock-history', attrs: { 'data-delay': true } })}${U().btnText('Flag a problem', { danger: true, block: true, icon: 'flag', attrs: { 'data-flag': true } })}</div>` : ''}
+      ${open ? `<div class="sec-actions">${problemRow()}</div>` : ''}
     </div>${mine ? bigFor(v.next) : ''}`;
   }
 
@@ -508,36 +543,60 @@
   });
 
   // ------------------------------------------------------------------ D04 Trip
-  function pointItem(p, v, isCurrent) {
-    const canTap = v.job.status === 'On Trip' && !p.done && v.job.driver_id === (global.FieldService.myDriver() || {}).id;
-    const when = p.kind === 'task' ? (p.completed_at ? `Job Done ${p.completed_at}` : '') : (p.reached_at ? `Reached ${p.reached_at}` : '');
-    return `<li class="stop ${p.done ? 'done' : (isCurrent ? 'current' : 'pending')}" data-point-row="${esc(p.id)}">
+  const problemRow = () => `<div class="half-row">${U().btnSecondary('Report a delay', { attrs: { 'data-delay': true } })}${U().btnDangerOutline('Flag a problem', { attrs: { 'data-flag': true } })}</div>`;
+
+  // While a trip or a staff run is on the road, the office sees where the phone is (spec 9).
+  function shareBand(kind) {
+    const me = F().myDriver();
+    const sh = me ? global.RequestService.sharingFor(me.id) : { sharing: false };
+    return sh.sharing ? `<div class="share-band" data-sharing>${U().icon('broadcast')}<span><b>${esc(sh.text)}</b><span>It stops when you finish the ${kind}.</span></span></div>` : '';
+  }
+
+  function pointItem(p, v, isCurrent, big) {
+    const canTap = v.job.status === 'On Trip' && !p.done && !p.on_hold && v.job.driver_id === (global.FieldService.myDriver() || {}).id;
+    const task = p.kind === 'task';
+    const wait = global.AppOffline && global.AppOffline.pendingPoint(p.id) ? `<div class="sp-wait">${global.AppOffline.chip()}</div>` : '';
+    const times = [p.reached_at ? `Reached ${p.reached_at}` : (p.gps_arrived_at ? `GPS arrival ${p.gps_arrived_at}` : ''), task && p.completed_at && !p.cancelled ? `${p.outcome_label && p.outcome !== 'done' ? p.outcome_label : 'Job Done'} ${p.completed_at}` : ''].filter(Boolean).join(' · ');
+    const meta = task ? [p.activity_label, p.department, p.request_id].filter(Boolean).join(' · ') : 'Pick-up';
+    const state = p.cancelled ? `<div class="stop-note danger">${U().icon('x-circle')}<span>${p.department ? `Cancelled by ${esc(p.department)}` : 'Cancelled'}. Skip it.</span></div>`
+      : p.on_hold ? `<div class="stop-note">${U().icon('hourglass-split')}<span>${p.department ? esc(p.department) : 'The office'} is changing this. Wait for the office.</span></div>`
+        : p.outcome && p.outcome !== 'done' ? `<div class="stop-note done">${U().icon('info-circle')}<span>${esc(p.outcome_remark)}</span></div>` : '';
+    // The big button does the first open step; the stop's own buttons do the rest, in any order.
+    const step = (key, label, ic) => (big && big.key === key && big.point && big.point.id === p.id ? '' : U().btnSecondary(label, { icon: ic, attrs: { 'data-point': p.id, 'data-step': key } }));
+    // One step per stop: Reached first, then Job Done.
+    const acts = !canTap ? '' : (!task ? step('reach', 'Reached', 'geo-alt') : (p.reached_at || p.gps_arrived_at ? step('task', 'Job Done', 'check2-circle') : step('arrive', 'Reached', 'geo-alt')));
+    const tags = [task && p.fixed && !p.done ? '<span class="tag blue">Fixed time</span>' : '', p.moved_from ? `<span class="tag">Moved from ${esc(p.moved_from)}</span>` : ''].join('');
+    const call = task && !p.done && !p.on_hold && (p.contact_name || p.contact_phone) ? U().contactRow({ name: p.contact_name || 'Contact', phone: p.contact_phone, telHref: SC().telHref }) : '';
+    return `<li class="stop ${p.done ? 'done' : (isCurrent ? 'current' : 'pending')}${p.cancelled ? ' cancelled' : ''}" data-point-row="${esc(p.id)}">
       <div class="sp-rail"><span class="sp-dot"></span></div>
-      <div class="sp-body">
-        <div class="sp-head"><span class="sp-name">${esc(p.label)}</span><span class="sp-time num">${esc(p.planned_time || '')}</span></div>
-        <div class="sp-meta">${esc(p.kind === 'task' ? 'Job' : 'Pick-up')} · ${esc(p.name)}${when ? ` · <span class="sp-actual">${esc(when)}</span>` : ''}</div>
-        ${global.AppOffline && global.AppOffline.pendingPoint(p.id) ? `<div class="sp-wait">${global.AppOffline.chip()}</div>` : ''}
-        ${mapsLink(p.maps)}
-        ${canTap ? `<div class="sp-act">${U().btnSecondary(p.kind === 'task' ? 'Job Done' : 'Reached', { block: false, icon: p.kind === 'task' ? 'check2-circle' : 'geo-alt', attrs: { 'data-point': p.id } })}</div>` : ''}
+      <div class="sp-body${isCurrent ? ' stop-now' : ''}">
+        ${isCurrent ? '<div class="sp-kicker">Current stop</div>' : ''}
+        <div class="sp-head"><span class="sp-name">${esc(p.name)}</span><span class="sp-time num">${esc(p.planned_time || '')}</span></div>
+        <div class="sp-meta">${esc(meta)}${times ? ` · <span class="sp-actual">${esc(times)}</span>` : ''}</div>
+        ${tags ? `<div class="stop-tags">${tags}</div>` : ''}
+        ${p.cancelled ? '' : `<div class="stop-do">${esc(p.label)}</div>`}
+        ${state}${wait}${call}
+        ${p.cancelled || p.done ? '' : `<div class="stop-acts">${mapsLink(p.maps)}${acts}</div>`}
       </div>
     </li>`;
   }
 
   function routeCard(v) {
     const j = v.job;
-    const current = j.status === 'On Trip' ? v.points.find(p => !p.done) : null;
+    const current = j.status === 'On Trip' ? v.points.find(p => !p.done && !p.on_hold) : null;
     const startState = j.actual_start ? 'done' : 'pending';
     const destState = j.status === 'Completed' ? 'done' : (j.status === 'On Trip' && !current ? 'current' : 'pending');
     const destWhat = j.destination_action === 'Return to Base' ? `Drop, then return to ${v.returnTo}` : j.destination_action === 'Wait at Destination' ? 'Wait at the destination' : 'Trip ends here';
+    const tasks = v.points.filter(p => p.kind === 'task' && !p.cancelled);
     return `<div class="card"><ol class="stops">
       <li class="stop ${startState}"><div class="sp-rail"><span class="sp-dot"></span></div><div class="sp-body">
         <div class="sp-head"><span class="sp-name">${esc(v.start.name)}</span><span class="sp-time num">${esc((j.planned_start || '').slice(11, 16))}</span></div>
-        <div class="sp-meta">Start${j.actual_start ? ` · <span class="sp-actual">Started ${esc(j.actual_start.slice(11, 16))}</span>` : ''}</div>${mapsLink(v.start.maps)}</div></li>
-      ${v.points.map(p => pointItem(p, v, current && p.id === current.id)).join('')}
+        <div class="sp-meta">Start${j.actual_start ? ` · <span class="sp-actual">Started ${esc(j.actual_start.slice(11, 16))}</span>` : ''}</div>${j.actual_start ? '' : mapsLink(v.start.maps)}</div></li>
+      ${v.points.map(p => pointItem(p, v, current && p.id === current.id, v.next)).join('')}
       <li class="stop ${destState}"><div class="sp-rail"><span class="sp-dot"></span></div><div class="sp-body">
         <div class="sp-head"><span class="sp-name">${esc(v.dest.name)}</span><span class="sp-time num">${esc(v.endTime)}</span></div>
-        <div class="sp-meta">Destination · ${esc(destWhat)}${j.driver_phase ? ` · <span class="sp-actual">${esc(j.driver_phase)} since ${esc(U().time(j.driver_phase_at))}</span>` : ''}${j.actual_end ? ` · <span class="sp-actual">Done ${esc(j.actual_end.slice(11, 16))}</span>` : ''}</div>${mapsLink(v.dest.maps)}</div></li>
-    </ol>${v.points.filter(p => p.kind === 'task').length > 1 ? '<p class="t-caption" style="margin:12px 0 0">Do the jobs in any order. Tap Job Done after each one.</p>' : ''}</div>`;
+        <div class="sp-meta">Destination · ${esc(destWhat)}${j.driver_phase ? ` · <span class="sp-actual">${esc(j.driver_phase)} since ${esc(U().time(j.driver_phase_at))}</span>` : ''}${j.actual_end ? ` · <span class="sp-actual">Done ${esc(j.actual_end.slice(11, 16))}</span>` : ''}</div>${j.actual_end ? '' : mapsLink(v.dest.maps)}</div></li>
+    </ol>${tasks.length > 1 && j.status !== 'Completed' ? '<p class="t-caption" style="margin:12px 0 0">Do the stops in any order. Tap Job Done after each one.</p>' : ''}</div>`;
   }
 
   function podCard(j) {
@@ -568,7 +627,7 @@
       if (v.isAirport && (j.flight_number || j.flight_datetime)) facts.push(['Flight', `${j.flight_number || ''}${j.flight_datetime ? ' · ' + U().time(j.flight_datetime) : ''}`.trim()]);
       if (j.contact_number) calls.push(contactRow('Contact', j.contact_number, j.contact_number, 'the contact'));
     }
-    if (v.requester) calls.push(contactRow('Requested by', v.requester.name, v.requester.phone, v.requester.name));
+    v.requesters.forEach(r => calls.push(contactRow(`Asked by · ${r.department}`, r.name, r.phone, r.name)));
     const contactCard = facts.length || calls.length ? `${U().sectionTitle(v.isGoods ? 'Contact' : 'Passengers')}<div class="card">${facts.length ? U().keyValue(facts) : ''}${calls.join('')}</div>` : '';
     const goods = v.isGoods && (j.goods_items || []).length ? `${U().sectionTitle('Goods')}<div class="card flush">${(j.goods_items || []).map(g => `<div class="goods-row"><span class="gr-name">${esc(g.material === 'Other' ? g.custom_material : g.material)}</span><span class="gr-qty num">${esc(g.quantity)} ${esc(g.unit)}${g.weight_kg ? ` · ${esc(U().kg(g.weight_kg))}` : ''}</span></div>`).join('')}
       ${j.total_weight_kg ? `<div class="goods-row total"><span class="gr-name">Total</span><span class="gr-qty num">${esc(U().kg(j.total_weight_kg))}</span></div>` : ''}</div>` : '';
@@ -578,21 +637,23 @@
       <div class="card ds-card">
         <div class="ds-top"><span class="nc-kind">${U().icon(v.icon)}<span>Trip · ${esc(j.trip_number)}</span></span><span class="nc-chips">${waitChip('trip', j.id)}${phaseChip}${U().chip(j.status)}</span></div>
         <div class="ds-title">${esc(v.cat ? v.cat.name : 'Trip')}</div>
+        ${v.requesters.length ? `<div class="ds-route">${esc([...new Set(v.requesters.map(r => r.department))].join(' and '))}</div>` : ''}
         <div class="ds-when num">${esc(U().dayLabel(j.date))} · ${esc((j.planned_start || '').slice(11, 16))}–${esc(v.endTime)}${j.revised_end ? ' (new end)' : ''}${j.actual_start ? ` · started ${esc(j.actual_start.slice(11, 16))}` : ''}${j.actual_end ? ` · done ${esc(j.actual_end.slice(11, 16))}` : ''}</div>
         <div class="ds-route">${esc(v.start.name)} → ${esc(v.dest.name)}</div>
         ${vehicleLine(v.vehicle, v.vehicle ? v.vehicle.vehicle_type || '' : '')}
       </div>
-      ${notes}
+      ${j.status === 'On Trip' ? shareBand('trip') + global.Breaks.arrivalCard(j.id) : ''}
+      <div class="trip-notes">${global.Breaks.changeNotes(v)}${notes}</div>
+      ${U().sectionTitle('Stops')}
+      ${routeCard(v)}
       ${contactCard}
       ${goods}
       ${j.instructions ? `${U().sectionTitle('Instructions')}${U().card(`<p class="t-body" style="margin:0">${esc(j.instructions)}</p>`)}` : ''}
-      ${U().sectionTitle('Route')}
-      ${routeCard(v)}
       ${podCard(j)}
       ${open ? `<div class="sec-actions">
-        ${U().btnSecondary('Report a delay', { icon: 'clock-history', attrs: { 'data-delay': true } })}
-        ${v.next && v.next.key === 'phase' ? U().btnText('Finish trip now', { block: true, icon: 'flag', attrs: { 'data-finish-now': true } }) : ''}
-        ${U().btnText('Flag a problem', { danger: true, block: true, icon: 'flag', attrs: { 'data-flag': true } })}
+        ${j.status === 'On Trip' && !v.changes.some(c => c.status === 'Waiting') ? U().btnSecondary('Request a change', { icon: 'signpost-split', attrs: { 'data-change': true } }) : ''}
+        ${problemRow()}
+        ${j.status === 'On Trip' && v.next && v.next.key !== 'finish' ? U().btnText('Finish trip now', { block: true, icon: 'flag', attrs: { 'data-finish-now': true } }) : ''}
       </div>` : ''}
     </div>${bigFor(v.next)}`;
   }
@@ -605,14 +666,16 @@
       const id = ctx.params.id;
       root.addEventListener('click', (e) => {
         const pt = e.target.closest('[data-point]');
-        if (pt) { once(() => tripAction(id, pt.getAttribute('data-point'))); return; }
+        if (pt) { once(() => tripAction(id, pt.getAttribute('data-point'), pt.getAttribute('data-step'))); return; }
+        if (e.target.closest('[data-change]')) { once(async () => global.Breaks.openChange(id)); return; }
         if (e.target.closest('[data-delay]')) { once(async () => openDelay('trip', id)); return; }
         if (e.target.closest('[data-finish-now]')) { once(() => finishFlow(F().tripView(id))); return; }
         if (e.target.closest('[data-flag]')) once(async () => openFlag('trip', id));
       });
+      global.Breaks.wireArrival(root);
       wireBig(() => once(() => tripAction(id)), root);
     }
   });
 
-  global.Driver = { runAction, tripAction, openDelay, openFlag, openPod, dutyRow, startWithOdometer };
+  global.Driver = { runAction, tripAction, openDelay, openFlag, dutyRow, startWithOdometer };
 })(window);

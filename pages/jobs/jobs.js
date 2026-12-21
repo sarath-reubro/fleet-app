@@ -1459,6 +1459,7 @@
             priority: trip.priority,
             department_id: trip.department_id || (global.RequestService.generalDepartment() || {}).id || null,
             vehicle_mode: 'company',
+            vehicle_type_id: (global.StorageService.getById('vehicles', trip.vehicle_id) || {}).vehicle_type_id || null,
             source_type: trip.source_type || 'Direct Job',
             vehicle_request_id: trip.vehicle_request_id || null,
             repeat_series_id: seriesId,

@@ -1,11 +1,12 @@
 # MSPV Transport: Fleet & Driver Management, prototype v1.1 (admin panel and app)
 
-**Version 1.1, in progress (change rollout).** A separate copy of the v1.0 prototype, changed by `Internal/Change Rollout Bible.md` to follow the final spec v1.1. **R1 (done):** data model 3.2, seed 3.2.0 and the shared rules (`services/request-service.js`); **R7 (done):** the web admin panel, every row of spec 13. The app still has the v1.0 screens, kept working; they change in R8. See `CHANGES.md` → "Version 1.1", `DEMO_DATA_v3.2.md` (logins, ids, the nine stories) and `app/DATA_CONTRACT.md`. Its browser data is separate from v1.0 (`fdms11_…` keys).
+**Version 1.1.** A separate copy of the v1.0 prototype that follows the final spec v1.1: data model 3.2, seed 3.2.0 and the shared rules (R1), the web admin panel (R7) and the mobile app (R8). The client demo script and the package come next (R9). See `CHANGES.md` → "Version 1.1", `DEMO_DATA_v3.2.md` (logins, ids, the nine stories) and `app/DATA_CONTRACT.md`. Its browser data is separate from v1.0 (`fdms11_…` keys).
 
 A clickable prototype of the web admin panel with the client's real operation loaded. It runs entirely in the browser: there is no server or database, and changes are kept in this browser only.
 
 - **Built from:** Athulya's prototype of 3 Dec 2026, with the review of 3 Dec applied. See `CHANGES.md`.
-- **Demo walkthrough for the client meeting:** `DEMO_SCRIPT.md`.
+- **Panel and phones side by side:** `app/demo.html`, with a script for stories 2, 3 and 6.
+- **Demo walkthrough for the client meeting:** `DEMO_SCRIPT.md` (v1.0 text; rewritten for the nine stories in R9).
 
 ## Open it
 Open `index.html` in Chrome or Edge. For hosting or sharing, serve the folder with any static web server, for example `python -m http.server 8080`.

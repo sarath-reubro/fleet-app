@@ -75,9 +75,11 @@
   global.Router.register('/notifications', ({ container, query }) => {
     let tab = (query && query.get('tab')) === 'log' ? 'log' : 'alerts';
     let kind = 'all';
+    // Newest first. Two messages of the same second: the one made last comes first.
+    const newest = (field) => (a, b) => String(b[field]).localeCompare(String(a[field])) || (b._created_seq || 0) - (a._created_seq || 0);
     function render() {
-      const alerts = S().getAll('notifications').map(n => ({ ...n, kind: kindOf(n) })).sort((a, b) => String(b.timestamp).localeCompare(String(a.timestamp)));
-      const sent = S().getAll('notificationDeliveries').map(d => ({ ...d, kind: kindOf(d) })).sort((a, b) => String(b.time).localeCompare(String(a.time)));
+      const alerts = S().getAll('notifications').map(n => ({ ...n, kind: kindOf(n) })).sort(newest('timestamp'));
+      const sent = S().getAll('notificationDeliveries').map(d => ({ ...d, kind: kindOf(d) })).sort(newest('time'));
       const shownAlerts = alerts.filter(n => kind === 'all' || n.kind === kind);
       const shownSent = sent.filter(d => kind === 'all' || d.kind === kind);
       const unread = alerts.filter(n => !n.read).length;

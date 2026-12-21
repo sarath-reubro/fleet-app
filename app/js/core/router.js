@@ -10,8 +10,7 @@
   const F = () => global.FieldService;
 
   // Tabs per role (Part 3.3). perm: any-of list from Settings → Roles & permissions (Part 2.9).
-  // v1.1: employees no longer log in. Department heads use the old requester screens (Home E01, A11/A12) and a read-only
-  // Fleet tab until R8 builds H01 Department home.
+  // Department heads: Home (H01), Requests, Fleet (view only), Me.
   const ROLE_TABS = {
     'Department Head': [
       { key: 'home', label: 'Home', icon: 'house-door', iconActive: 'house-door-fill', href: '#/home' },
@@ -91,8 +90,10 @@
 
   function go(hash, { replace = false } = {}) {
     const target = hash.startsWith('#') ? hash : '#' + hash;
+    // Replacing the same hash reloads the page in Chrome and drops an open sheet. Draw it again instead.
+    if (global.location.hash === target) { dispatch(); return; }
     if (replace) { global.location.replace(target); return; }
-    if (global.location.hash === target) dispatch(); else global.location.hash = target;
+    global.location.hash = target;
   }
 
   function back() {
@@ -105,7 +106,10 @@
       return;
     }
     const parent = current && current.route.parent;
-    go(parent || (user ? homeFor(user) : '#/login'));
+    const dest = typeof parent === 'function'
+      ? parent({ params: current.params, query: current.query, user, role: user ? user.role : null })
+      : parent;
+    go(dest || (user ? homeFor(user) : '#/login'));
   }
 
   function bellCount(user) { return user ? F().unreadCount(user.id) : 0; }
@@ -147,13 +151,15 @@
       if (!roleOk || !allowedByPerm(base.perm, user)) { go(homeFor(user), { replace: true }); return; }
     }
 
-    // Dispatch generates today's and tomorrow's runs. Management uses the read-only projections.
+    // Dispatch generates today's and tomorrow's runs, and escalates a driver change whose answer time has passed.
+    // Management uses the read-only projections. A live re-render does not write.
     if (!opts.rerender && user?.role !== 'Management') {
       try { global.FieldService.syncTransportRuns(); } catch (e) { console.error('Run sync failed', e); }
+      try { if (global.RequestService) global.RequestService.escalateDueChanges(); } catch (e) { console.error('Change escalation failed', e); }
     }
 
     const ctx = { params: m.params, query, path, hash, user, role: user ? user.role : null, driver: user ? global.FieldService.myDriver(user.id) : null };
-    // tab and header may depend on the role (e.g. #/requests is a tab for employees, an inner screen for others).
+    // tab and header may depend on the role (e.g. #/requests is a tab for a department head, an inner screen for others).
     const r = { ...base, tab: typeof base.tab === 'function' ? base.tab(ctx) : base.tab, header: typeof base.header === 'function' ? base.header(ctx) : base.header };
     const sameScreen = current && current.hash === hash;
     if (current && !sameScreen) scrollByHash[current.hash] = els.screen.scrollTop;
@@ -293,7 +299,7 @@
   }
 
   global.App = {
-    route, go, back, start, install, rerender, routesFor, tabsFor, homeFor, canOpen, mountDetails, ROLE_TABS,
+    route, go, back, start, install, rerender, dataChanged: onDataChange, routesFor, tabsFor, homeFor, canOpen, mountDetails, ROLE_TABS,
     get routes() { return routes.map(r => r.pattern); },
     get current() { return current; },
     markFormDirty(v = true) { formDirty = v; }

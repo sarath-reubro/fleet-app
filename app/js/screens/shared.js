@@ -9,28 +9,20 @@
   const V = () => global.ValidationService;
   const esc = (v) => global.UI.esc(v);
 
-  const APP_VERSION = 'Prototype S07 · 04 Dec 2026';
+  const APP_VERSION = 'Prototype v1.1';
 
   function greeting() {
     const m = S().getNowMinutes();
     return m < 12 * 60 ? 'Good morning' : m < 17 * 60 ? 'Good afternoon' : 'Good evening';
   }
   function firstName(u) { return (u && (u.first_name || '')) || ''; }
+  // "Department head · Store" for a head, else the role.
+  const roleLine = (u) => (u.role === 'Department Head' ? `Department head${u.department ? ` · ${u.department}` : ''}` : u.role);
   const fullName = (u) => (u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : '');
 
   // Header for home screens: greeting, first name, the demo date and role.
   function homeHeaderFor(ctx) {
-    return { hello: greeting(), name: firstName(ctx.user), sub: `${U().dayLabel(S().getRefDate())}, ${U().fullDate(S().getRefDate())} · ${ctx.user.role}` };
-  }
-
-  // Placeholder for a tab or screen that a later session builds. All of these must be gone by S07.
-  function placeholder({ code, title, session, items = [] }) {
-    return `<div class="screen-pad"><div class="ph">
-      <span class="ph-code">${esc(code)}</span>
-      <h2 class="ph-title">${esc(title)}</h2>
-      <p class="ph-when">Coming in ${esc(session)}</p>
-      ${items.length ? `<ul>${items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
-    </div></div>`;
+    return { hello: greeting(), name: firstName(ctx.user), sub: `${U().dayLabel(S().getRefDate())}, ${U().fullDate(S().getRefDate())} · ${roleLine(ctx.user)}` };
   }
 
   // "10:32" today, "Wed 02 Dec · 17:05" on other days.
@@ -41,9 +33,7 @@
     return d === S().getRefDate() ? t : `${U().dayLabel(d)} · ${t}`;
   }
 
-  // Phone numbers: tel: links; WhatsApp needs digits only.
   const telHref = (phone) => `tel:${String(phone || '').replace(/[^\d+]/g, '')}`;
-  const waHref = (phone, text) => `https://wa.me/${String(phone || '').replace(/\D/g, '')}${text ? '?text=' + encodeURIComponent(text) : ''}`;
 
   // ------------------------------------------------------------------ Password strength hints (A04, A05, A08)
   const PW_RULES = [
@@ -94,23 +84,25 @@
     return `<div class="form-alert" role="alert"><i class="bi bi-${esc(ic)}" aria-hidden="true"></i><span>${esc(msg)}</span></div>`;
   }
 
-  // Help (Me → Help): call or WhatsApp the administrator.
+  // Help (Me → Help): call or email the administrator.
   function openHelp() {
     const c = F().helpContact();
-    const body = c.phone
-      ? `<p class="sh-msg">Questions about your transport, a trip or your account? Call or message the transport administrator${c.company ? ' at ' + esc(c.company) : ''}.</p>
-         <div class="help-contact">${U().avatar(c.name || 'Administrator')}<div><div class="t-label" style="color:#000">${esc(c.name || 'Administrator')}</div><div class="t-caption num">${esc(c.phone)}</div></div></div>`
+    const who = c.name || 'Administrator';
+    const body = (c.phone || c.email)
+      ? `<p class="sh-msg">Questions about your transport, a trip or your account? Call or email the transport administrator${c.company ? ' at ' + esc(c.company) : ''}.</p>
+         <div class="help-contact">${U().avatar(who)}<div><div class="t-label" style="color:#000">${esc(who)}</div>${c.phone ? `<div class="t-caption num">${esc(c.phone)}</div>` : ''}${c.email ? `<div class="t-caption">${esc(c.email)}</div>` : ''}</div></div>`
       : `<p class="sh-msg">Ask the transport administrator at the office. Their phone number is not set up yet.</p>`;
-    const actions = c.phone
-      ? `<a class="btn btn-primary btn-block" href="${esc(telHref(c.phone))}"><i class="bi bi-telephone-fill" aria-hidden="true"></i><span>Call the administrator</span></a>
-         <a class="btn btn-secondary btn-block" href="${esc(waHref(c.phone, 'Hello, I need help with the MSPV Transport app.'))}" target="_blank" rel="noopener"><i class="bi bi-whatsapp" aria-hidden="true"></i><span>WhatsApp</span></a>`
-      : U().btnSecondary('Close', { attrs: { 'data-sheet-close': true } });
+    const actions = [
+      c.phone ? `<a class="btn btn-primary btn-block" href="${esc(telHref(c.phone))}"><i class="bi bi-telephone-fill" aria-hidden="true"></i><span>Call</span></a>` : '',
+      c.email ? `<a class="btn btn-secondary btn-block" href="${esc('mailto:' + c.email)}"><i class="bi bi-envelope" aria-hidden="true"></i><span>Email</span></a>` : '',
+      (!c.phone && !c.email) ? U().btnSecondary('Close', { attrs: { 'data-sheet-close': true } }) : ''
+    ].join('');
     const s = U().sheet({ title: 'Help', body, actions });
     const close = s.el.querySelector('.sh-actions [data-sheet-close]');
     if (close) close.addEventListener('click', () => s.close());
   }
 
-  global.Screens = { placeholder, homeHeaderFor, greeting, whenText, telHref, waHref, showErrors, formAlert, pwHints, wirePwHints, openHelp, fullName, APP_VERSION };
+  global.Screens = { homeHeaderFor, greeting, whenText, telHref, showErrors, formAlert, pwHints, wirePwHints, openHelp, fullName, APP_VERSION };
 
   // ================================================================== A01 Login (designer's v0 PNG)
   // The blue shape is traced from the PNG (393 px wide, below the 44 px status bar).
@@ -376,14 +368,6 @@
   // ================================================================== A07 Me
   function profileFields(u) {
     if (u.role === 'Department Head') return [['Employee ID', u.employee_id], ['Department', u.department || '—'], ['Designation', u.designation]];
-    if (u.role === 'Employee') {
-      const grp = S().getUserGroup(u.id);
-      const pairs = [['Employee ID', u.employee_id], ['Department', u.department], ['Designation', u.designation]];
-      if (u.transport_required) {
-        pairs.push(['Accommodation', u.accommodation_id ? S().getLocationName(u.accommodation_id) : '—'], ['Work site', u.worksite_id ? S().getLocationName(u.worksite_id) : '—'], ['Shift', u.shift], ['Group', grp ? grp.name : 'Not in a group yet']);
-      }
-      return pairs;
-    }
     if (u.role === 'Driver') {
       const d = F().myDriver(u.id);
       if (!d) return [['Employee ID', u.employee_id], ['Designation', u.designation]];
@@ -402,18 +386,18 @@
     render: (ctx) => {
       const u = ctx.user;
       const items = [];
-      if (F().can('own_transport', u.id) && u.role !== 'Department Head') items.push({ icon: 'bus-front', title: 'My transport', sub: 'Your bus or van, pick-up stop and times', href: '#/my-transport' });
-      // Employees have a Requests tab; production managers request from their Requests tab (S05).
+      if (F().can('own_transport', u.id)) items.push({ icon: 'bus-front', title: 'My transport', sub: 'Your bus or van, pick-up stop and times', href: '#/my-transport' });
+      // A department head and a production manager request from their own tabs.
       if (F().can('request_vehicle', u.id) && !['Department Head', 'Production Manager'].includes(u.role)) items.push({ icon: 'car-front', title: 'Request a vehicle', sub: 'Your requests and their status', href: '#/requests' });
       if (u.role === 'Driver' && global.App.canOpen('#/driver/hours')) items.push({ icon: 'clock-history', title: 'My hours', sub: 'Driving and production hours', href: '#/driver/hours' });
       if (u.role === 'Driver' && global.App.canOpen('#/driver/sheet')) items.push({ icon: 'file-earmark-text', title: 'Daily trip sheet', sub: 'Your day on one page: print or share', href: '#/driver/sheet' });
       if (u.role === 'Driver' && F().can('view_daily_chart', u.id)) items.push({ icon: 'table', title: 'Daily chart', href: '#/fleet/chart' });
       if (u.role === 'Production Manager' && F().can('report_issues', u.id)) items.push({ icon: 'exclamation-triangle', title: 'Report a vehicle issue', href: '#/issue/new' });
       items.push({ icon: 'key', title: 'Change password', href: '#/change-password' });
-      items.push({ icon: 'question-circle', title: 'Help', sub: 'Call or WhatsApp the administrator', attrs: { 'data-help': true } });
+      items.push({ icon: 'question-circle', title: 'Help', sub: 'Call or email the administrator', attrs: { 'data-help': true } });
       return `<div class="screen-pad me-grid">
         <section>${U().card(`<div class="me-head">${U().avatar(fullName(u), { size: 'lg' })}
-          <div style="min-width:0"><div class="me-name">${esc(fullName(u))}</div><div class="t-caption">${esc(u.role)}${u.designation && u.designation !== u.role ? ' · ' + esc(u.designation) : ''}</div></div></div>
+          <div style="min-width:0"><div class="me-name">${esc(fullName(u))}</div><div class="t-caption">${esc(u.role === 'Department Head' ? 'Department head' : u.role)}${u.role === 'Department Head' && u.department ? ' · ' + esc(u.department) : (u.designation && u.designation !== u.role ? ' · ' + esc(u.designation) : '')}</div></div></div>
           <div class="me-contact">${u.email ? `<div><i class="bi bi-envelope" aria-hidden="true"></i><span>${esc(u.email)}</span></div>` : ''}${u.phone ? `<div><i class="bi bi-telephone" aria-hidden="true"></i><span class="num">${esc(u.phone)}</span></div>` : ''}</div>
           ${U().keyValue(profileFields(u))}`, { attrs: { 'data-profile': true } })}</section>
         <section><div class="card flush me-menu">${items.map(it => U().listRow({ icon: it.icon, title: it.title, sub: it.sub, href: it.href, attrs: it.attrs })).join('')}</div>

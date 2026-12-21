@@ -1,5 +1,7 @@
 # Client demo script
 
+> **This is the v1.0 script.** It is rewritten for the nine v1.1 stories in session R9. Employees such as Sudheesh Das and Thomas Mendoza no longer log in, so the steps of Part B that use them do not work any more. To show v1.1 now, open `app/demo.html` and play stories 2, 3 and 6 with its story script. All nine stories are described in `DEMO_DATA_v3.2.md`.
+
 ## Part A: The admin panel (about 20 min)
 
 **Before you start:**
@@ -25,7 +27,7 @@ The sample data is the client's own operation from Jayesh's schedule of 16 Nov:
 ## 2. The chart Benzine asked for (Daily Transport Chart)
 - Show the bus morning chain: every stop, the time, and who gets on and off.
 - Two employees are marked "not travelling today" (one on home leave, one sick).
-- Show **Print / PDF** and **Share** (WhatsApp). Anil can follow this sheet.
+- Show **Print / PDF** and **Copy as text (Teams)**. Anil can follow this sheet.
 
 ## 3. Who is free, and until when (Fleet Board → Drivers, then Dispatch Calendar)
 - **Sreejith P.C.** is driving to DXB until 11:55. The flight landed late and the driver reported the delay.

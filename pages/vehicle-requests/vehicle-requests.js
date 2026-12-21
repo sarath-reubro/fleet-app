@@ -425,8 +425,14 @@
     if (!at) return '—';
     return `${global.ValidationService.formatDayShort(String(at).slice(0, 10))} ${clockOf(at)}`;
   }
+  function askedStopTasks(r) {
+    if (!r || r.status !== 'Change requested' || !r.change_request) return null;
+    const t = r.change_request.tasks || (r.change_request.changes && r.change_request.changes.tasks);
+    return t && t.length ? t : null;
+  }
   function stopText(r) {
-    const tasks = global.RequestService.tasksOfRequest(r.id).filter(t => t.status !== 'Cancelled');
+    const asked = askedStopTasks(r);
+    const tasks = asked || global.RequestService.tasksOfRequest(r.id).filter(t => t.status !== 'Cancelled');
     const names = tasks.map(t => global.StorageService.getLocationName(t.location_id)).filter(n => n && n !== '—');
     if (!names.length) {
       const drop = global.StorageService.getLocationName(r.drop_location_id);
@@ -474,27 +480,7 @@
     });
     if (rest.length) global.UI.toast(rest[0], 'danger');
   }
-  function changeLines(r) {
-    const cr = r.change_request;
-    if (!cr || !cr.changes) return [];
-    const prev = cr.previous || {};
-    const loc = (id) => global.StorageService.getLocationName(id);
-    const when = (s) => s ? `${global.ValidationService.formatDayShort(String(s).slice(0, 10))} ${clockOf(s)}` : '—';
-    const word = (k) => (global.RequestService.fieldWord ? global.RequestService.fieldWord(k) : k);
-    return Object.keys(cr.changes).map(k => {
-      const a = prev[k];
-      const b = cr.changes[k];
-      if (k === 'fixed_at' || k === 'window_from' || k === 'needed_by' || k === 'return_time') return `${word(k)}: ${when(a)} → ${when(b)}`;
-      if (k === 'start_location_id') return `Start: ${loc(a)} → ${loc(b)}`;
-      if (k === 'vehicle_type_id') {
-        const tn = (id) => { const t = id ? global.StorageService.getById('vehicleTypes', id) : null; return t ? t.name : 'Any'; };
-        return `Vehicle type: ${tn(a)} → ${tn(b)}`;
-      }
-      if (k === 'goods_items') return 'Goods were changed';
-      if (k === 'return_needed') return `Return: ${a ? 'yes' : 'no'} → ${b ? 'yes' : 'no'}`;
-      return `${word(k)}: ${a || '—'} → ${b || '—'}`;
-    });
-  }
+  const changeLines = (r) => global.RequestService.changeLines(r);
 
   function matchesRequest(r, state) {
     if (state.department !== 'All' && r.department_id !== state.department) return false;
@@ -1070,6 +1056,7 @@
       const job = linkedJob || trips[0] || null;
       const tripNo = job ? (job.trip_number || job.job_number) : '';
       const tasks = RS.tasksOfRequest(r.id);
+      const askedTasks = askedStopTasks(r);
       const timeline = RS.requestTimeline(r.id);
       const open = ['Pending', 'Change requested'].includes(r.status);
       const withGo = open ? RS.canGoWith(r.id) : { trips: [], requests: [] };
@@ -1124,6 +1111,9 @@
             <div class="col-md-6"><div class="text-muted">Purpose</div><div>${esc(r.purpose || '—')}</div></div>
             <div class="col-md-6"><div class="text-muted">Note for the driver</div><div>${esc(r.instructions || '—')}</div></div>
             ${(r.goods_items || []).length ? `<div class="col-12"><div class="text-muted">Goods</div><div>${(r.goods_items || []).map(g => `${esc(g.material)}: ${esc(g.quantity)} ${esc(g.unit)}${g.weight_kg ? ' (' + g.weight_kg + ' kg)' : ''}`).join('; ')}</div></div>` : ''}
+            ${r.flight_number || r.flight_time ? `<div class="col-md-4"><div class="text-muted">Flight</div><div class="fw-semibold">${esc(r.flight_number || '—')}${r.flight_time ? ' at ' + esc(r.flight_time) : ''}</div></div>` : ''}
+            ${r.hospital_mode ? `<div class="col-md-4"><div class="text-muted">Hospital</div><div class="fw-semibold">${esc(r.hospital_mode)}</div></div>` : ''}
+            ${r.attachment ? `<div class="col-md-4"><div class="text-muted">Attachment</div><div class="fw-semibold">${esc(typeof r.attachment === 'object' ? (r.attachment.name || r.attachment.filename || 'File') : r.attachment)}</div></div>` : ''}
             ${r.outside_self_arrange ? `<div class="col-12"><span class="status-badge badge-soft-warning">Outside: ${esc(global.UI.departmentName(r.department_id))} arranges</span></div>` : ''}
             ${planned ? `<div class="col-12"><div class="fw-semibold" id="vrdPlanned">${esc(planned)}</div>${drv ? `<div class="small"><a href="#/drivers/detail/${drv.id}">${esc(drv.full_name)}</a>${veh ? ` · <a href="#/vehicles/detail/${veh.id}">${esc(veh.registration_number)}</a>` : ''}</div>` : ''}${booking ? `<div class="small"><a href="#/outside-vehicles/detail/${booking.id}">Outside booking ${esc(booking.status)}</a></div>` : ''}</div>` : ''}
             ${r.cancel_reason ? `<div class="col-12"><div class="text-muted">Cancelled</div><div>${esc(r.cancel_reason)}</div></div>` : ''}
@@ -1172,6 +1162,7 @@
               </tbody>
             </table>
           </div>
+          ${askedTasks ? `<div class="p-3 small border-top"><span class="fw-semibold">Asked stops:</span> ${askedTasks.map(t => esc(global.StorageService.getLocationName(t.location_id))).join(' → ')}</div>` : ''}
         </div>
 
         ${open ? `

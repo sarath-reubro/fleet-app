@@ -38,6 +38,7 @@
       ${intro ? `<p class="sh-msg">${intro}</p>` : ''}
       <div class="odo-veh">${U().vehicleThumb(v, { size: 'sm' })}<div><div class="rf-plate">${esc(v.registration_number)}</div><div class="t-caption">${esc(`${v.make} ${v.model}`)}</div></div></div>
       ${U().field({ label: isStart ? 'Start of day: km on the dashboard' : 'End of day: km on the dashboard', name: 'km', type: 'text', inputmode: 'numeric', placeholder: String(isStart ? st.lastKm : st.log.start_km), hint, required: true, autocomplete: 'off' })}
+      ${isStart ? '' : tonightFields(v)}
       ${U().photoField({ label: 'Photo of the dashboard (optional)', name: 'photo', text: 'Take a photo', sub: 'Opens the camera on your phone' })}
     </form>`;
     const s = U().sheet({ title: isStart ? 'Odometer: start of day' : 'Odometer: end of day', body, actions: `${U().btnPrimary(confirmLabel || 'Save reading', { icon: 'speedometer2', attrs: { 'data-odo-ok': true } })}${U().btnText('Not now', { block: true, attrs: { 'data-odo-cancel': true } })}` });
@@ -46,11 +47,16 @@
     const okLabel = okBtn.querySelector('span').textContent;
     let confirmHigh = false;
     clearOnEdit(form);
+    if (!isStart) {
+      global.AppPlaces.wire(form);
+      form.addEventListener('change', () => { form.querySelector('[data-tonight-other]').hidden = U().formValues(form).tonight !== 'other'; });
+    }
     form.querySelector('[name=km]').addEventListener('input', () => { if (confirmHigh) { confirmHigh = false; okBtn.querySelector('span').textContent = okLabel; } });
     s.el.querySelector('[data-odo-cancel]').addEventListener('click', () => s.close());
     okBtn.addEventListener('click', () => {
       const val = U().formValues(form);
-      const res = F().logOdometer(vehicleId, which, { km: val.km, photo: val.photo, confirmHigh });
+      const tonight = isStart ? {} : { tonight: { place: val.tonight || '', location_id: val.tonight === 'other' ? val.tonight_location : null } };
+      const res = F().logOdometer(vehicleId, which, { km: val.km, photo: val.photo, confirmHigh, ...tonight });
       SC().showErrors(form, res);
       if (!res.ok) {
         if (res.warn) {
@@ -68,12 +74,26 @@
     return s;
   }
 
+  // "Where is the vehicle tonight?" (spec 10): asked with the end reading, so the office knows who keeps the vehicle.
+  function tonightFields(v) {
+    const home = F().breakOptions().home;
+    return `${U().radioCards({ label: 'Where is the vehicle tonight?', name: 'tonight', required: true, options: [{ value: 'base', label: 'At base', sub: S().getLocationName(v.base_site_id) },
+      home && { value: 'accommodation', label: home.name, sub: 'Your accommodation' }, { value: 'other', label: 'Another place' }] })}
+      <div data-tonight-other hidden>${global.AppPlaces.field({ label: 'Place', name: 'tonight_location', required: true })}</div>`;
+  }
+
   // ------------------------------------------------------------------ D09 Vehicle tab
   function docRow(title, sub, info) {
     const st = info.status;
     const chip = st === 'Valid' ? U().chip('Valid') : U().chip(st === 'Expired' ? 'Expired' : (st === 'Expiring today' ? 'Expiring today' : 'Expiring soon'));
     const days = info.daysLeft === null ? '' : info.daysLeft < 0 ? ` · ${-info.daysLeft} day${info.daysLeft === -1 ? '' : 's'} ago` : info.daysLeft <= 60 ? ` · in ${info.daysLeft} day${info.daysLeft === 1 ? '' : 's'}` : '';
     return `<div class="doc-row"><div class="dr-main"><div class="dr-title">${esc(title)}</div><div class="dr-sub">${esc(sub)}${esc(days)}</div></div>${chip}</div>`;
+  }
+
+  // The same sentence as on the web: "Repaired: <what>, <who>, <date>".
+  function repairedText(i) {
+    const r = i.resolution || {};
+    return `Repaired: ${String(r.action || '—').replace(/\.+$/, '')}, ${r.closed_by || '—'}, ${r.resolved_at ? U().fullDate(String(r.resolved_at).slice(0, 10)) : '—'}`;
   }
 
   function issueItem(i) {
@@ -136,6 +156,7 @@
     let notes = '';
     if (!vv.motorable) notes += note('danger', 'exclamation-octagon-fill', `<b>Not motorable:</b> ${esc(vv.blocking.map(i => `${i.issue_number} ${i.title}`).join(', '))}. Don't drive it. The office plans a replacement.`);
     else if (!vv.eligible) notes += note('danger', 'exclamation-octagon-fill', `<b>Can't be used now:</b> ${esc(vv.reasons.join(', '))}.`);
+    if (vv.custody) notes += note('info', 'key-fill', esc(vv.custody.text));
     vv.oncall.forEach(sl => { notes += note('info', 'telephone-fill', `${esc(sl.label)} ${esc(sl.window)} with this vehicle.`); });
     const lic = F().licenceInfo(ctx.user.id);
     const docs = vv.docs.map(d => docRow(d.document_type, `${d.document_number ? d.document_number + ' · ' : ''}expires ${U().fullDate(d.expiry_date)}`, d.info)).join('')
@@ -156,6 +177,7 @@
       ${odometerCard(vv)}</section>
       <section>${U().sectionTitle(`Open issues${vv.issues.length ? ' (' + vv.issues.length + ')' : ''}`)}
       ${vv.issues.length ? `<div class="card flush">${vv.issues.map(issueItem).join('')}</div>` : U().card(`<div class="t-body" style="display:flex;gap:10px;align-items:center">${U().icon('check2-circle')}<span>No open issues on this vehicle.</span></div>`)}
+      ${vv.repaired.length ? `${U().sectionTitle('Repaired in the last 30 days')}<div class="card">${vv.repaired.map(i => `<div class="doc-row"><div class="dr-main"><div class="dr-title">${esc(i.title)}</div><div class="dr-sub">${esc(repairedText(i))}</div></div>${U().chip('Closed', { tone: 'neutral' })}</div>`).join('')}</div>` : ''}
       ${serviceCard(vv.service)}
       ${U().sectionTitle('Documents')}
       <div class="card">${docs || '<p class="t-body" style="margin:0">No documents on record.</p>'}</div></section></div>

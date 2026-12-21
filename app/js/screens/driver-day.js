@@ -101,26 +101,31 @@
         <div class="ps-sub">${esc(d.driver_type)} · Licence ${esc((d.licence_categories || []).join(', '))} · Duty ${esc(d.duty_start)}–${esc(d.duty_end)}</div></div>
         <div class="ps-date">${esc(V().formatDayLong(sh.date))}${sh.leave ? `<div>${esc(sh.leave.leave_type)} leave</div>` : sh.weeklyOff ? '<div>Weekly off</div>' : ''}</div></div>
       <table class="ps-table"><thead><tr><th style="width:16mm">Time</th><th style="width:36mm">Run / trip</th><th style="width:30mm">Vehicle</th><th>Route and tasks</th><th style="width:18mm">Actual</th><th style="width:34mm">Remarks</th></tr></thead><tbody>
-        ${sh.rows.length ? sh.rows.map(r => `<tr><td class="num">${esc(r.time)}</td><td><b>${esc(r.title)}</b><div class="ps-small">${esc(r.ref)} · ${esc(r.status)}</div></td><td>${esc(r.vehicle)}</td><td class="ps-small">${esc(r.route)}</td><td class="num">${esc(r.actual)}</td><td class="ps-small">${esc(r.remarks.join('; '))}</td></tr>`).join('') : '<tr><td colspan="6">No runs or trips.</td></tr>'}
+        ${sh.rows.length ? sh.rows.map(r => `<tr><td class="num">${esc(r.time)}</td><td><b>${esc(r.title)}</b><div class="ps-small">${esc(r.ref)} · ${esc(r.status)}</div></td><td>${esc(r.vehicle)}</td><td class="ps-small">${esc(r.route)}${stopLines(r).map(l => `<div>${esc(l)}</div>`).join('')}</td><td class="num">${esc(r.actual)}</td><td class="ps-small">${esc(r.remarks.join('; '))}</td></tr>`).join('') : '<tr><td colspan="6">No runs or trips.</td></tr>'}
         ${sh.oncall.map(o => `<tr><td class="num">${esc(o.start_time)}–${esc(o.end_time)}</td><td colspan="5"><b>${esc(o.shift)} on-call</b> with ${esc(o.vehicle)}${o.unavailable ? ` · not available: ${esc(o.unavailable.reason)}` : ''}</td></tr>`).join('')}
+        ${sh.breaks.map(b => `<tr><td class="num">${esc(b.from)}–${esc(b.to || '…')}</td><td colspan="5"><b>Break: ${esc(b.break_type)}</b> · ${esc([b.place, b.vehicle].filter(Boolean).join(' · '))}</td></tr>`).join('')}
       </tbody></table>
       <div class="ps-foot">
         <table class="ps-table ps-odo"><thead><tr><th>Vehicle</th><th>Start km</th><th>End km</th><th>Km</th></tr></thead><tbody>
           ${sh.odometer.length ? sh.odometer.map(o => `<tr><td>${esc(o.vehicle)}</td><td class="num">${Number(o.start_km).toLocaleString('en-GB')}</td><td class="num">${o.end_km !== null && o.end_km !== undefined ? Number(o.end_km).toLocaleString('en-GB') : ''}</td><td class="num">${o.km !== null ? o.km : ''}</td></tr>`).join('') : '<tr><td colspan="4">No readings yet.</td></tr>'}
         </tbody></table>
-        <div class="ps-hours">Driving: <b>${esc(hrs(sh.summary.driving))}</b>${sh.partTime ? ` · Production: <b>${esc(hrs(sh.summary.production))}</b>` : ''}${sh.summary.overtime ? ` · Overtime: <b>${esc(hrs(sh.summary.overtime))}</b>` : ''}</div>
+        <div class="ps-hours">Driving: <b>${esc(hrs(sh.summary.driving))}</b>${sh.partTime ? ` · Production: <b>${esc(hrs(sh.summary.production))}</b>` : ''}${sh.summary.breaks ? ` · Breaks: <b>${esc(hrs(sh.summary.breaks))}</b>` : ''}${sh.summary.overtime ? ` · Overtime: <b>${esc(hrs(sh.summary.overtime))}</b>` : ''}</div>
       </div>
       <div class="ps-sign"><div>Driver</div><div>Checked by</div></div>
       <div class="ps-printed">Printed from the MSPV Transport app · ${esc(U().fullDate(S().getRefDate()))} ${esc(S().getNowTime())}</div>
     </div>`;
   }
 
+  // One line per stop with a result: "Karama Bank Branch (Accounts): Done 15:05".
+  const stopLines = (r) => (r.stops || []).filter(s => s.result).map(s => `${s.place}${s.department ? ` (${s.department})` : ''}: ${s.result}${s.at && s.result !== 'Cancelled' ? ' ' + s.at : ''}${s.remark ? ` – ${s.remark}` : ''}`);
+
   function shareText(sh) {
-    const lines = [`*Trip sheet ${V().formatDayShort(sh.date)} – ${sh.driver.full_name}*`,
-      ...sh.rows.map(r => `${r.time.split('–')[0]} ${r.title} (${r.vehicleShort})${r.actual ? ' · done ' + r.actual : ''}${r.remarks.length ? ' · ' + r.remarks.join('; ') : ''}`),
+    const lines = [`Trip sheet ${V().formatDayShort(sh.date)} – ${sh.driver.full_name}`,
+      ...sh.rows.flatMap(r => [`${r.time.split('–')[0]} ${r.title} (${r.vehicleShort})${r.actual ? ' · done ' + r.actual : ''}${r.remarks.length ? ' · ' + r.remarks.join('; ') : ''}`, ...stopLines(r).map(l => `  - ${l}`)]),
+      ...sh.breaks.map(b => `Break ${b.break_type} ${b.from}–${b.to || '…'} ${b.place}${b.vehicle ? ` with ${b.vehicle}` : ''}`),
       ...sh.oncall.map(o => `${o.shift} on-call with ${o.vehicle}`),
       ...sh.odometer.filter(o => o.mine).map(o => `${o.vehicle}: ${Number(o.start_km).toLocaleString('en-GB')}–${o.end_km !== null && o.end_km !== undefined ? Number(o.end_km).toLocaleString('en-GB') + ' km (' + o.km + ' km)' : '… km'}`),
-      `Driving ${hrs(sh.summary.driving)}${sh.partTime ? ` · Production ${hrs(sh.summary.production)}` : ''}${sh.summary.overtime ? ` · Overtime ${hrs(sh.summary.overtime)}` : ''}`];
+      `Driving ${hrs(sh.summary.driving)}${sh.partTime ? ` · Production ${hrs(sh.summary.production)}` : ''}${sh.summary.breaks ? ` · Breaks ${hrs(sh.summary.breaks)}` : ''}${sh.summary.overtime ? ` · Overtime ${hrs(sh.summary.overtime)}` : ''}`];
     return lines.join('\n');
   }
 
@@ -141,6 +146,7 @@
         <div class="ts-main"><div class="ts-title">${esc(r.title)}</div>
           <div class="ts-meta">${esc(r.ref)} · ${esc(r.vehicleShort)}</div>
           <div class="ts-route">${esc(r.route)}</div>
+          ${stopLines(r).length ? `<div class="ts-stops">${r.stops.filter(s => s.result).map(s => `<div${['Done', 'Cancelled'].includes(s.result) ? '' : ' class="left"'}><b>${esc(s.place)}</b>: ${esc(s.result)}${s.remark ? `. ${esc(s.remark)}` : ''}</div>`).join('')}</div>` : ''}
           ${r.actual ? `<div class="ts-actual">${U().icon('check2-circle')}<span>Actual ${esc(r.actual)}</span></div>` : ''}
           ${r.remarks.length ? `<div class="ts-remarks">${esc(r.remarks.join(' · '))}</div>` : ''}
         </div>
@@ -156,15 +162,17 @@
           <div class="t-caption">${esc(sh.driver.driver_type)} · Duty ${esc(sh.driver.duty_start)}–${esc(sh.driver.duty_end)} · ${esc(V().formatDayLong(date))}</div></div>
         ${rows}${oc}
       </div>
+      ${sh.breaks.length ? `${U().sectionTitle('Breaks')}<div class="card ts-card">${sh.breaks.map(b => `<div class="ts-row"><div class="ts-time num">${esc(b.from)}–${esc(b.to || '…')}</div><div class="ts-main"><div class="ts-title">${esc(b.break_type)}</div><div class="ts-meta">${esc([b.place, b.vehicle || 'No vehicle'].join(' · '))}</div></div>${b.to ? '' : `<div class="ts-chip">${U().chip('On break')}</div>`}</div>`).join('')}</div>` : ''}
       ${U().sectionTitle('Odometer')}
       <div class="card">${odo}</div>
       ${U().sectionTitle('Hours')}
       ${tiles}
       ${date === ref ? '<p class="t-caption" style="margin:8px 0 0">Today counts up to now.</p>' : ''}
-      <div class="btn-row" style="margin-top:20px">
+      <div class="btn-row ts-actions" style="margin-top:20px">
         ${U().btnPrimary('Print / PDF', { block: false, icon: 'printer', attrs: { 'data-print': true } })}
-        <a class="btn btn-secondary" href="https://wa.me/?text=${encodeURIComponent(shareText(sh))}" target="_blank" rel="noopener" data-share>${U().icon('share')}<span>Share</span></a>
+        ${U().btnSecondary('Copy for Teams', { block: false, icon: 'clipboard', attrs: { 'data-copy': true } })}
       </div>
+      ${navigator.share ? U().btnText('Share', { block: true, icon: 'share', attrs: { 'data-share': true } }) : ''}
     </div>`;
   }
 
@@ -185,10 +193,12 @@
     const date = sheetDate(ctx);
     const pr = root.querySelector('[data-print]');
     if (pr) pr.addEventListener('click', () => { if (preparePrint(date)) { global.print(); setTimeout(endPrint, 500); } });
+    const cp = root.querySelector('[data-copy]');
+    if (cp) cp.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(shareText(F().driverSheet(date))); U().toast('Copied. Paste it in Teams.'); } catch (e) { U().toast('This phone does not allow copying.', { error: true }); }
+    });
     const sh = root.querySelector('[data-share]');
-    if (sh) sh.addEventListener('click', (e) => {
-      if (!navigator.share) return; // the WhatsApp link opens instead
-      e.preventDefault();
+    if (sh) sh.addEventListener('click', () => {
       const data = F().driverSheet(date);
       navigator.share({ title: `Trip sheet ${V().formatDayShort(date)}`, text: shareText(data) }).catch(() => { /* cancelled */ });
     });
@@ -203,7 +213,7 @@
   // ------------------------------------------------------------------ D14 My hours
   function dayLine(s) {
     const label = U().dayLabel(s.date);
-    const parts = s.leave ? ['On leave'] : [s.weeklyOff ? 'Weekly off' : '', s.driving ? `Driving ${hrs(s.driving)}` : (s.weeklyOff ? '' : 'No driving'), s.production ? `Production ${hrs(s.production)}` : '', s.overtime ? `Overtime ${hrs(s.overtime)}` : ''].filter(Boolean);
+    const parts = s.leave ? ['On leave'] : [s.weeklyOff ? 'Weekly off' : '', s.driving ? `Driving ${hrs(s.driving)}` : (s.weeklyOff ? '' : 'No driving'), s.production ? `Production ${hrs(s.production)}` : '', s.breaks ? `Breaks ${hrs(s.breaks)}` : '', s.overtime ? `Overtime ${hrs(s.overtime)}` : ''].filter(Boolean);
     return `<div class="hr-row"><div class="hr-day"><b>${esc(label)}</b><span>${esc(['Today', 'Yesterday'].includes(label) ? V().formatDayShort(s.date) : '')}</span></div><div class="hr-val">${esc(parts.join(' · '))}</div><div class="hr-trips num">${s.trips ? `${s.trips} dut${s.trips === 1 ? 'y' : 'ies'}` : ''}</div></div>`;
   }
 
@@ -212,12 +222,12 @@
     if (!h) return `<div class="screen-pad">${U().emptyState({ icon: 'person-x', text: 'Your driver profile was not found. Ask your administrator.' })}</div>`;
     const t = h.today; const w = h.week;
     const third = (s) => (h.partTime ? U().statTile({ value: hrs(s.production), label: 'Production', icon: 'tools' }) : U().statTile({ value: hrs(s.available), label: 'Free in duty hours', icon: 'cup-hot' }));
-    const tiles = (s) => `<div class="stats stats-3">${U().statTile({ value: hrs(s.driving), label: 'Driving', icon: 'speedometer' })}${third(s)}${U().statTile({ value: hrs(s.overtime), label: 'Overtime', icon: 'clock-history', tone: s.overtime ? 'warning' : '' })}</div>`;
+    const tiles = (s) => `<div class="stats stats-2">${U().statTile({ value: hrs(s.driving), label: 'Driving', icon: 'speedometer' })}${third(s)}${U().statTile({ value: hrs(s.breaks), label: 'Breaks', icon: 'cup-hot' })}${U().statTile({ value: hrs(s.overtime), label: 'Overtime', icon: 'clock-history', tone: s.overtime ? 'warning' : '' })}</div>`;
     const explain = h.partTime
-      ? `Production = duty hours (${esc(h.window)}) − driving. You work in production when you are not driving.`
-      : `Free in duty hours = duty hours (${esc(h.window)}) − driving. Overtime is driving outside your duty hours.`;
+      ? `Production = duty hours (${esc(h.window)}) − driving − breaks. You work in production when you are not driving.`
+      : `Free in duty hours = duty hours (${esc(h.window)}) − driving − breaks. Overtime is driving outside your duty hours.`;
     return `<div class="screen-pad">
-      ${note('info', 'info-circle', explain)}
+      ${note('info', 'info-circle', `${explain} Breaks count as neither working time nor production time.`)}
       ${U().sectionTitle(`Today, ${V().formatDayShort(h.to)}`)}
       ${tiles(t)}
       <p class="t-caption" style="margin:8px 0 0">${t.leave ? 'On leave today.' : t.weeklyOff ? 'Weekly off today.' : 'Counted up to now, from the times you tap Start and Finish.'}</p>

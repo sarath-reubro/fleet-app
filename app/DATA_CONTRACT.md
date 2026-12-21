@@ -2,7 +2,7 @@
 
 For Athulya's Laravel API. Each app action in the prototype goes through `services/field-service.js` (`FieldService`). This file lists, for each action, what the real API must support. Sessions add entries as they build actions (bible Part 2.6).
 
-**Status R1 (v1.1, data model 3.2, seed 3.2.0).** The v1.1 shared rules live in `services/request-service.js` (`RequestService`), used by the app and the web panel alike; the actions R2 turns into endpoints are in "v1.1 shared rules" below, and every collection and field (old and new, with meanings and allowed values) is in "Collections and fields" at the end. Where a v1.0 row below conflicts with those two parts, they win. R7 (web panel, done) and R8 (app) build the v1.1 screens on these rules; what R7 added is marked *(R7)*.
+**Status R1 (v1.1, data model 3.2, seed 3.2.0).** The v1.1 shared rules live in `services/request-service.js` (`RequestService`), used by the app and the web panel alike; the actions R2 turns into endpoints are in "v1.1 shared rules" below, and every collection and field (old and new, with meanings and allowed values) is in "Collections and fields" at the end. Where a v1.0 row below conflicts with those two parts, they win. The web panel (R7) and the app (R8) use these rules; what they added is marked *(R7)* and *(R8)*.
 
 **Status S05 (v1.0).** Employee requests and transport (S02), driver execution, delays and POD (S03), vehicle, issues, odometer, on-call availability, trip sheet, hours and offline (S04), and production manager dispatch, approvals, fleet, chart and release (S05).
 
@@ -90,7 +90,7 @@ For Athulya's Laravel API. Each app action in the prototype goes through `servic
 ### Vehicle requests (S02)
 | Prototype | Endpoint idea | Who | Request | Writes | Notifies | Rules |
 |---|---|---|---|---|---|---|
-| `FieldService.submitRequest(form)` | `POST /app/requests` | `request_vehicle` (role + `users.can_request_vehicle`) | `trip_type_id, pickup_location_id, drop_location_id, date, time, passengers, guest_details, purpose, instructions`; per category: `flight_number, flight_time` (airport), `hospital_mode` Drop\|Pick-up\|Both, `goods_items[{material, custom_material, quantity, unit, weight_kg}]` (goods); `return_needed, return_time` | `vehicleRequests` with the seed fields: `id = request_number = 'REQ-' + 4 digits`, `requester_id`, `requested_start = date T time`, `requested_end` (return time, else start + 90 min), `status: 'Pending'`, `reviewed_by/at, approval_remarks, rejection_reason, linked_job_id = null`, `passengers` (0 for goods). **New fields:** `created_at`, `source: 'App'`, `return_needed`, `flight_number`, `flight_time`, `hospital_mode`. Flight, hospital and return lines are also added to `instructions` so the web panel shows them. Log `Vehicle Requests / Create`. | admin inbox "New vehicle request" (`vehicleRequest`, id); each PM with `approve_requests` except the requester: event **`request_submitted`** (`related: vehicleRequest`) | Errors per field: `trip_type_id` (active category), `pickup_location_id, drop_location_id` (required, different), `date` (today or later) and `time` (after now when today), `passengers` 1–60 for people, ≥ 1 goods item with material (+ text for "Other") + quantity + unit for goods, `return_time` after the start, `flight_time` HH:mm when given, `purpose` 3–200 chars, `instructions` ≤ 300, `guest_details` ≤ 120. `form`: no `request_vehicle` permission. Places come from `locations` only (no free text: the admin approval needs a location). |
+| `FieldService.createRequest(form)`, `editRequest(id, patch)` *(v1.1: = `RequestService`, see below; the v1.0 `submitRequest` is gone)* | `POST /app/requests`, `PATCH /app/requests/{id}` | `request_vehicle` (role + `users.can_request_vehicle`) | the v1.1 form | see "Requests" in the v1.1 shared rules | see there | see there |
 | `FieldService.cancelRequest(id, reason)` *(v1.1: = `RequestService.cancelRequest`, see below)* | `POST /app/requests/{id}/cancel` | the requester, or a head of the request's department | `reason` | request `status: 'Cancelled'`, `cancel_reason`; if a trip is linked and not started: job `status: 'Cancelled'`, `cancel_reason: 'Request cancelled: <reason>'` + a `jobStatusLogs` line. Log `Vehicle Requests / Cancel` "Cancelled <REQ>: <reason>" (the admin's wording). | the driver: `trip_cancelled` (`related: job`); admin inbox; PMs: event **`request_cancelled`** | Own request only; status Pending or Approved; refused once the trip is On Trip or Completed ("The trip is already on the road. Call the driver or a production manager."). |
 
 **Approval and rejection** from a PM use the S05 endpoints below. The admin sends `request_approved` without a related ID, so the app resolves the request from its number. PM rejection sends `request_rejected` with the reason. The admin's rejection currently updates the record and the admin inbox.
@@ -156,14 +156,14 @@ Same rules as S03: `driver_functions` and a `driverProfiles` row (reporting an i
 
 ### Offline (S04)
 The app keeps working without a network; the prototype shows it with the presenter's **Offline** switch (an airplane in the status bar and a grey bar "Offline · your taps are saved on the phone · N waiting to send").
-- **Queued while offline** (run on the phone at once, sent later): `startRun, reachStop, reportRunDelay, startTrip, reachPoint, completeTask, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem, logOdometer, reportIssue, setOnCallAvailability, markRead, markAllRead`. Each is stored in an **outbox** `localStorage['fdms11_app_outbox:<slot>']` `[{id, fn, args, at, user_id, label, ref}]` with **`at` = the moment of the tap**, and shows "Waiting to send" on its run, stop, trip, point, vehicle or on-call card.
-- **Refused while offline** ("You are offline. Try again when your phone is back online."): `login, changePassword, resetPassword, submitRequest, cancelRequest, markNotTravelling, cancelNotTravelling` (they need an answer from the office). Push banners pause.
+- **Queued while offline** (run on the phone at once, sent later): `startRun, reachStop, reportRunDelay, startTrip, reachPoint, reachTask, completeTask, startBreak, endBreak, answerBringBack, bringBackDone, setDestinationPhase, addPod, finishTrip, reportTripDelay, flagProblem, logOdometer, reportIssue, setOnCallAvailability, markRead, markAllRead`. Each is stored in an **outbox** `localStorage['fdms11_app_outbox:<slot>']` `[{id, fn, args, at, user_id, label, ref}]` with **`at` = the moment of the tap**, and shows "Waiting to send" on its run, stop, trip, point, vehicle or on-call card.
+- **Refused while offline** ("You are offline. Try again when your phone is back online."): `login, changePassword, resetPassword, markNotTravelling, cancelNotTravelling`, a driver's `askChange`, and every write of a requester or a planner (requests, changes, bookings, places, trips, approvals): they need an answer from the office. Push banners pause.
 - **Back online:** the outbox is sent **in tap order** in one batch, each with its own `at`, so the office sees the original times (stop 18:44, not the 19:06 of sending). The activity log line is written when the update arrives (its `time` is 19:06) and its text carries the tap time ("Dugasta reached at 18:44"). A send the office refuses (e.g. the admin cancelled the trip meanwhile) is listed in a sheet; the rest still go. Toast "4 updates sent".
 - **Real build:** the same outbox on the device (SQLite / Room / Core Data), sent on connectivity with an idempotency key per item (`id`) so a retry never double-writes; the server accepts `at` in the past (up to 24 h) and answers per item. Photos (POD, issue, odometer) are uploaded first and the items reference them.
 - **Prototype mechanics** (not for the real app): while offline, `StorageService.setShadow({replay})` keeps the app's writes in memory and never saves them; on every reload of the shared data (an office change, the clock) the outbox is applied again on top, so the phone still sees the office's changes. Reset (presenter) discards the outbox.
 
 ### Not in the prototype, for the real API
-- **Daily trip sheet** Print / PDF: the app prints its own A4 layout (`@media print`) with the admin's columns; Share uses the phone's share sheet (`navigator.share`), else a WhatsApp text. A server PDF (`GET /app/driver/sheet.pdf?date=`) would give one layout for the web and the app.
+- **Daily trip sheet** Print / PDF: the app prints its own A4 layout (`@media print`) with the admin's columns; Share uses the phone's share sheet (`navigator.share`), else the text is copied for Teams. A server PDF (`GET /app/driver/sheet.pdf?date=`) would give one layout for the web and the app.
 - The admin's issue detail lists photos by file name; it does not show `photo_urls` yet, nor the odometer `photo` / `end_photo`.
 
 ## Production manager (S05)
@@ -175,9 +175,9 @@ The app keeps working without a network; the prototype shows it with the present
 | PM Home, `OpsService.getAttentionItems` | `GET /app/dispatch/home` | Production Manager | Dashboard counts across all sites from the dispatch clock and the shared duty engine. Attention items for today and tomorrow in the service's severity order with the related screen or admin link. |
 | PM trips and `FieldService.tripView` | `GET /app/dispatch/trips?date=&status=`, `GET /app/dispatch/trips/{id}` | Production Manager | Jobs in time order. Detail adds driver and vehicle, category and route, points and tasks, actual times, trip log, PODs and release. |
 | `pmTripOptions(form)`, `pmReassignOptions(job)`, `pmApprovalOptions(request, form)` | `GET /app/dispatch/trip-options` or sub-resources `/trips/{id}/options`, `/requests/{id}/options` | `create_trips` for trips, `approve_requests` for request review | Ordered vehicles with photos, capacity, enabled state and reasons. Ordered drivers with eligibility, conflicts, rank tags and `needsRelease`. Emergency creation also returns the active roster and the best free driver. |
-| `pmPendingRequests(userId)` | `GET /app/dispatch/requests?status=Pending` | `approve_requests` | Pending, unlinked requests from other users in time order. Own requests use S02. |
+| `pmOpenRequests()` *(R8; was `pmPendingRequests`)* | `GET /app/dispatch/requests?status=Pending` | `approve_requests` | Pending and Change requested, Emergency first, then Fixed by time, then Flexible by its limit (`RequestService.inbox`). A planner cannot decide on an own request. |
 | Fleet vehicles and drivers | `GET /app/fleet?at=` | `view_fleet_board` | Active driver accounts and vehicles excluding Retired/Inactive. Use `OpsService.getVehicleStatusAt` and `getDriverStatusAt` semantics and include the live duty, next duty, cutoff time and driver day summary. |
-| `dailyChart(date)` | `GET /app/transport/chart?date=` | `view_daily_chart` | Non-cancelled generated or projected staff runs grouped by vehicle, driver and assignment state, planned and actual stop times, boarding and alighting users and groups, absences with reasons, and other non-cancelled trips. The prototype prints A4 from this data and shares the summary through the OS share sheet or WhatsApp. |
+| `dailyChart(date)` | `GET /app/transport/chart?date=` | `view_daily_chart` | Non-cancelled generated or projected staff runs grouped by vehicle, driver and assignment state, planned and actual stop times, boarding and alighting users and groups, absences with reasons, and other non-cancelled trips. The prototype prints A4 from this data and copies the summary as text for Teams. |
 
 ### Write endpoints
 
@@ -263,6 +263,32 @@ All require an active Production Manager. They take the action time `at` and nee
 | pings | `POST /app/location` every `settings.location_interval_s` during a trip or run | the driver | `locationPings {driver_id, vehicle_id, job_id \| run_id, at, latitude, longitude, accuracy_m, speed_kmh, source}`; kept `settings.location_retention_days`. Only while a duty is in progress (the sharing notice says so). |
 | `livePositions()` / `pingsFor(jobId)` | `GET /live` / `GET /trips/{id}/track` | `view_live_map`; heads for their own trips | Last position per driver on duty; a trip's track. |
 | `arrivalPrompt(jobId, lat, lng)` / `recordGpsArrival(taskId)` | on each ping | the app | Within `settings.arrival_radius_m` of the next stop: "You are at X. Mark reached?"; the arrival time is kept as `gps_arrived_at` and used for punctuality before `reached_at`. |
+
+### The app's own actions (R8): `FieldService`
+Each one checks who is logged in and that the action is allowed, then calls the shared rule above. The endpoints are those of the shared rules.
+
+| Prototype | What it adds |
+|---|---|
+| `reachTask(taskId, {gps})` | `POST /app/driver/trip-tasks/{id}/reached`. Writes `reached_at`; with `gps` (the answer to the arrival question) also `gps_arrived_at`. Refused for a stop on hold or cancelled. |
+| `completeTask(taskId, {outcome, remark, photo, pod})` | A delivery on a goods trip needs a proof unless the outcome is not done. A stop on hold is refused. |
+| `finishTrip(jobId, {pod, outcome, remark, results})` | `results: {taskId: reason}` for every stop without a result (3+ characters); `outcome` and `remark` are for the trip's own end point. |
+| `startRun`, `startTrip` | Refused during a break ("End your break first."). |
+| `logOdometer(vehicleId, 'end', {km, photo, tonight})` | `tonight: {place: base \| accommodation \| other, location_id}` is required and sets the overnight custody. |
+| `startBreak`, `endBreak`, `answerBringBack`, `bringBackDone`, `askChange`, `breakOptions` | The driver's break, bring-back and change sheets. |
+| `createRequest`, `editRequest`, `cancelRequest`, `decideChange`, `recordBooking`, `markOutsideDone`, `cancelOutside` | The department head's actions. |
+| `savePlace('google' \| 'pin', place)` | Saves a place from the phone with `source: 'app'` and `needs_check: true`. |
+| `planRequests(ids, form)`, `addRequestToTrip`, `approveOutside`, `approveHeadArrangement`, `keepPlan`, `planAgain` | The planner's four ways to approve and the two answers to a change. A Flexible request must start inside its window. |
+| `applyStopOrder(jobId, taskIds)`, `addStopsToTrip(jobId, stops)`, `askBringBack(vehicleId)`, `pmArrangers()` | Stop order, "Add to this trip" from the driver's day, bring back, and who may arrange an outside vehicle. |
+
+**New or changed in the shared rules (R8):**
+- `editRequest`: the change is kept against the approved request (`change_request {changes, tasks, previous}`); asked stops are written only by `planAgain`; the same values again answer "Nothing changed."; everything put back returns `mode: 'withdrawn'` and the request is Approved. An unknown field is refused.
+- `keepPlan`: refused when the stops, the load or the vehicle type changed, or with too few seats.
+- `onTripFinished`: a stop on hold leaves the trip (`removed_from_job_id`) and its request stays Change requested.
+- `planPreview(ids, form)`, `orderTimes(jobId, taskIds)`, `addToTrip(…, {preview: true})`: the figures and warnings before saving. Ideas: `?preview=1` on the same endpoints.
+- `holdOf(vehicleId)`: who holds a vehicle, where, since when, and the open "bring it back". `vehicleTakenOut` ends the custody and the open ask when a trip or a run starts. `bringBackDone` also works after "Can't now".
+- `seenText(at)`: "last known" when the last position is older than 5 minutes.
+- An Emergency trip planned from a request sends `emergency_trip` to the driver in place of `trip_assigned`.
+- Requests have `flight_number`, `flight_time` and `hospital_mode`; the same words stand once in `instructions`.
 
 ### Departments (spec 11)
 | Action | Endpoint idea | Who | Rules |
@@ -1005,9 +1031,9 @@ Requests for a vehicle from a department. 3.2: department, priority (Emergency /
 | `pickup_location_id` | string | → `locations` | v1.0 mirror: the first stop when there are several, else the start. |
 | `drop_location_id` | string | → `locations` | v1.0 mirror: the last stop. |
 | `_created_seq` | number |  | Prototype only: creation order for "newest first" lists. The API uses created_at. |
-| `flight_number` *(runtime)* |  |  | Airport requests from the old app form. |
-| `flight_time` *(runtime)* |  |  | Airport requests from the old app form. |
-| `hospital_mode` *(runtime)* |  |  | Hospital: Drop, Pick-up or Both (old app form). |
+| `flight_number` *(runtime)* |  |  | Airport requests. Also written as a sentence in instructions, for the driver. |
+| `flight_time` *(runtime)* |  |  | Airport requests (HH:mm). |
+| `hospital_mode` *(runtime)* |  |  | Hospital requests: Drop, Pick-up or Both. Also in instructions. |
 
 ### `emergencyOnCallRosters`
 On-call driver and vehicle per day and night shift.

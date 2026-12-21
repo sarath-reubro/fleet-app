@@ -8,6 +8,7 @@
   const F = () => global.FieldService;
   const A = () => global.App;
   const P = () => global.PMScreens;
+  const RS = () => global.RequestService;
   const esc = value => U().esc(value);
   const fleetRoles = ['Production Manager', 'Management', 'Department Head']; // v1.1: heads see the board read-only (spec 3)
   const selections = new Map();
@@ -17,7 +18,8 @@
     const tabs = [
       { value: 'vehicles', label: 'Vehicles', perm: 'view_fleet_board' },
       { value: 'drivers', label: 'Drivers', perm: 'view_fleet_board' },
-      { value: 'chart', label: 'Chart', perm: 'view_daily_chart' }
+      { value: 'chart', label: 'Daily chart', perm: 'view_daily_chart' },
+      { value: 'map', label: 'Map', perm: 'view_live_map' }
     ].filter(tab => F().can(tab.perm));
     return tabs.length > 1 ? U().segmented(tabs, active, { name: 'fleet-view', hrefFor: v => '#/fleet/' + v }) : '';
   }
@@ -38,11 +40,44 @@
     const detail = kind === 'vehicle' ? S().getDriverName(duty.driver_id) : S().getVehicleLabel(duty.vehicle_id);
     const href = duty.kind === 'run' ? '../index.html#/daily-transport/detail/' + duty.id : '#/pm/trip/' + duty.id;
     const next = st.next;
-    const route = duty.job ? `${S().getLocationName(duty.job.start_location_id)} → ${S().getLocationName(duty.job.end_location_id)}` : '';
+    const route = duty.job ? P().placesOf(duty.job) : '';
     const summary = `<span><strong>${esc(duty.ref)}</strong> · ${esc(duty.title)} · ${esc(detail)}</span>`;
     return (readOnly ? `<div class="pm-duty-summary">${summary}</div>` :
       `<a class="pm-duty-link" href="${esc(href)}"${duty.kind === 'run' ? ' target="_blank" rel="noopener"' : ''}>${summary}${U().icon('chevron-right')}</a>`) +
       `${route ? `<div class="t-caption">${esc(route)}</div>` : ''}${next ? `<div class="t-caption">Next: ${esc(next.title)} at ${esc(V().minutesToTime(next.start))}</div>` : ''}`;
+  }
+
+  const readOnlyFor = ctx => ctx.role !== 'Production Manager';
+  // A driver on call is free for work, so both count as Free, as on the home screen.
+  const groupOf = st => (['free', 'on_call'].includes(st.code) ? 'Free' : st.label);
+
+  // One chip per state that exists now, plus the vehicles somebody holds away from the office.
+  function filterChips(path, items, show, held) {
+    const labels = [...new Set(items.map(x => groupOf(x.st)))].sort((a, b) => (b === 'Free') - (a === 'Free'));
+    const href = v => `#${path}${v ? '?show=' + encodeURIComponent(v) : ''}`;
+    const chips = labels.map(label => ({ label, n: items.filter(x => groupOf(x.st) === label).length }));
+    if (held) chips.push({ label: 'Held', n: held });
+    return P().chipRow([{ label: 'All', n: items.length, on: !show, href: href('') }, ...chips.map(c => ({ ...c, on: c.label === show, href: href(c.label === show ? '' : c.label) }))]);
+  }
+
+  // Who holds the vehicle and where, and what the driver answered to "bring it back".
+  function holdLines(hold, text) {
+    return hold ? `${text ? `<div data-pm-hold>${U().iconLine('geo-alt', text)}</div>` : ''}${hold.ask_text ? `<div data-pm-bring>${U().iconLine('arrow-return-left', hold.ask_text, 'warn')}</div>` : ''}` : '';
+  }
+  const bringButton = (hold, vehicleId) => (hold && hold.can_ask && F().can('create_trips') ? U().btnPrimary('Ask to bring it back', { icon: 'arrow-return-left', attrs: { 'data-pm-bring-back': vehicleId } }) : '');
+
+  function wireBringBack(root) {
+    root.querySelectorAll('[data-pm-bring-back]').forEach(b => b.addEventListener('click', async () => {
+      const id = b.dataset.pmBringBack;
+      const v = S().getById('vehicles', id);
+      const hold = RS().holdOf(id);
+      if (!hold) return;
+      const base = S().getLocationName(v.base_site_id);
+      if (!(await U().confirmSheet({ title: `Ask ${hold.driver} to bring ${v.registration_number} back?`, icon: 'arrow-return-left', confirmLabel: 'Ask to bring it back', message: `The vehicle is at ${hold.place}. The driver is asked to bring it to ${base} now.` }))) return;
+      const result = F().askBringBack(id);
+      U().toast(result.ok ? `Asked ${hold.driver} to bring ${v.registration_number} back.` : result.error, { error: !result.ok });
+      if (result.ok) A().rerender();
+    }));
   }
 
   function fleetFrame(active, content) {
@@ -85,65 +120,83 @@
     return U().listRow({ title, sub, time, attrs: { 'data-fleet-select': id, 'aria-pressed': 'false' } });
   }
 
+  function outsideRow({ job, booking }, readOnly) {
+    if (!readOnly && booking) return global.Outside.card({ booking }, { href: `#/outside/${booking.id}` });
+    const type = S().getById('vehicleTypes', (booking || job).vehicle_type_id) || {};
+    return U().infoCard({ id: job.trip_number || job.job_number, pills: U().chip((booking && booking.status) || job.status), title: `${type.name || 'Outside vehicle'}, ${U().time(job.planned_start)}`, lines: [['building', P().departmentText(job), 'muted']] });
+  }
+
   function vehicles(ctx) {
-    const readOnly = ctx.role === 'Management' || ctx.role === 'Department Head';
-    const list = S().peek('vehicles').filter(v => !['Retired', 'Inactive'].includes(v.status));
+    const readOnly = readOnlyFor(ctx);
+    const items = S().peek('vehicles').filter(v => !['Retired', 'Inactive'].includes(v.status)).map(v => ({ v, st: O().getVehicleStatusAt(v.id), hold: RS().holdOf(v.id) }));
+    const show = ctx.query.get('show') || '';
+    const list = items.filter(x => !show || (show === 'Held' ? x.hold : groupOf(x.st) === show));
+    const outside = RS().outsideToday(S().getRefDate());
     const rows = [];
-    const content = list.map(v => {
-      const st = O().getVehicleStatusAt(v.id);
-      rows.push(selectRow(v.id, v.make + ' ' + v.model, v.registration_number + ' · ' + P().formatReason(statusText(st))));
+    const content = list.map(({ v, st, hold: held }) => {
+      const hold = st.duty ? null : held;
+      const model = v.make + ' ' + v.model;
+      rows.push(selectRow(v.id, v.registration_number, model + ' · ' + P().formatReason(statusText(st))));
       const blocked = ['workshop', 'not_motorable', 'blocked'].includes(st.code);
       const issues = S().peek('vehicleIssues').filter(i => i.vehicle_id === v.id && i.status !== 'Closed');
       return U().card(`
         <div class="pm-fleet-head">${U().vehicleThumb(v)}<div>
-          <h2>${esc(v.make + ' ' + v.model)}</h2><div class="t-caption">${esc(v.registration_number)} · ${esc(P().capacity(v))} · ${esc(v.licence_category)}</div>
+          <h2>${esc(v.registration_number)}</h2><div class="t-caption">${esc(model)} · ${esc(P().capacity(v))} · ${esc(v.licence_category)}</div>
         </div></div>
         ${statusLine(st)}
         ${dutyLine(st, 'vehicle', readOnly)}
+        ${holdLines(hold, hold && hold.phrase)}
         ${readOnly && issues.length ? `<div class="t-caption">Open issues (${issues.length})</div>` : ''}
         ${!readOnly && issues.length ? `<details class="pm-fleet-issues"><summary>Open issues (${issues.length})</summary>
           ${issues.map(i => `<a class="pm-duty-link" href="../index.html#/vehicle-issues/detail/${esc(i.id)}" target="_blank" rel="noopener">
             <span>${esc(i.issue_number)} · ${esc(i.title)}</span>${U().icon('box-arrow-up-right')}</a>`).join('')}
         </details>` : ''}
-        ${readOnly ? '' : `<div class="pm-fleet-actions">
+        ${readOnly ? '' : `<div class="fleet-acts">${bringButton(hold, v.id)}<div class="pm-fleet-actions">
           ${blocked ? `<a class="btn btn-secondary" href="../index.html#/vehicles/replace/${esc(v.id)}" target="_blank" rel="noopener">Plan replacement</a>` :
             (F().can('create_trips') ? `<a class="btn btn-secondary" href="#/pm/trips/new?vehicle=${esc(v.id)}">Create trip</a>` : '')}
           ${F().can('report_issues') ? `<a class="btn btn-text" href="#/issue/new?vehicle=${esc(v.id)}">Report an issue</a>` : ''}
-        </div>`}`, { attrs: { 'data-pm-fleet-vehicle': v.id, 'data-fleet-item': v.id } });
+        </div></div>`}`, { attrs: { 'data-pm-fleet-vehicle': v.id, 'data-fleet-item': v.id } });
     });
-    return fleetFrame('vehicles', rows.length ? fleetSplit(rows, content.join(''), 'Vehicle details') :
-      U().card(U().emptyState({ icon: 'truck', text: 'No active vehicles.' })));
+    return fleetFrame('vehicles', `${filterChips('/fleet/vehicles', items, show, items.filter(x => x.hold).length)}
+      ${rows.length ? fleetSplit(rows, content.join(''), 'Vehicle details') : U().card(U().emptyState({ icon: 'truck', text: show ? 'No vehicle is in this state now.' : 'No active vehicles.' }))}
+      ${show ? '' : `${U().sectionTitle('Outside vehicles today')}${outside.length ? `<div class="stack" data-pm-outside>${outside.map(x => outsideRow(x, readOnly)).join('')}</div>` : '<p class="t-caption" data-pm-outside>No outside vehicles today.</p>'}`}`);
   }
 
   function drivers(ctx) {
-    const readOnly = ctx.role === 'Management' || ctx.role === 'Department Head';
+    const readOnly = readOnlyFor(ctx);
+    const items = S().getAllDriversWithUsers().filter(d => d.account_status === 'Active').map(d => ({ d, st: O().getDriverStatusAt(d.id) }));
+    const show = ctx.query.get('show') || '';
     const rows = [];
-    const list = S().getAllDriversWithUsers().filter(d => d.account_status === 'Active');
-    const content = list.map(d => {
-      const st = O().getDriverStatusAt(d.id);
+    const content = items.filter(x => !show || groupOf(x.st) === show).map(({ d, st }) => {
       const day = O().getDriverDaySummary(d.id, S().getRefDate());
       const partTime = S().isPartTime(d);
       const canStart = !readOnly && F().can('create_trips');
+      const log = st.duty ? null : S().peek('vehicleCustodyLogs').find(c => !c.to && c.driver_id === d.id);
+      const hold = log && RS().holdOf(log.vehicle_id);
       rows.push(selectRow(d.id, d.full_name, P().formatReason(statusText(st))));
       return U().card(`
-        <div class="pm-fleet-head">${U().avatar(d.full_name)}<div>
-          <h2>${esc(d.full_name)}</h2><div class="t-caption">${esc(d.driver_type)} · ${esc((d.licence_categories || []).join(', '))} · <span class="pm-nowrap">${esc(d.duty_start)}–${esc(d.duty_end)}</span></div>
-        </div></div>
+        <div class="pm-fleet-head">${U().avatar(d.full_name)}<div class="cr-main">
+          <h2>${esc(d.full_name)}</h2><div class="t-caption">${esc(d.driver_type)} · ${esc((d.licence_categories || []).join(', '))}<br>Duty ${esc(d.duty_start)}–${esc(d.duty_end)}</div>
+        </div>${!readOnly && d.phone ? `<a class="icon-btn call" href="${esc(global.Screens.telHref(d.phone))}" aria-label="Call ${esc(d.full_name)}">${U().icon('telephone-fill')}</a>` : ''}</div>
         ${statusLine(st)}
         ${dutyLine(st, 'driver', readOnly)}
+        ${holdLines(hold, st.code === 'break' ? '' : hold && `Has ${hold.vehicle} at ${hold.place} since ${U().time(hold.from)}`)}
         <div class="t-caption" data-pm-day-hours>Today so far: ${esc(V().formatHours(day.driving))} driving${partTime ? ' · ' + esc(V().formatHours(day.production)) + ' production' : ''}</div>
+        ${readOnly ? '' : `<div class="fleet-acts">${bringButton(hold, log && log.vehicle_id)}
         ${st.code === 'production' && partTime && canStart && F().can('release_drivers') ? U().btnSecondary('Release for a trip', { icon: 'person-check', attrs: { 'data-pm-release': d.id } }) : ''}
-        ${['free', 'on_call'].includes(st.code) && canStart ? `<a class="btn btn-secondary btn-block" href="#/pm/trips/new?driver=${esc(d.id)}">Create trip</a>` : ''}
+        ${['free', 'on_call'].includes(st.code) && canStart ? `<a class="btn btn-secondary btn-block" href="#/pm/trips/new?driver=${esc(d.id)}">Create trip</a>` : ''}</div>`}
       `, { attrs: { 'data-pm-fleet-driver': d.id, 'data-fleet-item': d.id } });
     });
-    return fleetFrame('drivers', rows.length ? fleetSplit(rows, content.join(''), 'Driver details') : U().card(U().emptyState({ icon: 'person-badge', text: 'No active drivers.' })));
+    return fleetFrame('drivers', `${filterChips('/fleet/drivers', items, show)}
+      ${rows.length ? fleetSplit(rows, content.join(''), 'Driver details') : U().card(U().emptyState({ icon: 'person-badge', text: show ? 'No driver is in this state now.' : 'No active drivers.' }))}`);
   }
 
-  A().route('/fleet/vehicles', { roles: fleetRoles, perm: ['view_fleet_board'], title: 'Fleet', screen: 'P07', tab: 'fleet', header: 'tab', render: vehicles, mount: wireFleetSelection });
+  A().route('/fleet/vehicles', { roles: fleetRoles, perm: ['view_fleet_board'], title: 'Fleet', screen: 'P07', tab: 'fleet', header: 'tab', render: vehicles, mount: (root, ctx) => { wireFleetSelection(root, ctx); wireBringBack(root); } });
   A().route('/fleet/drivers', {
     roles: fleetRoles, perm: ['view_fleet_board'], title: 'Fleet', screen: 'P08', tab: 'fleet', header: 'tab', render: drivers,
     mount: (root, ctx) => {
       wireFleetSelection(root, ctx);
+      wireBringBack(root);
       root.querySelectorAll('[data-pm-release]').forEach(btn => btn.addEventListener('click', async () => {
         const id = btn.dataset.pmRelease;
         if (await U().confirmSheet({
@@ -155,82 +208,57 @@
     }
   });
 
-  const fullName = p => S().getUserFullName(p.user_id);
-  function passengerList(pax) {
-    const groups = new Map();
-    pax.forEach(p => {
-      const group = p.group_id ? S().getGroupName(p.group_id) : 'Individual';
-      if (!groups.has(group)) groups.set(group, []);
-      groups.get(group).push(fullName(p));
-    });
-    return [...groups].map(([group, names]) => `<div><strong>${esc(group)}</strong><div>${names.map(esc).join(', ')}</div></div>`).join('');
-  }
+  // ---------------------------------------------------------------- P09: the day's runs with counts, never with names
+  const PARTS = [['Morning', r => r.start < '11:00'], ['Midday', r => r.start >= '11:00' && r.start < '16:00'], ['Evening', r => r.start >= '16:00']];
 
-  function chartRun({ run, status, driver, stops, absent }) {
-    const driverName = driver?.full_name || 'No driver';
+  function chartRun(run, date) {
+    const v = S().getById('vehicles', run.vehicle_id);
+    const seats = v ? Number(v.passenger_capacity) || 0 : 0;
+    // Staff get on and off on the way, so the seats are held against the most people on board at once.
+    const real = S().getById('dailyTransportRuns', run.id) || global.DailyTransportEngine.getRunsBetween(date, date).find(r => r.id === run.id);
+    const most = (real && O().maxPaxOnboard(real)) || run.count;
     return `<details class="card pm-chart-run" data-pm-chart-run="${esc(run.id)}" data-fleet-item="${esc(run.id)}">
       <summary>
-        <span><b>${esc(run.planned_start)}–${esc(run.planned_end)}</b><strong>${esc(run.name)}</strong><span class="t-caption">${esc(driverName)} · ${esc(run.run_number)} · ${run.passenger_count} employees</span></span>
+        <span><b>${esc(run.start)}–${esc(run.end)}</b><strong>${esc(run.name)}</strong><span class="t-caption">${esc(run.driver === 'NO DRIVER' ? 'No driver' : run.driver)} · ${esc(run.vehicle)}</span></span>
         ${U().icon('chevron-down')}
       </summary>
-      <div class="pm-badges">${U().chip(run.status === 'Unassigned' ? 'Needs driver' : run.status)}
-        ${['Driver unavailable', 'Cover driver', 'Changed for this day'].includes(status) ? U().chip(status) : ''}
-      </div>
-      <ol class="pm-chart-stops">${stops.map(s => `<li data-pm-chart-stop>
-        <strong>${esc(s.planned_time)} · ${esc(S().getLocationName(s.location_id))}</strong>
-        <div class="t-caption">${esc(s.activity)}${s.actual_time ? ' · Actual ' + esc(s.actual_time) : ''}</div>
-        ${s.on.length ? `<div data-pm-chart-on class="pm-chart-pax"><span>Getting on</span>${passengerList(s.on)}</div>` : ''}
-        ${s.off.length ? `<div data-pm-chart-off class="pm-chart-pax"><span>Getting off</span>${passengerList(s.off)}</div>` : ''}
-      </li>`).join('')}</ol>
-      ${absent.length ? `<div class="note-card" data-pm-chart-absent><strong>Not travelling</strong><div>${absent.map(a => `${esc(fullName(a))} (${esc(a.absence_reason)})`).join(', ')}</div></div>` : ''}
+      <div class="chart-load"><span>${esc(run.label)}</span>${seats ? `<span class="${most > seats ? 'pm-bad' : ''}">${most !== run.count ? `${most} at once in ` : ''}${seats} seats</span>` : ''}${U().chip(run.status === 'Unassigned' ? 'Needs driver' : run.status)}</div>
+      ${seats ? `<div class="progress" aria-hidden="true"><span style="width:${Math.min(100, Math.round((most / seats) * 100))}%"></span></div>` : ''}
+      <ol class="chart-stops">${run.stops.map(s => `<li data-pm-chart-stop><time>${esc(s.time)}</time><span class="ds-main"><b>${esc(s.place)}</b>${esc(s.activity)}${s.actual ? ` · Reached ${esc(s.actual)}` : ''}</span><span class="cs-count">${/expected/.test(s.text) ? `${run.count} expected` : ''}</span></li>`).join('')}</ol>
     </details>`;
   }
 
-  function chartShare(chart) {
-    const runs = chart.groups.flatMap(group => group.runs).map(row => row.run).sort((a, b) => a.planned_start.localeCompare(b.planned_start));
-    return [`*${chart.company} transport – ${V().formatDayShort(chart.date)}*`,
-      ...runs.map(r => `${r.planned_start} ${r.name} – ${r.driver_id ? S().getDriverName(r.driver_id) : 'NO DRIVER'} (${S().getVehicleLabel(r.vehicle_id)}, ${r.passenger_count} pax)`),
-      ...chart.trips.map(j => `${U().time(j.planned_start)} ${j.trip_number} ${S().getTripTypeName(j.trip_type_id)} – ${S().getDriverName(j.driver_id)} (${S().getVehicleLabel(j.vehicle_id)})`)
-    ].join('\n');
-  }
-
   function printHtml(chart) {
-    const runTable = ({ run, driver, stops, absent }) => `<h3>${esc(run.planned_start)}–${esc(run.planned_end)} · ${esc(run.name)} · ${esc(driver?.full_name || 'No driver')}</h3>
-      <table class="ps-table"><thead><tr><th>Time</th><th>Stop</th><th>Activity</th><th>Getting on</th><th>Getting off</th><th>Actual</th></tr></thead>
-      <tbody>${stops.map(s => `<tr><td>${esc(s.planned_time)}</td><td>${esc(S().getLocationName(s.location_id))}</td><td>${esc(s.activity)}</td>
-        <td>${s.on.map(fullName).map(esc).join(', ')}</td><td>${s.off.map(fullName).map(esc).join(', ')}</td><td>${esc(s.actual_time || '—')}</td></tr>`).join('')}</tbody></table>
-      ${absent.length ? `<p>Not travelling: ${absent.map(a => `${esc(fullName(a))} (${esc(a.absence_reason)})`).join(', ')}</p>` : ''}`;
+    const runTable = run => `<h3>${esc(run.start)}–${esc(run.end)} · ${esc(run.name)} (${esc(run.ref)})</h3><p>${esc(run.vehicle)} · ${esc(run.driver === 'NO DRIVER' ? 'No driver' : run.driver)} · ${esc(run.label)}</p>
+      <table class="ps-table"><thead><tr><th>Time</th><th>Stop</th><th>Activity</th><th>People</th><th>Actual</th></tr></thead>
+      <tbody>${run.stops.map(s => `<tr><td>${esc(s.time)}</td><td>${esc(s.place)}</td><td>${esc(s.activity)}</td><td>${esc(s.text)}</td><td>${esc(s.actual || '—')}</td></tr>`).join('')}</tbody></table>`;
     return `<article class="ps pm-chart-print"><h1>Daily transport chart</h1><p>${esc(chart.company)} · ${esc(U().fullDate(chart.date))}</p>
-      ${chart.groups.map(({ vehicle, runs }) => `<h2>${esc(vehicle ? `${vehicle.registration_number} · ${vehicle.make} ${vehicle.model}` : 'No vehicle')}</h2>${runs.map(runTable).join('')}`).join('') || '<p>No staff runs on this day.</p>'}
-      <h2>Other trips</h2>${chart.trips.map(j => `<p>${esc(U().time(j.planned_start))} · ${esc(j.trip_number)} · ${esc(S().getTripTypeName(j.trip_type_id))} ·
-        ${esc(S().getLocationName(j.start_location_id))} → ${esc(S().getLocationName(j.end_location_id))} · ${esc(S().getVehicleLabel(j.vehicle_id))} · ${esc(S().getDriverName(j.driver_id))} · ${esc(j.status)}</p>`).join('') || '<p>No other trips.</p>'}</article>`;
+      ${chart.runs.map(runTable).join('') || '<p>No staff runs on this day.</p>'}
+      <h2>Other trips</h2>${chart.trips.map(j => `<p>${esc(j.start)}–${esc(j.end)} · ${esc(j.ref)} · ${esc(j.name)} · ${esc(j.vehicle)} · ${esc(j.driver)} · ${esc(j.status)}</p>`).join('') || '<p>No other trips.</p>'}</article>`;
   }
 
   function renderChart(ctx) {
     const date = ctx.query.get('date') || S().getRefDate();
-    const chart = F().dailyChart(date);
-    const groups = chart.groups.map(({ vehicle, runs }) => ({
-      name: vehicle ? `${vehicle.make} ${vehicle.model}` : 'No vehicle', plate: vehicle?.registration_number,
-      runs: runs.sort((a, b) => a.run.planned_start.localeCompare(b.run.planned_start))
-    }));
-    const rows = groups.flatMap(({ name, plate, runs }) => runs.map(({ run }) => selectRow(run.id, run.name, plate ? `${name} · ${plate}` : name, run.planned_start)));
-    const content = groups.map(({ name, plate, runs }) => `
-      <div class="section-title chart-vehicle"><span class="st-text">${esc(name)}${plate ? ` · <span class="pm-nowrap">${esc(plate)}</span>` : ''}</span></div>
-      ${runs.map(chartRun).join('')}
-    `).join('');
+    const chart = O().dailyChart(date);
+    const part = PARTS.find(([k]) => k === ctx.query.get('part'));
+    const href = p => `${chartPath}?date=${date}${p ? '&part=' + p : ''}`;
+    const runs = chart.runs.filter(r => !part || part[1](r));
+    const trips = S().peek('jobs').filter(j => j.date === date && j.status !== 'Cancelled').sort((a, b) => String(a.planned_start).localeCompare(String(b.planned_start)));
+    const rows = runs.map(r => selectRow(r.id, r.name, r.vehicle, r.start));
     return `<div class="screen-pad pm-screen">
       ${ctx.role !== 'Driver' ? fleetTabs('chart') : ''}
-      ${P().dayPicker(date, chartPath)}
-      ${['Management', 'Department Head'].includes(ctx.role) ? '' : `<div class="pm-grid">
-        ${U().btnPrimary('Print / PDF', { icon: 'printer', attrs: { 'data-pm-chart-print': true } })}
-        <a class="btn btn-secondary" href="https://wa.me/?text=${encodeURIComponent(chartShare(chart))}" target="_blank" rel="noopener" data-pm-chart-share>${U().icon('whatsapp')}<span>Share</span></a>
-      </div>`}
-      ${rows.length ? fleetSplit(rows, content, 'Run stops and passengers') :
-        U().card(U().emptyState({ icon: 'bus-front', text: 'No staff runs on this day.' }))}
+      <div class="lean">${P().dayPicker(date, chartPath)}</div>
+      ${P().chipRow([{ label: 'All', n: chart.runs.length, on: !part, href: href('') }, ...PARTS.map(([label, fn]) => ({ label, n: chart.runs.filter(fn).length, on: !!part && part[0] === label, href: href(label) })).filter(c => c.n || c.on)])}
+      ${rows.length ? fleetSplit(rows, runs.map(r => chartRun(r, date)).join(''), 'Run stops') :
+        U().card(U().emptyState({ icon: 'bus-front', text: part ? 'No staff runs in this part of the day.' : 'No staff runs on this day.' }))}
       ${U().sectionTitle('Other trips')}
-      ${chart.trips.length ? U().card(chart.trips.map(j => ctx.role === 'Production Manager' ? P().tripRow(j) : U().listRow({
+      ${!trips.length ? '<p class="t-caption">No other trips.</p>' : ctx.role === 'Production Manager' ? `<div class="stack">${trips.map(P().tripRow).join('')}</div>` : U().card(trips.map(j => U().listRow({
         time: U().time(j.planned_start), title: `${j.trip_number} · ${S().getTripTypeName(j.trip_type_id)}`, sub: `${S().getLocationName(j.start_location_id)} → ${S().getLocationName(j.end_location_id)}`, chip: j.status
-      })).join(''), { flush: true }) : '<p class="t-caption">No other trips.</p>'}
+      })).join(''), { flush: true })}
+      ${ctx.role !== 'Production Manager' ? '' : `${U().sectionTitle('Share this chart')}<div class="pm-grid pm-quick">
+        ${U().btnSecondary('Print or PDF', { icon: 'printer', attrs: { 'data-pm-chart-print': true } })}
+        ${U().btnSecondary('Copy for Teams', { icon: 'clipboard', attrs: { 'data-pm-chart-share': true } })}
+      </div>`}
     </div>`;
   }
 
@@ -241,25 +269,24 @@
     mount: (root, ctx) => {
       P().wireDate(root, chartPath);
       wireFleetSelection(root, ctx);
-      if (ctx.role === 'Management') return;
       const date = ctx.query.get('date') || S().getRefDate();
-      root.querySelector('[data-pm-chart-print]').addEventListener('click', () => {
+      root.querySelector('[data-pm-chart-print]')?.addEventListener('click', () => {
         let printRoot = document.getElementById('printRoot');
         if (!printRoot) {
           printRoot = document.createElement('div');
           printRoot.id = 'printRoot';
           document.body.appendChild(printRoot);
         }
-        printRoot.innerHTML = printHtml(F().dailyChart(date));
+        printRoot.innerHTML = printHtml(O().dailyChart(date));
         document.body.classList.add('printing');
         global.print();
         setTimeout(global.DriverDay.endPrint, 500);
       });
-      root.querySelector('[data-pm-chart-share]').addEventListener('click', e => {
-        if (!navigator.share) return;
-        e.preventDefault();
-        navigator.share({ title: `Daily transport chart · ${U().fullDate(date)}`, text: chartShare(F().dailyChart(date)) }).catch(() => {});
+      root.querySelector('[data-pm-chart-share]')?.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(O().chartShareText(date)); U().toast('Copied. Paste it in Teams.'); } catch (e) { U().toast('This phone does not allow copying.', { error: true }); }
       });
     }
   });
+
+  global.Fleet = { roles: fleetRoles, tabs: fleetTabs };
 })(window);

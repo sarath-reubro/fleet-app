@@ -26,7 +26,7 @@
     if (have) return null;
     return ADMIN_NOTE(title, message, relatedType, relatedId);
   }
-  const FIELD_WORDS = { purpose: 'Purpose', instructions: 'Instructions', passengers: 'Passengers', passenger_names: 'Passenger names', priority: 'Priority', goods_items: 'Goods', return_needed: 'Return', return_time: 'Return time', fixed_at: 'Time', window_from: 'Window from', needed_by: 'Needed by', start_location_id: 'Start', vehicle_type_id: 'Vehicle type' };
+  const FIELD_WORDS = { purpose: 'Purpose', instructions: 'Instructions', passengers: 'Passengers', passenger_names: 'Passenger names', priority: 'Priority', goods_items: 'Goods', return_needed: 'Return', return_time: 'Return time', fixed_at: 'Time', window_from: 'Window from', needed_by: 'Needed by', start_location_id: 'Start', vehicle_type_id: 'Vehicle type', outside_self_arrange: 'Outside vehicle', attachment: 'Attachment', flight_number: 'Flight', flight_time: 'Flight time', hospital_mode: 'Hospital', tasks: 'Stops', department_id: 'Department', trip_type_id: 'Category' };
   const fieldWord = (k) => FIELD_WORDS[k] || (k ? k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ') : k);
 
   // ---------------------------------------------------------------- constants
@@ -39,6 +39,7 @@
   const OUTSIDE_STATUSES = ['To arrange', 'Booked', 'Completed', 'Cancelled'];
   const CHANGE_KINDS = { move_task: 'This task is at another place', add_stop: 'Add a stop' };
   const BRING_BACK_ANSWERS = ['On my way', "Can't now"];
+  const BRING_BACK_OPEN = ['Asked', 'On my way'];
   const EVENTS = ['request_submitted', 'emergency_request', 'request_changed', 'request_cancelled', 'task_cancelled_by_requester', 'trip_updated',
     'driver_change_asked', 'driver_change_escalated', 'driver_change_decided', 'outside_to_arrange', 'outside_booked', 'bring_back', 'bring_back_answer',
     'task_partly_done', 'request_closed', 'request_approved', 'request_rejected', 'trip_started', 'trip_completed', 'trip_cancelled', 'trip_assigned', 'trip_changed'];
@@ -309,6 +310,9 @@
   }
 
   function requestEvent(requestId, at, status, event, by) {
+    // The requester reads this history: "(app)" only matters in the office's activity log.
+    const plain = (t) => String(t || '').replace(/ \(app\)/g, '');
+    event = plain(event); by = plain(by);
     return S().create('requestEvents', { request_id: requestId, time: at.stamp || at, status, event, by: by || 'System' }, 'REV');
   }
   function tripLog(jobId, at, event) { return S().create('jobStatusLogs', { job_id: jobId, time: at.stamp || at, event }, 'JSL'); }
@@ -419,10 +423,24 @@
     return e;
   }
 
+  // Flight and hospital travel in their own fields and in the note the driver sees. A sentence already in the note is not
+  // repeated; after an edit the sentence of the old flight or hospital leaves the note.
+  function travelSentences(x) {
+    const num = norm(x.flight_number); const ft = norm(x.flight_time); const hospital = norm(x.hospital_mode);
+    return [(num || ft) && `${(`Flight ${num}${ft ? ' at ' + ft : ''}`).replace(/\s+/g, ' ').trim()}.`, hospital && `Hospital: ${hospital}.`].filter(Boolean);
+  }
+  function composeRequestText(note, now, before) {
+    const bits = travelSentences(now);
+    let base = norm(note);
+    travelSentences(before || {}).filter(x => !bits.includes(x)).forEach(x => { base = base.replace(x, ' ').replace(/ {2,}/g, ' ').trim(); });
+    return [...bits.filter(x => !base.includes(x.replace(/\.$/, ''))), base].filter(Boolean).join(' ').trim();
+  }
+
   function createRequest(form, actor, opts) {
-    const errors = validateRequest(form, actor);
+    const f = { ...(form || {}) };
+    f.instructions = composeRequestText(f.instructions, f);
+    const errors = validateRequest(f, actor);
     if (Object.keys(errors).length) return { ok: false, errors, error: errors.form || Object.values(errors)[0] };
-    const f = form;
     const at = nowAt(opts);
     const cat = S().getById('tripTypes', f.trip_type_id);
     const isGoods = cat.classification === 'Goods';
@@ -439,6 +457,7 @@
       passengers: isGoods ? 0 : Number(f.passengers), passenger_names: isGoods ? '' : norm(f.passenger_names), guest_details: '',
       goods_items: isGoods ? (f.goods_items || []).map(g => ({ material: g.material, custom_material: g.material === 'Other' ? norm(g.custom_material) : '', quantity: Number(g.quantity), unit: g.unit, weight_kg: g.weight_kg === '' || g.weight_kg === undefined || g.weight_kg === null ? null : Number(g.weight_kg) })) : [],
       return_needed: !!f.return_needed, return_time: f.return_needed ? (f.return_time || '') : '', purpose: norm(f.purpose), instructions: norm(f.instructions), attachment: f.attachment || null,
+      flight_number: norm(f.flight_number), flight_time: norm(f.flight_time), hospital_mode: norm(f.hospital_mode),
       status: 'Pending', created_at: at.stamp, source: actor.kind === 'admin' ? 'Web' : 'App',
       reviewed_by: '', reviewed_at: null, approval_remarks: '', rejection_reason: '', linked_job_id: null, cancel_reason: '', cancelled_at: null, cancelled_by: '', change_request: null, closed_at: null
     };
@@ -525,29 +544,119 @@
   const STARTED = (j) => ['On Trip', 'Completed'].includes(j.status);
 
   // Spec 5, "Change time or details".
-  function editRequest(requestId, patch, actor, opts) {
+  const EDIT_FIELDS = ['priority', 'fixed_at', 'window_from', 'needed_by', 'start_location_id', 'passengers', 'passenger_names', 'goods_items', 'vehicle_type_id', 'purpose', 'instructions', 'return_needed', 'return_time', 'attachment', 'outside_self_arrange', 'flight_number', 'flight_time', 'hospital_mode', 'department_id', 'trip_type_id'];
+  const EDIT_KNOWN = new Set([...EDIT_FIELDS, 'tasks', 'requester_id', 'copied_from_request_id']);
+  const attachmentName = (v) => (!v ? null : (typeof v === 'string' ? v : (v.name || v.filename || null)));
+  function taskSnap(t) {
+    return { location_id: t.location_id, activity: t.activity, description: norm(t.description), contact_name: norm(t.contact_name), contact_phone: norm(t.contact_phone) };
+  }
+  function sameEditValue(k, a, b) {
+    if (k === 'fixed_at' || k === 'window_from' || k === 'needed_by') return stamp16(a || '') === stamp16(b || '');
+    if (k === 'passengers') return Number(a || 0) === Number(b || 0);
+    if (k === 'return_needed' || k === 'outside_self_arrange') return !!a === !!b;
+    if (k === 'attachment') return attachmentName(a) === attachmentName(b);
+    if (k === 'goods_items') return JSON.stringify(a || []) === JSON.stringify(b || []);
+    if (k === 'vehicle_type_id' || k === 'department_id' || k === 'trip_type_id' || k === 'start_location_id') return (a || null) === (b || null);
+    if (k === 'tasks') return JSON.stringify((a || []).map(taskSnap)) === JSON.stringify((b || []).map(taskSnap));
+    return norm(a) === norm(b);
+  }
+  function storedEdit(k, v) {
+    if (k === 'attachment') return attachmentName(v);
+    if (k === 'passengers') return Number(v || 0);
+    if (k === 'return_needed' || k === 'outside_self_arrange') return !!v;
+    if (k === 'fixed_at' || k === 'window_from' || k === 'needed_by') return v ? stamp16(v) : null;
+    if (k === 'vehicle_type_id' || k === 'department_id' || k === 'trip_type_id' || k === 'start_location_id') return v || null;
+    if (k === 'goods_items') return v || [];
+    return norm(v);
+  }
+  // An open change is still waiting for the planner. After Keep plan or Plan again the snapshot is history.
+  function openChange(r) {
+    return r.status === 'Change requested' && r.change_request && !r.change_request.decided;
+  }
+  function editRequest(requestId, patchIn, actor, opts) {
     const r = S().getById('vehicleRequests', requestId);
     if (!r) return fail('This request was not found.');
     if (!actsForRequester(actor, r) && !isPlanner(actor)) return fail('You can change only your department\'s requests.');
     if (CLOSED_REQUEST.includes(r.status)) return fail(`This request is ${r.status.toLowerCase()}. Use Request again for a new one.`);
     const trips = tripsOfRequest(r);
     if (r.status === 'In progress' || trips.some(STARTED)) return fail('The driver has started. Phone the production manager, who changes the trip.');
+    const unknown = Object.keys(patchIn || {}).filter(k => !EDIT_KNOWN.has(k));
+    if (unknown.length) return fail(`This field cannot be changed: ${unknown[0]}.`, unknown[0]);
+    if (patchIn && patchIn.requester_id && patchIn.requester_id !== r.requester_id) return fail('You cannot change who the request is for.', 'requester_id');
+    const patch = { ...(patchIn || {}) };
+    delete patch.requester_id;
+    delete patch.copied_from_request_id;
     const at = nowAt(opts);
     const tasksNow = tasksOfRequest(r.id);
-    const merged = { ...r, ...patch, tasks: patch.tasks || tasksNow.map(t => ({ location_id: t.location_id, activity: t.activity, description: t.description, contact_name: t.contact_name, contact_phone: t.contact_phone })) };
+    const jobSnaps = tasksNow.map(taskSnap);
+    const changing = openChange(r);
+    const askedNow = changing && (r.change_request.tasks || (r.change_request.changes && r.change_request.changes.tasks));
+    const visibleTasks = (askedNow && askedNow.length) ? askedNow.map(taskSnap) : jobSnaps.map(taskSnap);
+    const proposed = {};
+    EDIT_FIELDS.forEach(k => { proposed[k] = r[k]; });
+    EDIT_FIELDS.forEach(k => { if (patch[k] !== undefined) proposed[k] = patch[k]; });
+    if (patch.flight_number !== undefined || patch.flight_time !== undefined || patch.hospital_mode !== undefined) {
+      proposed.instructions = composeRequestText(proposed.instructions, proposed, r);
+    }
+    const proposedTasks = Array.isArray(patch.tasks) ? patch.tasks.map(taskSnap) : visibleTasks.map(taskSnap);
+    const sameVisible = EDIT_FIELDS.every(k => sameEditValue(k, proposed[k], r[k])) && sameEditValue('tasks', proposedTasks, visibleTasks);
+    if (sameVisible) return fail('Nothing changed.');
+    const merged = { ...r, ...proposed, tasks: proposedTasks };
     const errors = validateRequest(merged, actor.kind === 'admin' ? actor : (isHead(actor) || r.requester_id === actor.id ? actor : actorAdmin()), { editing: r });
     delete errors.form;
     if (Object.keys(errors).length) return { ok: false, errors, error: Object.values(errors)[0] };
-    const FIELDS = ['priority', 'fixed_at', 'window_from', 'needed_by', 'start_location_id', 'passengers', 'passenger_names', 'goods_items', 'vehicle_type_id', 'purpose', 'instructions', 'return_needed', 'return_time'];
+    const prev = changing ? (r.change_request.previous || {}) : null;
+    const baseScalars = {};
+    EDIT_FIELDS.forEach(k => { baseScalars[k] = prev && prev[k] !== undefined ? prev[k] : r[k]; });
+    const baseTasks = (prev && Array.isArray(prev.tasks)) ? prev.tasks.map(taskSnap) : jobSnaps.map(taskSnap);
     const changes = {};
-    FIELDS.forEach(k => { if (patch[k] !== undefined && JSON.stringify(patch[k]) !== JSON.stringify(r[k])) changes[k] = patch[k]; });
-    const describe = () => Object.keys(changes).map(k => (k === 'fixed_at' ? `Time ${when(r.fixed_at)} → ${when(changes.fixed_at)}` : k === 'needed_by' ? `Needed by ${when(changes.needed_by)}` : `${fieldWord(k)}: ${changes[k] ?? '—'}`)).join(', ') || 'details';
+    EDIT_FIELDS.forEach(k => {
+      if (sameEditValue(k, proposed[k], baseScalars[k])) return;
+      changes[k] = storedEdit(k, proposed[k]);
+    });
+    if (!sameEditValue('tasks', proposedTasks, baseTasks)) changes.tasks = proposedTasks.map(taskSnap);
+    const stopNames = (list) => (list || []).map(t => locName(t.location_id)).filter(Boolean).join(', ') || '—';
+    const fromOf = (k) => baseScalars[k];
+    const describe = () => Object.keys(changes).map(k => {
+      if (k === 'fixed_at') return `Time ${when(fromOf('fixed_at'))} → ${when(changes.fixed_at)}`;
+      if (k === 'needed_by') return `Needed by ${when(changes.needed_by)}`;
+      if (k === 'tasks') return `Stops: ${stopNames(baseTasks)} → ${stopNames(changes.tasks)}`;
+      if (k === 'goods_items') return 'Goods: changed';
+      if (k === 'return_needed' || k === 'outside_self_arrange') return `${fieldWord(k)}: ${changes[k] ? 'yes' : 'no'}`;
+      if (k === 'attachment') return `Attachment: ${attachmentName(fromOf('attachment')) || '—'} → ${attachmentName(changes[k]) || '—'}`;
+      if (k === 'start_location_id') return `Start: ${locName(fromOf('start_location_id'))} → ${locName(changes[k])}`;
+      if (k === 'vehicle_type_id') return `Vehicle type: ${typeName(fromOf('vehicle_type_id'))} → ${typeName(changes[k])}`;
+      return `${fieldWord(k)}: ${changes[k] ?? '—'}`;
+    }).join(', ') || 'details';
+    if (!Object.keys(changes).length) {
+      if (!changing) return fail('Nothing changed.');
+      const back = { status: 'Approved', change_request: null };
+      EDIT_FIELDS.forEach(k => {
+        const next = storedEdit(k, baseScalars[k]);
+        if (!sameEditValue(k, next, r[k])) back[k] = next;
+      });
+      S().batch(() => {
+        S().update('vehicleRequests', r.id, back);
+        const fresh = S().getById('vehicleRequests', r.id);
+        S().update('vehicleRequests', r.id, legacyMirrors(fresh, tasksNow));
+        tasksNow.forEach(t => S().update('jobTasks', t.id, { on_hold: false }));
+        trips.forEach(j => tripLog(j.id, at, `Change taken back by ${actor.name}. The request is as it was approved.`));
+        requestEvent(r.id, at, 'Approved', `Change taken back by ${actor.name}. The request is as it was approved.`, actor.name);
+        notifyPlanners('request_changed', `${r.id} change taken back`, `${actor.name} took back the change on ${r.id}. The request is as it was approved.`, { type: 'vehicleRequest', id: r.id }, actor.id);
+        trips.forEach(j => notifyDriver('trip_changed', j.driver_id, `${tripNo(j)}: change taken back`, `${r.id} is as it was approved.`, { type: 'job', id: j.id }));
+        LOG('Vehicle Requests', 'Update', `${actor.name} took back the change on ${r.id}`, 'vehicleRequest', r.id, []);
+      });
+      return { ok: true, request: S().getById('vehicleRequests', r.id), mode: 'withdrawn' };
+    }
+    const scalar = {};
+    EDIT_FIELDS.forEach(k => {
+      const next = storedEdit(k, proposed[k]);
+      if (!sameEditValue(k, next, r[k])) scalar[k] = next;
+    });
     if (r.status === 'Pending') {
       S().batch(() => {
-        const next = { ...changes };
-        if (next.fixed_at) next.fixed_at = stamp16(next.fixed_at);
-        S().update('vehicleRequests', r.id, next);
-        if (patch.tasks) replaceRequestTasks(r.id, patch.tasks);
+        S().update('vehicleRequests', r.id, scalar);
+        if (changes.tasks) replaceRequestTasks(r.id, changes.tasks);
         const fresh = S().getById('vehicleRequests', r.id);
         S().update('vehicleRequests', r.id, legacyMirrors(fresh, tasksOfRequest(r.id)));
         requestEvent(r.id, at, 'Pending', `Changed by ${actor.name}: ${describe()}`, actor.name);
@@ -555,12 +664,14 @@
       });
       return { ok: true, request: S().getById('vehicleRequests', r.id), mode: 'edited' };
     }
-    // Approved, trip not started → Change requested; tasks On hold; planners decide (keep the plan or plan again).
-    const previous = (r.change_request && r.change_request.previous) || Object.fromEntries(FIELDS.map(k => [k, r[k]]));
+    // Approved, or a change already waiting: the difference is always against what was approved.
+    const previous = changing ? r.change_request.previous : { ...Object.fromEntries(EDIT_FIELDS.map(k => [k, r[k]])), tasks: jobSnaps.map(t => ({ ...t })) };
+    const meta = changing ? r.change_request : { requested_at: at.stamp, by: actor.name, by_user_id: actor.kind === 'user' ? actor.id : null };
     S().batch(() => {
-      const next = { ...changes };
-      if (next.fixed_at) next.fixed_at = stamp16(next.fixed_at);
-      S().update('vehicleRequests', r.id, { ...next, status: 'Change requested', change_request: { requested_at: at.stamp, by: actor.name, by_user_id: actor.kind === 'user' ? actor.id : null, changes, previous } });
+      S().update('vehicleRequests', r.id, {
+        ...scalar, status: 'Change requested',
+        change_request: { requested_at: meta.requested_at, by: meta.by, by_user_id: meta.by_user_id, changes, tasks: (changes.tasks && changes.tasks.length) ? changes.tasks : null, previous }
+      });
       const fresh = S().getById('vehicleRequests', r.id);
       S().update('vehicleRequests', r.id, legacyMirrors(fresh, tasksOfRequest(r.id)));
       tasksNow.forEach(t => S().update('jobTasks', t.id, { on_hold: true }));
@@ -714,6 +825,22 @@
     return { conflicts, st, en, v };
   }
 
+  // What planNewTrip would write for these requests, without writing it: every stop in order with its time, and the warnings.
+  function planPreview(requestIds, form) {
+    const f = form || {};
+    const list = (requestIds || []).map(id => S().getById('vehicleRequests', id)).filter(Boolean);
+    if (!list.length || !f.date || !f.start_time) return { stops: [], warnings: [] };
+    const tasks = list.flatMap(r => tasksOfRequest(r.id).filter(t => t.status !== 'Cancelled'));
+    const start = list[0].start_location_id || list[0].pickup_location_id;
+    const plannedStart = `${f.date}T${f.start_time}`;
+    const times = timesFor(start, tasks, plannedStart);
+    return {
+      start_place: locName(start), start_time: f.start_time,
+      stops: tasks.map((t, i) => ({ task_id: t.id, request_id: t.request_id, place: locName(t.location_id), activity: ACTIVITIES[t.activity] || '', time: t.planned_time || times[i].time, fixed: times[i].fixed, late: times[i].late })),
+      warnings: f.vehicle_id ? planWarnings(f.vehicle_id, list, tasks, plannedStart, start) : []
+    };
+  }
+
   // Outcome 1 (one request) and 3 (Combine: several) → one new company trip.
   // form: { date, start_time, end_time, driver_id, vehicle_id, task_times: {taskId: 'HH:MM'}, remarks, release, allow_conflicts,
   //         end_location_id (default: back to the start) }
@@ -765,6 +892,8 @@
       total_weight_kg: goods.reduce((a, g) => a + (Number(g.weight_kg) || 0), 0), repeat_series_id: null, pod: null
     };
     const warnings = planWarnings(f.vehicle_id, fresh, tasks, plannedStart, startLoc);
+    // An Emergency trip reaches the driver as the full-screen alert, however it was planned.
+    const emergencyPush = () => notifyDriver('emergency_trip', f.driver_id, `EMERGENCY ${no}`, `EMERGENCY ${no}: ${locName(job.start_location_id)} to ${locName(job.end_location_id)} at ${f.start_time}.`, { type: 'job', id });
     S().batch(() => {
       S().create('jobs', job, 'JOB');
       tasks.forEach((t, i) => S().update('jobTasks', t.id, { job_id: id, sequence: i + 1, planned_time: (f.task_times && f.task_times[t.id]) || t.planned_time || times[i].time, on_hold: false, trip_point: legacyEnd ? 'end' : null }));
@@ -782,14 +911,16 @@
         notifyUser('request_approved', r.requester_id, title, message, { type: 'vehicleRequest', id: r.id });
       });
       if (legacyEnd) {
-        notifyDriver('trip_assigned', f.driver_id, `Trip ${no}`, `${no}: ${cat ? cat.name : 'Trip'} on ${dayLabel(f.date)} at ${f.start_time}.`, { type: 'job', id });
+        if (job.priority === 'Emergency') emergencyPush();
+        else notifyDriver('trip_assigned', f.driver_id, `Trip ${no}`, `${no}: ${cat ? cat.name : 'Trip'} on ${dayLabel(f.date)} at ${f.start_time}.`, { type: 'job', id });
         adminNoteOnce('Vehicle request approved', `${fresh[0].request_number || fresh[0].id} approved by ${actor.name}. Linked trip ${no} created.`, 'vehicleRequest', fresh[0].id);
         adminNoteOnce('Trip Assigned', `${no} assigned to ${driver.full_name}.`, 'job', id);
         LOG('Vehicle Requests', 'Approve', `Approved ${fresh[0].request_number || fresh[0].id} and created trip ${no}`, 'vehicleRequest', fresh[0].id, [
           { field: 'Status', previous: 'Pending', updated: 'Approved' }, { field: 'Linked Trip', previous: '—', updated: no }
         ]);
       } else {
-        notifyDriver('trip_assigned', f.driver_id, `New trip ${no}`, `${no}: ${cat ? cat.name : 'Trip'} on ${when(plannedStart)}. First stop ${locName(tasks[0] ? tasks[0].location_id : endLoc)}.`, { type: 'job', id });
+        if (job.priority === 'Emergency') emergencyPush();
+        else notifyDriver('trip_assigned', f.driver_id, `New trip ${no}`, `${no}: ${cat ? cat.name : 'Trip'} on ${when(plannedStart)}. First stop ${locName(tasks[0] ? tasks[0].location_id : endLoc)}.`, { type: 'job', id });
         LOG('Vehicle Requests', 'Approve', `${actor.name} planned ${fresh.map(r => r.id).join(', ')} on ${no} (${driver.full_name}, ${res.v.registration_number})`, 'vehicleRequest', fresh[0].id, []);
       }
     });
@@ -824,9 +955,11 @@
     const newEnd = fromAbs(absMin(oldEnd) + extra);
     const st = tm(timeOf(job.planned_start)); let en = tm(timeOf(newEnd)) + S().daysBetween(job.date, dateOf(newEnd)) * 1440;
     const conflicts = job.vehicle_id ? O().findConflicts({ vehicleId: job.vehicle_id, driverId: job.driver_id, date: job.date, start: st, end: en, excludeIds: [job.id] }) : [];
-    if (conflicts.length && !opts.allow_conflicts) return { ...fail(`Busy after the change: ${conflicts.map(c => `${c.ref} ${c.window}`).join(', ')}.`, 'conflicts'), conflicts };
     const all = [...requestIdsOfTrip(job).map(id => S().getById('vehicleRequests', id)).filter(Boolean), r];
     const warnings = planWarnings(job.vehicle_id, all, [...existing, ...adding], job.planned_start, job.start_location_id);
+    // opts.preview: the same checks and figures, nothing is saved.
+    if (opts.preview) return { ok: true, job: { ...job }, conflicts, warnings, new_end: stamp16(newEnd), extra_minutes: extra, extra_km: Math.round(ins.km * 10) / 10 };
+    if (conflicts.length && !opts.allow_conflicts) return { ...fail(`Busy after the change: ${conflicts.map(c => `${c.ref} ${c.window}`).join(', ')}.`, 'conflicts'), conflicts };
     const times = timesFor(job.start_location_id, [...existing, ...adding], job.planned_start);
     S().batch(() => {
       adding.forEach((t, i) => S().update('jobTasks', t.id, { job_id: job.id, sequence: existing.length + i + 1, planned_time: t.planned_time || times[existing.length + i].time, on_hold: false }));
@@ -944,12 +1077,59 @@
     });
     return { ok: true, request: S().getById('vehicleRequests', r.id) };
   }
+  // What the requester changed on an approved request, one line per field.
+  function changeLines(r) {
+    const cr = r.change_request;
+    if (!cr || !cr.changes) return [];
+    const prev = cr.previous || {};
+    const loc = (id) => locName(id) || '—';
+    const at = (s) => (s ? when(s) : '—');
+    const word = (k) => fieldWord(k);
+    return Object.keys(cr.changes).map(k => {
+      const a = prev[k];
+      const b = cr.changes[k];
+      if (k === 'fixed_at' || k === 'window_from' || k === 'needed_by') return `${word(k)}: ${at(a)} → ${at(b)}`;
+      if (k === 'start_location_id') return `Start: ${loc(a)} → ${loc(b)}`;
+      if (k === 'vehicle_type_id') {
+        const tn = (id) => { const t = id ? S().getById('vehicleTypes', id) : null; return t ? t.name : 'Any'; };
+        return `Vehicle type: ${tn(a)} → ${tn(b)}`;
+      }
+      if (k === 'goods_items') return 'Goods were changed';
+      if (k === 'tasks') {
+        const names = (list) => (list || []).map(t => loc(t.location_id)).filter(n => n && n !== '—').join(', ') || '—';
+        return `Stops: ${names(a)} → ${names(b)}`;
+      }
+      if (k === 'attachment') {
+        const name = (v) => (!v ? '—' : (typeof v === 'object' ? (v.name || v.filename || 'file') : v));
+        return `Attachment: ${name(a)} → ${name(b)}`;
+      }
+      if (k === 'return_needed' || k === 'outside_self_arrange') return `${word(k)}: ${a ? 'yes' : 'no'} → ${b ? 'yes' : 'no'}`;
+      return `${word(k)}: ${a || '—'} → ${b || '—'}`;
+    });
+  }
   // After a Change requested: keep the plan with the new time (one tap, if the conflict check passes) ...
   function keepPlan(requestId, actor, opts = {}) {
     if (!isPlanner(actor)) return fail('Only a production manager or an administrator decides.');
     const r = S().getById('vehicleRequests', requestId);
     if (!r || r.status !== 'Change requested') return fail('There is no change to decide.');
-    const trips = tripsOfRequest(r);
+    const ch = (r.change_request && r.change_request.changes) || {};
+    if (ch.tasks) return fail('The stops changed. Plan again.');
+    if (ch.vehicle_type_id !== undefined) return fail('The vehicle type changed. Plan again.');
+    if (ch.goods_items) return fail('The load changed. Plan again.');
+    const trips = tripsOfRequest(r).filter(j => !['Completed', 'Cancelled'].includes(j.status));
+    if (!trips.length) return fail('The trip is over. Plan again.');
+    if (ch.passengers !== undefined) {
+      for (const j of trips) {
+        const v = j.vehicle_id ? S().getById('vehicles', j.vehicle_id) : null;
+        if (!v) continue;
+        const pax = requestIdsOfTrip(j).reduce((sum, id) => {
+          const rr = S().getById('vehicleRequests', id);
+          if (!rr || ['Cancelled', 'Rejected'].includes(rr.status)) return sum;
+          return sum + (id === r.id ? Number(ch.passengers) : (Number(rr.passengers) || 0));
+        }, 0);
+        if (pax > (v.passenger_capacity || 0)) return fail(`Only ${v.passenger_capacity || 0} seats for ${pax} passengers. Plan again.`);
+      }
+    }
     const prev = (r.change_request && r.change_request.previous) || {};
     const oldT = absMin(prev.fixed_at || prev.window_from || r.fixed_at); const newT = absMin(r.fixed_at || r.window_from);
     const delta = oldT !== null && newT !== null ? newT - oldT : 0;
@@ -957,7 +1137,7 @@
     const plans = [];
     for (const j of trips) {
       const onlyThis = requestIdsOfTrip(j).every(id => id === r.id);
-      if (onlyThis && delta) {
+      if (onlyThis && delta && j.status !== 'On Trip') {
         const s = absMin(j.planned_start) + delta; const e = absMin(j.revised_end || j.expected_end) + delta;
         const date = dateOf(fromAbs(s));
         const st = s - S().daysBetween('2026-01-01', date) * 1440; const en = e - S().daysBetween('2026-01-01', date) * 1440;
@@ -973,7 +1153,7 @@
         tripLog(j.id, at, `${actor.name} kept the plan for ${r.id} with the new time${patch ? ` (${timeOf(patch.planned_start)})` : ''}`);
         notifyDriver('trip_changed', j.driver_id, `${tripNo(j)} changed`, `${tripNo(j)}: ${r.id} goes ahead at the new time${patch ? ` ${when(patch.planned_start)}` : ''}.`, { type: 'job', id: j.id });
       });
-      S().update('vehicleRequests', r.id, { status: 'Approved', change_request: { ...r.change_request, decided: 'kept', decided_by: actor.name, decided_at: at.stamp }, planned_at: plans[0] && plans[0].patch ? plans[0].patch.planned_start : r.planned_at });
+      S().update('vehicleRequests', r.id, { status: trips.some(j => j.status === 'On Trip') ? 'In progress' : 'Approved', change_request: { ...r.change_request, decided: 'kept', decided_by: actor.name, decided_at: at.stamp }, planned_at: plans[0] && plans[0].patch ? plans[0].patch.planned_start : r.planned_at });
       requestEvent(r.id, at, 'Approved', `Plan kept with the new time by ${actor.name}`, actor.name);
       notifyUser('request_approved', r.requester_id, `${r.id}: plan kept`, `${r.id} goes ahead with the new time.`, { type: 'vehicleRequest', id: r.id });
       LOG('Vehicle Requests', 'Approve', `${actor.name} kept the plan for ${r.id} after the requester's change`, 'vehicleRequest', r.id, []);
@@ -987,22 +1167,28 @@
     if (!r || r.status !== 'Change requested') return fail('There is no change to decide.');
     const at = nowAt(opts);
     const trips = tripsOfRequest(r);
+    const asked = (r.change_request && (r.change_request.tasks || (r.change_request.changes && r.change_request.changes.tasks))) || null;
     S().batch(() => {
+      if (asked && asked.length) replaceRequestTasks(r.id, asked);
       tasksOfRequest(r.id).forEach(t => S().update('jobTasks', t.id, { job_id: null, on_hold: false, removed_from_job_id: t.job_id || null }));
-      trips.forEach(j => {
+      trips.filter(j => j.status !== 'Completed').forEach(j => {
         const left = S().peek('jobTasks').filter(t => t.job_id === j.id && t.status !== 'Cancelled');
         const others = requestIdsOfTrip(j).filter(id => id !== r.id && !['Cancelled', 'Rejected'].includes((S().getById('vehicleRequests', id) || {}).status));
-        if (!others.length && (!left.length || j.source_type === 'Vehicle Request')) {
-          S().update('jobs', j.id, { status: 'Cancelled', cancel_reason: `${r.id} changed and is planned again` });
+        // The trip's own request pointer would keep this request on the trip after its stops leave.
+        const handOff = j.vehicle_request_id === r.id ? { vehicle_request_id: others[0] || null } : {};
+        if (!others.length && j.status !== 'On Trip' && (!left.length || j.source_type === 'Vehicle Request')) {
+          S().update('jobs', j.id, { status: 'Cancelled', cancel_reason: `${r.id} changed and is planned again`, ...handOff });
           tripLog(j.id, at, `Cancelled by ${actor.name}: ${r.id} changed and is planned again`);
           notifyDriver('trip_cancelled', j.driver_id, `${tripNo(j)} cancelled`, `${tripNo(j)} is cancelled: ${r.id} changed and will be planned again.`, { type: 'job', id: j.id });
         } else {
+          if (handOff.vehicle_request_id !== undefined) S().update('jobs', j.id, handOff);
           tripLog(j.id, at, `${r.id} left the trip to be planned again (${actor.name})`);
           refreshTripDepartment(j.id, r.id);
           notifyDriver('trip_changed', j.driver_id, `${tripNo(j)} changed`, `${r.id}'s stop left ${tripNo(j)}.`, { type: 'job', id: j.id });
         }
       });
-      S().update('vehicleRequests', r.id, { status: 'Pending', linked_job_id: null, planned_at: null, change_request: { ...r.change_request, decided: 'plan_again', decided_by: actor.name, decided_at: at.stamp } });
+      const fresh = S().getById('vehicleRequests', r.id);
+      S().update('vehicleRequests', r.id, { status: 'Pending', linked_job_id: null, planned_at: null, change_request: { ...r.change_request, decided: 'plan_again', decided_by: actor.name, decided_at: at.stamp }, ...legacyMirrors(fresh, tasksOfRequest(r.id)) });
       requestEvent(r.id, at, 'Pending', `Back to planning after the change (${actor.name})`, actor.name);
       LOG('Vehicle Requests', 'Update', `${actor.name} sent ${r.id} back to planning after the requester's change`, 'vehicleRequest', r.id, []);
     });
@@ -1201,6 +1387,12 @@
       stops: tasksOfTrip(jobId).filter(t => t.status !== 'Cancelled' && !t.outcome && !t.trip_point)
     });
   }
+  // The times applyOrder would give this order, without saving it.
+  function orderTimes(jobId, taskIds) {
+    const job = S().getById('jobs', jobId);
+    const tasks = job ? taskIds.map(id => tasksOfTrip(jobId).find(t => t.id === id)).filter(Boolean) : [];
+    return tasks.length ? timesFor(job.start_location_id, tasks, job.planned_start).map(x => ({ ...x, place: locName(x.location_id), fixed: !!x.fixed })) : [];
+  }
   function applyOrder(jobId, taskIds, actor, opts = {}) {
     if (!isPlanner(actor)) return fail('Only a production manager or an administrator changes the stop order.');
     const job = S().getById('jobs', jobId);
@@ -1261,7 +1453,7 @@
       // One push to the requester: the remark, plus "Request again" when this task closes the request (spec 4.5).
       const closed = closeRequestIfDone(t.request_id, at, outcome !== 'done');
       if (outcome !== 'done' && r) {
-        notifyUser('task_partly_done', r.requester_id, `${job ? tripNo(job) : r.id}: ${label.toLowerCase()} ${OUTCOMES[outcome].toLowerCase()}`,
+        notifyUser('task_partly_done', r.requester_id, `${job ? tripNo(job) : r.id}: ${label.charAt(0).toLowerCase()}${label.slice(1)} ${OUTCOMES[outcome].toLowerCase()}`,
           `${label} ${OUTCOMES[outcome].toLowerCase()}: ${endSentence(remark)}${closed === 'Partly done' ? ` ${r.id} is closed as Partly done. Use Request again for what is left.` : ''}`, { type: 'vehicleRequest', id: r.id });
         adminNoteOnce(outcome === 'not_done' ? 'Task not done' : 'Task partly done', `${label}: ${endSentence(remark)}`, 'jobTask', t.id);
       }
@@ -1289,26 +1481,45 @@
     const at = nowAt(opts);
     requestIdsOfTrip(job).forEach(id => {
       const r = S().getById('vehicleRequests', id);
-      if (r && ['Approved', 'Change requested'].includes(r.status)) { S().update('vehicleRequests', id, { status: 'In progress' }); requestEvent(id, at, 'In progress', `${tripNo(job)} started (${S().getDriverName(job.driver_id)})`, S().getDriverName(job.driver_id)); }
+      // A change the planner has not decided stays "Change requested": its stop is on hold while the trip runs.
+      if (r && r.status === 'Approved') { S().update('vehicleRequests', id, { status: 'In progress' }); requestEvent(id, at, 'In progress', `${tripNo(job)} started (${S().getDriverName(job.driver_id)})`, S().getDriverName(job.driver_id)); }
     });
-    if (job.vehicle_id) closeCustody(job.vehicle_id, at, 'Taken out on ' + tripNo(job));
+    vehicleTakenOut(job.vehicle_id, tripNo(job), { at: at.stamp });
     return true;
   }
+  // A vehicle that leaves on a trip or a staff run is no longer kept away from base.
+  function vehicleTakenOut(vehicleId, ref, opts) {
+    if (!vehicleId) return;
+    const at = nowAt(opts);
+    closeCustody(vehicleId, at, 'Taken out on ' + ref);
+    settleBringBack(vehicleId, at);
+  }
   // When the driver finishes: the trip's end point gets the finish outcome (default done); a stop with no Job Done is not done.
+  // Input: { outcome, remark } for the trip's own end point, { results: { taskId: reason } } for the stops left open.
   function onTripFinished(jobId, input, opts) {
     const job = S().getById('jobs', jobId);
     if (!job) return null;
     const at = nowAt(opts);
     const byName = S().getDriverName(job.driver_id);
+    const why = (input && input.results) || {};
+    // A stop on hold was never the driver's to do: it leaves the trip, and the planner plans its request again.
+    const held = tasksOfTrip(jobId).filter(t => t.on_hold && !t.outcome && t.status !== 'Cancelled');
+    held.forEach(t => S().update('jobTasks', t.id, { job_id: null, removed_from_job_id: jobId }));
+    [...new Set(held.map(t => t.request_id).filter(Boolean))].forEach(id => {
+      const r = S().getById('vehicleRequests', id);
+      S().update('vehicleRequests', id, { linked_job_id: null, planned_at: null });
+      requestEvent(id, at, r ? r.status : '', `${tripNo(job)} finished without this stop: it was on hold`, 'System');
+    });
+    if (held.some(t => t.request_id === job.vehicle_request_id)) S().update('jobs', jobId, { vehicle_request_id: (tasksOfTrip(jobId).find(t => t.request_id) || {}).request_id || null });
     tasksOfTrip(jobId).filter(t => !t.outcome && t.status !== 'Cancelled').forEach(t => {
       if (t.trip_point === 'end') applyTaskOutcome(t.id, { outcome: (input && input.outcome) || 'done', remark: input && input.remark }, at, byName);
       else if (t.request_id && (t.completed_at || t.status === 'Completed')) applyTaskOutcome(t.id, { outcome: 'done' }, at, byName); // tapped the v1.0 way
-      else if (t.request_id) applyTaskOutcome(t.id, { outcome: 'not_done', remark: 'Trip finished without Job Done for this stop' }, at, byName);
+      else if (t.request_id || norm(why[t.id])) applyTaskOutcome(t.id, { outcome: 'not_done', remark: norm(why[t.id]) || 'Trip finished without Job Done for this stop' }, at, byName);
     });
     // v1.0 link without tasks on the trip (a request the old admin screen approved).
-    requestIdsOfTrip(job).forEach(id => {
+    requestIdsOfTrip(S().getById('jobs', jobId)).forEach(id => {
       const r = S().getById('vehicleRequests', id);
-      if (!r || CLOSED_REQUEST.includes(r.status)) return;
+      if (!r || r.status === 'Change requested' || CLOSED_REQUEST.includes(r.status)) return;
       const tasks = tasksOfRequest(id).filter(t => t.status !== 'Cancelled');
       if (tasks.length && tasks.every(t => t.job_id === null || t.job_id === undefined)) tasks.forEach(t => S().update('jobTasks', t.id, { job_id: job.id, trip_point: 'end' }));
       tasksOfRequest(id).filter(t => t.job_id === job.id && !t.outcome && t.status !== 'Cancelled').forEach(t => applyTaskOutcome(t.id, { outcome: 'done' }, at, byName));
@@ -1447,7 +1658,7 @@
         }
         if (c.kind === 'move_task') {
           const t = S().getById('jobTasks', c.task_id);
-          S().update('jobTasks', t.id, { location_id: locId, moved_from_location_id: t.location_id, gps_arrived_at: null, description: c.what_to_do || t.description });
+          S().update('jobTasks', t.id, { location_id: locId, moved_from_location_id: t.location_id, gps_arrived_at: null, reached_at: null, description: c.what_to_do || t.description });
           tripLog(job.id, at, `Change approved by ${actor.name} (${as}): ${ACTIVITIES[t.activity] || 'Stop'} moved from ${locName(t.location_id)} to ${locName(locId)}`);
         } else {
           const tasks = tasksOfTrip(job.id);
@@ -1511,6 +1722,20 @@
     return { ...c, driver: S().getDriverName(c.driver_id), place: locName(c.location_id), vehicle: v ? `${v.registration_number} ${v.model.replace(/\s*\(.*\)$/, '')}` : '',
       text: `${v ? `${v.registration_number} ${v.model.replace(/\s*\(.*\)$/, '')}` : ''}${c.driver_id ? ` with ${S().getDriverName(c.driver_id)}` : ''} at ${locName(c.location_id)}${brk && brk.status === 'On break' ? ' (break)' : (c.kind === 'overnight' ? ' (overnight)' : '')}` };
   }
+  // What a fleet board says about a vehicle somebody holds, on the web and in the app: who, where and why, and the last
+  // "bring it back" of this custody. The ask stays on show until it is done.
+  function holdOf(vehicleId) {
+    const c = custodyOf(vehicleId);
+    if (!c) return null;
+    const v = S().getById('vehicles', vehicleId) || {};
+    const kind = c.kind === 'overnight' ? 'overnight' : ((c.kind === 'break' || c.break_id) ? 'break' : (c.kind || 'held'));
+    const away = !!c.driver_id && !(v.base_site_id && c.location_id === v.base_site_id);
+    const last = S().peek('bringBackRequests').filter(b => b.vehicle_id === vehicleId).sort((a, b) => String(b.asked_at).localeCompare(String(a.asked_at)) || (b._created_seq || 0) - (a._created_seq || 0))[0] || null;
+    const ask = last && last.status !== 'Done' && !(c.from && last.asked_at && String(last.asked_at) < String(c.from)) ? { ...last } : null;
+    const askText = !ask ? '' : ask.status === 'Asked' ? `Asked at ${timeOf(ask.asked_at)}, waiting for an answer`
+      : ask.answer === 'On my way' ? `On my way (${timeOf(ask.answered_at)})` : ask.answer === "Can't now" ? `Can't now: ${ask.reason || '—'}` : ask.status || '';
+    return { ...c, phrase: `With ${c.driver || '—'} at ${c.place || '—'} (${kind}) since ${timeOf(c.from)}`, away, ask, ask_text: askText, can_ask: away && !['Asked', 'On my way'].includes((ask || {}).status) };
+  }
   function lastVehicleOf(driverId, date) {
     const duties = O().getDriverDuties(driverId, date).filter(x => x.vehicle_id && ['Completed', 'On Trip'].includes(x.status));
     return duties.length ? duties[duties.length - 1].vehicle_id : null;
@@ -1544,6 +1769,18 @@
     });
     return { ok: true, break: S().getById('driverBreaks', rec.id), suggestedVehicle: lastVehicleOf(driverId, at.date) };
   }
+  // The vehicle this break still holds: none when it went back during the break ("It's back at base").
+  function breakVehicle(b) {
+    const c = b && b.vehicle_id ? openCustody(b.vehicle_id) : null;
+    return c && c.driver_id === b.driver_id ? S().getById('vehicles', b.vehicle_id) : null;
+  }
+  // Closes an open "bring it back" when the vehicle is at base or on the road again.
+  function settleBringBack(vehicleId, at) {
+    S().peek('bringBackRequests').filter(b => b.vehicle_id === vehicleId && BRING_BACK_OPEN.includes(b.status)).map(b => b.id).forEach(id => {
+      const b = S().update('bringBackRequests', id, { status: 'Done', done_at: at.stamp });
+      adminNoteOnce('Bring back done', `${S().getDriverName(b.driver_id)}: ${(S().getById('vehicles', vehicleId) || {}).registration_number} is back.`, 'bringBackRequest', id);
+    });
+  }
   // input: { vehicle_place: 'base' | 'here' | 'other', location_id (for other) }
   function endBreak(driverId, input, actor, opts = {}) {
     const b = currentBreak(driverId);
@@ -1551,18 +1788,18 @@
     if (actor && actor.kind === 'user' && actorDriverId(actor) !== driverId) return fail('You can end only your own break.');
     const at = nowAt(opts);
     const f = input || {};
-    if (b.vehicle_id && !['base', 'here', 'other'].includes(f.vehicle_place)) return fail(`Where is ${(S().getById('vehicles', b.vehicle_id) || {}).registration_number} now?`, 'vehicle_place');
-    if (b.vehicle_id && f.vehicle_place === 'other' && !S().getById('locations', f.location_id)) return fail('Choose the place.', 'location_id');
-    const v = b.vehicle_id ? S().getById('vehicles', b.vehicle_id) : null;
+    const v = breakVehicle(b);
+    if (v && !['base', 'here', 'other'].includes(f.vehicle_place)) return fail(`Where is ${v.registration_number} now?`, 'vehicle_place');
+    if (v && f.vehicle_place === 'other' && !S().getById('locations', f.location_id)) return fail('Choose the place.', 'location_id');
     S().batch(() => {
       let endLoc = null;
       if (v) {
         closeCustody(v.id, at, 'Break ended.');
         if (f.vehicle_place === 'here') { endLoc = b.location_id; openCustodyLog(v.id, driverId, endLoc, 'after_break', at, null, 'Left at the break place.'); }
         if (f.vehicle_place === 'other') { endLoc = f.location_id; openCustodyLog(v.id, driverId, endLoc, 'after_break', at, null, ''); }
-        if (f.vehicle_place === 'base') endLoc = v.base_site_id || null;
+        if (f.vehicle_place === 'base') { endLoc = v.base_site_id || null; settleBringBack(v.id, at); }
       }
-      S().update('driverBreaks', b.id, { ended_at: at.stamp, status: 'Ended', end_vehicle_place: v ? f.vehicle_place : null, end_location_id: endLoc });
+      S().update('driverBreaks', b.id, { ended_at: at.stamp, status: 'Ended', end_vehicle_place: v ? f.vehicle_place : (b.vehicle_id ? 'base' : null), end_location_id: endLoc });
       LOG('Drivers', 'Break', `${S().getDriverName(driverId)} ended the break at ${at.time}${v ? `; ${v.registration_number} ${f.vehicle_place === 'base' ? 'back at base' : `at ${locName(endLoc)}`}` : ''}`, 'driver', driverId, []);
     });
     return { ok: true, break: S().getById('driverBreaks', b.id) };
@@ -1578,7 +1815,7 @@
     if (f.place !== 'base' && !S().getById('locations', locId)) return fail('Choose the place.', 'location_id');
     const at = nowAt(opts);
     S().batch(() => {
-      if (f.place === 'base') closeCustody(vehicleId, at, 'At base overnight.');
+      if (f.place === 'base') { closeCustody(vehicleId, at, 'At base overnight.'); settleBringBack(vehicleId, at); }
       else openCustodyLog(vehicleId, driverId, locId, 'overnight', at, null, 'Overnight.');
       LOG('Vehicles', 'Custody', `${S().getDriverName(driverId)}: ${v.registration_number} tonight ${f.place === 'base' ? 'at base' : `at ${locName(locId)}`}`, 'vehicle', vehicleId, []);
     });
@@ -1594,7 +1831,8 @@
     if (!actor || !(actor.kind === 'admin' || (actor.kind === 'user' && actor.role === 'Production Manager' && can(actor, 'create_trips')))) return fail('Only a production manager or an administrator asks for a vehicle back.');
     const c = openCustody(vehicleId);
     if (!c || !c.driver_id) return fail('Nobody holds this vehicle away from base.');
-    if (S().peek('bringBackRequests').some(b => b.vehicle_id === vehicleId && b.status === 'Asked')) return fail('Already asked. Waiting for the driver.');
+    const open = S().peek('bringBackRequests').find(b => b.vehicle_id === vehicleId && BRING_BACK_OPEN.includes(b.status));
+    if (open) return fail(open.status === 'Asked' ? 'Already asked. Waiting for the driver.' : `${S().getDriverName(open.driver_id)} is already on the way with it.`);
     const v = S().getById('vehicles', vehicleId);
     const to = (opts && opts.to_location_id) || v.base_site_id;
     const at = nowAt(opts);
@@ -1625,7 +1863,10 @@
   // The vehicle is back: custody ends (the driver's End break with "Back at base" also does this).
   function bringBackDone(id, actor, opts = {}) {
     const b = S().getById('bringBackRequests', id);
-    if (!b || ['Done'].includes(b.status)) return fail('Nothing to close.');
+    // Also after "Can't now", as long as the driver still has the vehicle: they brought it back later.
+    const still = b && b.status === "Can't now" && (custodyOf(b.vehicle_id) || {}).driver_id === b.driver_id;
+    if (!b || !(still || BRING_BACK_OPEN.includes(b.status))) return fail('Nothing to close.');
+    if (actor && actor.kind === 'user' && actorDriverId(actor) !== b.driver_id) return fail('This is for another driver.');
     const at = nowAt(opts);
     S().batch(() => {
       closeCustody(b.vehicle_id, at, 'Brought back.');
@@ -1825,14 +2066,29 @@
 
   // ---------------------------------------------------------------- live location (spec 9)
   function pingsFor(jobId) { return S().peek('locationPings').filter(p => p.job_id === jobId).map(p => ({ ...p })).sort((a, b) => a.at.localeCompare(b.at)); }
+  // "10:23, last known" when the last position is older than five minutes or from another day.
+  function seenText(at) {
+    const time = String(at || '').slice(11, 16);
+    if (!time) return '—';
+    const age = S().getNowMinutes() - tm(time);
+    if (dateOf(at) !== S().getRefDate() || age > 5) return `${time}, last known`;
+    return age <= 0 ? `${time}, just now` : `${time}, ${age} min ago`;
+  }
+  function nextStopName(jobId) {
+    const t = tasksOfTrip(jobId).find(x => !x.outcome && x.status !== 'Cancelled' && !x.trip_point);
+    return t ? locName(t.location_id) : '—';
+  }
   // The last known point of every trip or run in progress (driver, vehicle, time). Shared during trips only.
   function livePositions() {
     const live = S().peek('jobs').filter(j => j.status === 'On Trip');
     return live.map(j => { const p = pingsFor(j.id).pop(); return p ? { job_id: j.id, trip_number: tripNo(j), driver_id: j.driver_id, driver: S().getDriverName(j.driver_id), vehicle_id: j.vehicle_id, at: p.at, latitude: p.latitude, longitude: p.longitude } : null; }).filter(Boolean);
   }
   function sharingFor(driverId) {
+    if (currentBreak(driverId)) return { sharing: false, text: '' };
     const on = S().peek('jobs').find(j => j.driver_id === driverId && j.status === 'On Trip');
-    if (on && !currentBreak(driverId)) return { sharing: true, text: `Sharing location for ${tripNo(on)}`, job_id: on.id };
+    if (on) return { sharing: true, text: `Sharing location for ${tripNo(on)}`, job_id: on.id };
+    const run = S().peek('dailyTransportRuns').find(r => r.driver_id === driverId && r.status === 'On Trip');
+    if (run) return { sharing: true, text: `Sharing location for ${run.run_number}`, run_id: run.id };
     return { sharing: false, text: '' };
   }
   // Within arrival_radius_m of the next open stop: ask "You are at X. Mark reached?" (never marks it by itself).
@@ -1840,7 +2096,8 @@
     const job = S().getById('jobs', jobId);
     if (!job || job.status !== 'On Trip') return null;
     const radius = Number(setting('arrival_radius_m', 150)) / 1000;
-    const next = tasksOfTrip(jobId).find(t => !t.outcome && t.status !== 'Cancelled' && !t.trip_point);
+    const next = tasksOfTrip(jobId).find(t => !t.outcome && t.status !== 'Cancelled' && !t.trip_point && !t.on_hold);
+    if (next && next.reached_at) return null;
     const target = next ? next.location_id : job.end_location_id;
     const c = coord(target);
     if (!c) return null;
@@ -1867,17 +2124,17 @@
     // requests
     nextRequestNumber, nextTripNumber, requestWindow, inbox, priorityOrder, validateRequest, createRequest, adoptLegacyRequest, attachLegacyApproval, addRequestEvent, editRequest, cancelRequest,
     // planning
-    planNewTrip, addToTrip, planOutside, approveHeadArrangement, rejectRequest, keepPlan, planAgain, cancelTrip, canGoWith, requestsForTrip, suggestOrder, suggestOrderDraft, applyOrder, saveTripStops, driverDay, fieldWord,
+    planPreview, planNewTrip, addToTrip, planOutside, approveHeadArrangement, rejectRequest, keepPlan, planAgain, cancelTrip, canGoWith, requestsForTrip, suggestOrder, suggestOrderDraft, orderTimes, applyOrder, saveTripStops, driverDay, fieldWord, changeLines,
     kmBetween, isFixedStop,
     // driving and closing
     applyTaskOutcome, closeRequestIfDone, onTripStarted, onTripFinished, requestAgainDraft,
     // driver change
-    askChange, escalateDueChanges, canDecideChange, decideChange,
+    askChange, escalateDueChanges, changeDeciders, canDecideChange, decideChange,
     // breaks and custody
-    breakTypes, currentBreak, breaksOn, breakMinutes, custodyOf, startBreak, endBreak, setOvernightCustody, closeCustody, askBringBack, answerBringBack, bringBackDone,
+    breakTypes, currentBreak, breaksOn, breakMinutes, custodyOf, holdOf, breakVehicle, lastVehicleOf, vehicleTakenOut, startBreak, endBreak, setOvernightCustody, closeCustody, askBringBack, answerBringBack, bringBackDone,
     // outside
     outsideBookingForJob, outsideStateForRequest, canArrange, recordBooking, markOutsideDone, cancelOutside, createDirectOutsideTrip, outsideToday,
     // location
-    pingsFor, livePositions, sharingFor, arrivalPrompt, recordGpsArrival, arrivalTimeOf
+    pingsFor, livePositions, seenText, nextStopName, sharingFor, arrivalPrompt, recordGpsArrival, arrivalTimeOf
   };
 })(window);
