@@ -1,8 +1,8 @@
-# Demo data v3.2 (seed 3.2.0)
+# Demo data v3.2 (seed 3.2.1)
 
-The sample data of the v1.1 prototype, fixed for every rollout session (bible Part 2.5) so the API examples, the DB design, the Stitch screens and the prototype all use the same names and ids. Built by `Deliverables/.build-prototype-seed-v1.1.js` into `data/seed-data.js` (`meta.prototype_version` 3.2.0, `meta.data_model` 3.2). Every field is described in `app/DATA_CONTRACT.md`, "Collections and fields".
+The sample data of the v1.1 prototype, fixed for every rollout session (bible Part 2.5) so the API examples, the DB design, the Stitch screens and the prototype all use the same names and ids. Built by `Deliverables/.build-prototype-seed-v1.1.js` into `data/seed-data.js` (`meta.prototype_version` 3.2.1, `meta.data_model` 3.2). Every field is described in `app/DATA_CONTRACT.md`, "Collections and fields".
 
-All names, emails and phone numbers are invented demo values. Map coordinates are approximate demo values (`meta.coordinates_note`).
+All names, emails and phone numbers are invented demo values. Employees have a first name and an employee ID only, and no employee or app user has a phone number (seed 3.2.1, 22 Dec 2026). Map coordinates are approximate demo values (`meta.coordinates_note`).
 
 ## The demo clock
 
@@ -77,7 +77,7 @@ Password for every app login: `Demo@123`. The web panel: `admin@fdms-demo.exampl
 | REQ-0026 | Store | Flexible | **Partly done** (story 3) | TRP-1032 |
 | REQ-0027 | Design | Fixed | Cancelled (v1.0, moved to Arun Kumar) | — |
 | REQ-0028 | Production | Fixed | Rejected (v1.0, moved to Suresh Babu) | — |
-| REQ-0029 | Production | Fixed | Approved (v1.0, moved to Suresh Babu; Sudheesh Menon is the passenger) | TRP-1023 Thu 14:00 |
+| REQ-0029 | Production | Fixed | Approved (v1.0, moved to Suresh Babu; Sudheesh is the passenger) | TRP-1023 Thu 14:00 |
 | REQ-0030 | Logistics | Fixed | Pending (v1.0, moved to Ramesh Pillai) | — |
 | REQ-0031 | Production | Fixed | Pending (v1.0, moved from Anil to Suresh Babu) | — |
 | REQ-0032 | Store | Flexible | **In progress** (story 2) | TRP-1040 |

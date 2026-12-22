@@ -60,7 +60,7 @@
 
   function skeleton() {
     return `<div class="pp-head">
-        <div class="pp-title">Presenter <span class="pp-version" data-proto-version title="Prototype v1.1 (seed 3.2.0), after the 15 Dec client review">v1.1</span><small>Demo controls · not part of the app</small></div>
+        <div class="pp-title">Presenter <span class="pp-version" data-proto-version title="Prototype v1.1 (seed 3.2.1), after the 15 Dec client review">v1.1</span><small>Demo controls · not part of the app</small></div>
         <div style="display:flex;gap:6px">
           <button type="button" class="pp-iconbtn pp-collapse" data-pp="collapse" title="Collapse or expand the panel" aria-label="Collapse panel"><i class="bi bi-layout-sidebar-inset-reverse"></i></button>
           <button type="button" class="pp-iconbtn pp-close" data-pp="close" aria-label="Close panel"><i class="bi bi-x-lg"></i></button>

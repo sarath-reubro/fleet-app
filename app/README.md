@@ -42,7 +42,7 @@ Phone A uses `?slot=a`, Phone B `?slot=b` and the third phone `?slot=c`. An indi
 - A user with `must_change_password` (e.g. created in the admin's Users page) must choose a password first.
 - The presenter panel's persona buttons skip the form.
 
-## Personas (v1.1, seed 3.2.0)
+## Personas (v1.1, seed 3.2.1)
 | Persona | User | Role |
 |---|---|---|
 | Sreejith P.C. | USR-125 / DRV-004 | Driver, permanent, 06:30–15:30 |

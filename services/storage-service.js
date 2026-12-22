@@ -1,7 +1,7 @@
 (function (global) {
   'use strict';
 
-  // v1.1 prototype (seed 3.2.0): its own key (fdms11_), so v1.0 and v1.1 can share one origin without touching each other.
+  // v1.1 prototype (seed 3.2.1): its own key (fdms11_), so v1.0 and v1.1 can share one origin without touching each other.
   const STORAGE_KEY = 'fdms11_prototype_db';
 
   const DEFAULT_SETTINGS = {
@@ -355,7 +355,7 @@
     return clone({
       ...drv, user: usr,
       full_name: [usr.first_name, usr.last_name].filter(Boolean).join(' '),
-      employee_id: usr.employee_id, email: usr.email, phone: usr.phone, account_status: usr.status
+      employee_id: usr.employee_id, email: usr.email, account_status: usr.status
     });
   }
 

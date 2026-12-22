@@ -398,7 +398,7 @@
       return `<div class="screen-pad me-grid">
         <section>${U().card(`<div class="me-head">${U().avatar(fullName(u), { size: 'lg' })}
           <div style="min-width:0"><div class="me-name">${esc(fullName(u))}</div><div class="t-caption">${esc(u.role === 'Department Head' ? 'Department head' : u.role)}${u.role === 'Department Head' && u.department ? ' · ' + esc(u.department) : (u.designation && u.designation !== u.role ? ' · ' + esc(u.designation) : '')}</div></div></div>
-          <div class="me-contact">${u.email ? `<div><i class="bi bi-envelope" aria-hidden="true"></i><span>${esc(u.email)}</span></div>` : ''}${u.phone ? `<div><i class="bi bi-telephone" aria-hidden="true"></i><span class="num">${esc(u.phone)}</span></div>` : ''}</div>
+          <div class="me-contact">${u.email ? `<div><i class="bi bi-envelope" aria-hidden="true"></i><span>${esc(u.email)}</span></div>` : ''}</div>
           ${U().keyValue(profileFields(u))}`, { attrs: { 'data-profile': true } })}</section>
         <section><div class="card flush me-menu">${items.map(it => U().listRow({ icon: it.icon, title: it.title, sub: it.sub, href: it.href, attrs: it.attrs })).join('')}</div>
         <div style="margin-top:16px">${U().btnSecondary('Log out', { icon: 'box-arrow-right', attrs: { 'data-logout': true } })}</div>

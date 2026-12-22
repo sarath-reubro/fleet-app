@@ -64,10 +64,8 @@
     const actor = actorOf(user);
     return RS().actsForRequester(actor, r) || RS().isPlanner(actor);
   }
-  function plannerPhone() {
-    const u = S().peek('users').find(x => x.role === 'Production Manager' && x.status === 'Active' && x.phone);
-    return u ? u.phone : '';
-  }
+  // App users have no phone number in the app: the button calls the office number (Help).
+  const officePhone = () => (F().helpContact() || {}).phone || '';
 
   const askedTasks = (r) => (r.status === 'Change requested' && r.change_request && r.change_request.tasks && r.change_request.tasks.length ? r.change_request.tasks : null);
   const stopNames = (r) => (askedTasks(r) || RS().tasksOfRequest(r.id)).map(t => loc(t.location_id)).filter(n => n && n !== '—');
@@ -508,9 +506,9 @@
 
   function blockedEdit(r) {
     if (r.status === 'In progress' || RS().tripsOfRequest(r).some(j => ['On Trip', 'Completed'].includes(j.status))) {
-      const phone = plannerPhone();
-      return `<div class="screen-pad"><div class="card form-card"><p>The driver has started. Phone the production manager.</p>
-        ${phone ? `<a class="btn btn-primary btn-block" href="${esc(SC().telHref(phone))}"><i class="bi bi-telephone-fill" aria-hidden="true"></i><span>Call the production manager</span></a>` : ''}</div></div>`;
+      const phone = officePhone();
+      return `<div class="screen-pad"><div class="card form-card"><p>The driver has started. Ask the office to change the trip.</p>
+        ${phone ? `<a class="btn btn-primary btn-block" href="${esc(SC().telHref(phone))}"><i class="bi bi-telephone-fill" aria-hidden="true"></i><span>Call the office</span></a>` : ''}</div></div>`;
     }
     if (CLOSED.includes(r.status)) {
       const again = r.status === 'Partly done' ? `<a class="btn btn-primary btn-block" href="#/requests/new?again=${encodeURIComponent(r.id)}">Request again</a>` : '';
@@ -603,7 +601,7 @@
       `MSPV Transport: ${cat ? cat.name : 'Trip'} on ${U().fullDate(String(when).slice(0, 10))} at ${U().time(when)}.`,
       `Pick-up: ${loc(j ? j.start_location_id : r.pickup_location_id)}`,
       `Drop: ${loc(j ? j.end_location_id : r.drop_location_id)}`,
-      drv ? `Driver: ${drv.full_name}${drv.phone ? ', ' + drv.phone : ''}` : '',
+      drv ? `Driver: ${drv.full_name}` : '',
       veh ? `Vehicle: ${veh.registration_number} (${veh.make} ${veh.model})` : '',
       j ? `Trip ${j.trip_number || j.job_number}` : ''
     ].filter(Boolean).join('\n');
@@ -638,7 +636,7 @@
     const pos = live ? RS().pingsFor(j.id).pop() : null;
     return U().card(`${head}
       ${veh ? `<div class="veh-line">${U().vehicleThumb(veh)}<div class="cr-main"><div class="cr-val">${esc(veh.registration_number)}</div><div class="cr-label">${esc(`${veh.make || ''} ${veh.model || ''}`.trim())}</div></div></div>` : ''}
-      ${drv ? U().contactRow({ name: drv.full_name, sub: 'Driver', phone: drv.phone, telHref: tel }) : ''}
+      ${drv ? U().contactRow({ name: drv.full_name, sub: 'Driver' }) : ''}
       ${shared}
       ${live ? `<div class="ride-map"><div data-live-map role="img" aria-label="Map of the trip"></div><p class="map-foot" data-last-seen>${U().icon('broadcast')}${pos ? `Last seen ${esc(U().time(pos.at))}` : 'No position yet'}</p></div>`
         : (['Completed'].includes(j.status) ? '' : `<div class="map-later ride-map">${U().icon('map')}<span>Live map available when this trip starts</span></div>`)}
@@ -658,7 +656,7 @@
     const canEdit = open && r.status !== 'In progress' && !started;
     const history = RS().requestTimeline(r.id);
     const lastAsk = [...history].reverse().find(e => e.status === 'Change requested');
-    const phone = plannerPhone();
+    const phone = officePhone();
     const [word, when] = whenParts(r);
     const card = (t, i) => U().taskCard(taskBits(t, true), { telHref: SC().telHref, number: i + 1 });
     const note = (tone, ic, html) => `<div class="note-card ${tone}">${U().icon(ic)}<span>${html}</span></div>`;
@@ -687,7 +685,7 @@
       ${U().sectionTitle('Vehicle')}${rideCard(r, j, view, user)}
       ${U().sectionTitle(asked ? 'Asked stops' : 'Stops')}
       ${asked ? asked.map(card).join('') : own.map(t => RS().taskView(t, actor)).map(card).join('') || U().card('<p class="t-caption">—</p>')}
-      ${r.status === 'In progress' ? `<div class="page-actions"><p class="t-body">Need another change? Call the production manager.</p>${phone ? `<a class="btn btn-soft btn-block" href="${esc(SC().telHref(phone))}">${U().icon('telephone-fill')}<span>Call the production manager</span></a>` : ''}</div>` : ''}
+      ${r.status === 'In progress' ? `<div class="page-actions"><p class="t-body">Need another change? Ask the office.</p>${phone ? `<a class="btn btn-soft btn-block" href="${esc(SC().telHref(phone))}">${U().icon('telephone-fill')}<span>Call the office</span></a>` : ''}</div>` : ''}
       ${U().sectionTitle('Details')}${U().card(U().keyValue(details))}
       ${U().sectionTitle('History')}${U().card(history.length ? U().timeline(history.map(e => ({ title: e.event, sub: [e.by, String(e.time).slice(0, 10) !== S().getRefDate() && V().formatDayShort(String(e.time).slice(0, 10))].filter(Boolean).join(' · '), planned: e.time, state: 'done' }))) : '<p class="t-caption">—</p>')}
       <div class="page-actions">

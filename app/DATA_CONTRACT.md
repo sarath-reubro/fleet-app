@@ -2,7 +2,7 @@
 
 For Athulya's Laravel API. Each app action in the prototype goes through `services/field-service.js` (`FieldService`). This file lists, for each action, what the real API must support. Sessions add entries as they build actions (bible Part 2.6).
 
-**Status R1 (v1.1, data model 3.2, seed 3.2.0).** The v1.1 shared rules live in `services/request-service.js` (`RequestService`), used by the app and the web panel alike; the actions R2 turns into endpoints are in "v1.1 shared rules" below, and every collection and field (old and new, with meanings and allowed values) is in "Collections and fields" at the end. Where a v1.0 row below conflicts with those two parts, they win. The web panel (R7) and the app (R8) use these rules; what they added is marked *(R7)* and *(R8)*.
+**Status R1 (v1.1, data model 3.2, seed 3.2.1).** The v1.1 shared rules live in `services/request-service.js` (`RequestService`), used by the app and the web panel alike; the actions R2 turns into endpoints are in "v1.1 shared rules" below, and every collection and field (old and new, with meanings and allowed values) is in "Collections and fields" at the end. Where a v1.0 row below conflicts with those two parts, they win. The web panel (R7) and the app (R8) use these rules; what they added is marked *(R7)* and *(R8)*.
 
 **Status S05 (v1.0).** Employee requests and transport (S02), driver execution, delays and POD (S03), vehicle, issues, odometer, on-call availability, trip sheet, hours and offline (S04), and production manager dispatch, approvals, fleet, chart and release (S05).
 
@@ -311,7 +311,7 @@ Each one checks who is logged in and that the action is allowed, then calls the 
 
 Every collection the prototype stores, old and new, with each field's meaning, type and allowed values. **New 3.2** marks a collection or field that is not in the v1.0 seed. "→ x" is a reference to collection x. Fields marked *(runtime)* are written by the services but absent from the seed. R2 (API) and R3 (DB) take this as their brief; their names may differ (for example jobs → trips, jobTasks → trip_tasks / request_tasks).
 
-| Collection | Rows in seed 3.2.0 | What it holds |
+| Collection | Rows in seed 3.2.1 | What it holds |
 |---|---:|---|
 | `meta` | 1 record | The demo clock and the seed version. Not an API table: the real system uses the server clock. |
 | `settings` | 1 record | One settings record (Settings in the web panel). New 3.2 keys drive the shared rules. |
@@ -378,7 +378,7 @@ The demo clock and the seed version. Not an API table: the real system uses the 
 | `reference_date` | date |  | Demo "today". |
 | `demo_time` | time |  | Demo clock time (HH:mm). |
 | `clock_mode` | string | `demo` | demo (fixed clock) or real. |
-| `prototype_version` | string | `3.2.0` | Seed version (3.2.0); a change reloads the seed in browsers. |
+| `prototype_version` | string | `3.2.1` | Seed version (3.2.1); a change reloads the seed in browsers. |
 | `data_model` **new 3.2** | string | `3.2` | Data model version (3.2). |
 | `timezone` | string | `Asia/Dubai` | Asia/Dubai. |
 | `planning_days` | number |  | Days ahead the planning views show. |
@@ -545,9 +545,8 @@ Everyone: employees (records only in 3.2), drivers, production managers, managem
 | `id` | string | e.g. `USR-001` | Primary key; prefix + number, keeping the width of the collection's ids (JOB-0044 after JOB-0043). |
 | `employee_id` | string |  | Company employee number. |
 | `first_name` | string |  | First name. |
-| `last_name` | string, nullable |  | Last name. |
+| `last_name` | string, nullable |  | Last name of an app user. Empty for employees (first name and employee ID only). |
 | `email` | string, nullable |  | Login email. 3.2: null for employees (no login); heads use <first name>@mspv.example. |
-| `phone` | string |  | Mobile number. |
 | `role` | string | `Employee`, `Department Head`, `Driver`, `Production Manager`, `Management` | Role (roles). |
 | `department` | string, nullable | `Production`, `Store`, `Procurement`, `Logistics`, `Accounts`, `Electrical Engineering`, `Design`, `IT` | Department name as text: the v1.0 field, kept as a mirror of department_id for old screens ("" when none). The API drops it. |
 | `designation` | string |  | Job title. |

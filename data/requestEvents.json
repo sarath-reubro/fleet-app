@@ -356,7 +356,7 @@
     "request_id": "REQ-0029",
     "time": "2026-12-02T15:10:00",
     "status": "Pending",
-    "event": "Requested by Suresh Babu (Production) for Sudheesh Menon",
+    "event": "Requested by Suresh Babu (Production) for Sudheesh",
     "by": "Suresh Babu"
   },
   {
@@ -372,7 +372,7 @@
     "request_id": "REQ-0030",
     "time": "2026-12-02T16:30:00",
     "status": "Pending",
-    "event": "Requested by Ramesh Pillai (Logistics) for Sudheesh Das",
+    "event": "Requested by Ramesh Pillai (Logistics) for Sudheesh",
     "by": "Ramesh Pillai"
   },
   {
@@ -388,7 +388,7 @@
     "request_id": "REQ-0028",
     "time": "2026-12-02T08:30:00",
     "status": "Pending",
-    "event": "Requested by Suresh Babu (Production) for Kamal Ahmed",
+    "event": "Requested by Suresh Babu (Production) for Kamal",
     "by": "Suresh Babu"
   },
   {
@@ -404,7 +404,7 @@
     "request_id": "REQ-0027",
     "time": "2026-12-01T10:00:00",
     "status": "Pending",
-    "event": "Requested by Arun Kumar (Design) for Sunil Gurung",
+    "event": "Requested by Arun Kumar (Design) for Sunil",
     "by": "Arun Kumar"
   },
   {

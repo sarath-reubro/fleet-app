@@ -32,7 +32,11 @@
     return E().expandTimetablePassengers(run.timetable_id, run.date, { includeAbsent: true }).filter(p => p.absent);
   }
 
-  function personName(uid) { return S().getUserFullName(uid); }
+  // Employees have a first name only, so lists add the employee ID.
+  function personName(uid) {
+    const u = S().peek('users').find(x => x.id === uid);
+    return u && u.role === 'Employee' && u.employee_id ? `${u.first_name} ${u.employee_id}` : S().getUserFullName(uid);
+  }
 
   function groupedNames(list) {
     const by = {};
@@ -255,7 +259,7 @@
           <div class="chart-run">
             <div class="chart-run-head">
               <div><span class="fw-bold tabular">${esc(r.planned_start)}–${esc(r.planned_end)}</span> · <span class="fw-semibold">${esc(r.name)}</span> <span class="small text-muted">${esc(r.run_number)}</span></div>
-              <div class="small">Driver: <strong class="${drv ? '' : 'text-danger'}">${drv ? esc(drv.full_name) : 'NO DRIVER'}</strong>${drv ? ` · ${esc(drv.phone || '')}` : ''} ${['Needs driver', 'Driver unavailable', 'Cover driver', 'Changed for this day'].includes(st) ? global.UI.statusBadge(st) : ''} · ${global.UI.statusBadge(r.status === 'Unassigned' ? 'Needs driver' : r.status)} · ${esc(headCount)}</div>
+              <div class="small">Driver: <strong class="${drv ? '' : 'text-danger'}">${drv ? esc(drv.full_name) : 'NO DRIVER'}</strong> ${['Needs driver', 'Driver unavailable', 'Cover driver', 'Changed for this day'].includes(st) ? global.UI.statusBadge(st) : ''} · ${global.UI.statusBadge(r.status === 'Unassigned' ? 'Needs driver' : r.status)} · ${esc(headCount)}</div>
             </div>
             <table class="table table-sm">
               <thead><tr><th style="width:70px">Time</th><th style="width:170px">Stop</th><th style="width:90px">Activity</th><th>Getting on</th><th>Getting off</th>${r.status !== 'Assigned' && r.status !== 'Unassigned' ? '<th style="width:70px">Actual</th>' : ''}</tr></thead>

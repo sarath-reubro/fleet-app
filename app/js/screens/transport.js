@@ -38,7 +38,6 @@
         ${v ? U().vehicleThumb(v, { size: 'sm' }) : `<span class="vthumb sm" aria-hidden="true">${U().icon('bus-front')}</span>`}
         <div class="rf-main"><div class="rf-plate">${v ? `${esc(v.registration_number)}<span class="rf-model"> · ${esc(`${v.make} ${v.model}`)}</span>` : 'Vehicle to be confirmed'}</div>
           <div class="rf-sub">${r.driver ? 'Driver ' + esc(r.driver.name) : 'Driver to be confirmed'}</div></div>
-        ${r.driver && r.driver.phone ? `<a class="icon-btn call" href="${esc(SC().telHref(r.driver.phone))}" aria-label="Call ${esc(r.driver.name)}">${U().icon('telephone-fill')}</a>` : ''}
       </div>`;
     return `<div class="ride card${big ? ' big' : ''}${r.state.key === 'cancelled' ? ' cancelled' : ''}" data-ride="${esc(r.id)}">
       ${link ? `<a class="ride-link" href="#/my-transport" aria-label="Open my transport"></a>` : ''}

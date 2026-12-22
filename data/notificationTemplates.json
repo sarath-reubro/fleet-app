@@ -63,7 +63,7 @@
       "Push",
       "Email"
     ],
-    "text": "Your request {request_no} is approved. Driver {driver} ({phone}), vehicle {vehicle}.",
+    "text": "Your request {request_no} is approved. Driver {driver}, vehicle {vehicle}.",
     "active": true
   },
   {
