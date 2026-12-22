@@ -331,6 +331,7 @@ No new screens. The seed (3.2.0), the ids and the rules did not change.
 - **Fixed**
   - A push or an emergency alert stayed on the screen for a few seconds when another person logged in on the same phone. It now goes away with the person it was for.
   - Request a vehicle: the hint under "Add a photo or a file" ran into the title.
+- **The black button is always there on a phone** (Sarath, 22 Dec). It opens the presenter panel: log in as another person, move Joshy, pass 10 minutes, reset. In v1.0 it needed the link `?presenter=1`, so the installed app never had it. It stands above the bottom buttons, and moves to the top while a sheet or the emergency alert is open, so it covers no button. Test: `flows/r9-black-button.mjs`.
 - **Docs:** `README.md`, `SCREEN_COVERAGE.md` (every changed screen with its story and its test), `DEPLOYMENT_GUIDE.md` (the new folder `/FDMS-v1.1/` next to v1.0).
 - **Package:** `FDMS_Prototype_v1.1_Admin_and_App.zip`, made with `.app-verify-v1.1/package.sh`.
 
@@ -338,7 +339,7 @@ No new screens. The seed (3.2.0), the ids and the rules did not change.
 
 | Check | Result |
 |---|---|
-| Flows, old and new | 89 of 89 pass, 1,842 checks |
+| Flows, old and new | 90 of 90 pass, 1,880 checks |
 | Rule scripts | 11 of 11 pass |
 | App, every login and screen, 393 and 360 px | 370 screens, 0 problems |
 | App on the foldable | 377 screens, 0 problems |

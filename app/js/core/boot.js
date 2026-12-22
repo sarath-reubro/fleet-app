@@ -38,9 +38,6 @@
     };
     AppShell.els = els;
 
-    const params = new URLSearchParams(global.location.search);
-    if (params.get('presenter') === '1') document.body.classList.add('presenter-allowed');
-
     S().init();
     if (global.AppOffline) global.AppOffline.install();
     global.UI.install(els.app, els.screenWrap);
@@ -48,6 +45,9 @@
     global.App.install(els);
     AppShell.refreshStatusBar();
     AppShell.fitFrame();
+    // On a phone the black presenter button stands just above the big action and the tabs, whatever their height is.
+    const bars = new ResizeObserver(() => els.screenWrap.style.setProperty('--fab-bottom', `${els.fixedAction.offsetHeight + els.tabBar.offsetHeight}px`));
+    bars.observe(els.fixedAction); bars.observe(els.tabBar);
     global.addEventListener('resize', () => AppShell.fitFrame());
     // The demo clock can run in "real" mode (admin → Prototype tools): keep the status bar current.
     setInterval(() => {

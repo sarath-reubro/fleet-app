@@ -109,7 +109,7 @@ body { background: #E9EDF5; }
 .pp-who { display: flex; align-items: center; gap: 10px; }
 .presenter-fab { display: none; }
 
-/* Real phone (700 px or less): no frame, no panel; ?presenter=1 shows the panel as a drawer. */
+/* Real phone (700 px or less): no frame; the panel is a drawer behind the black button. */
 @media (max-width: 700px) {
   body { background: var(--bg); }
   .stage { display: block; padding: 0; min-height: 0; height: 100%; }
@@ -124,7 +124,14 @@ body { background: #E9EDF5; }
   .presenter.collapsed .pp-body, .presenter.collapsed .pp-title { display: block; }
   .pp-collapse { display: none !important; }
   .presenter-scrim { position: fixed; inset: 0; z-index: 199; background: rgba(0, 0, 0, .35); }
-  body.presenter-allowed .presenter-fab { display: inline-flex; position: fixed; z-index: 150; right: 12px; bottom: 88px; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #14161B; color: #fff; font-size: 20px; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+  /* The black button is always there, also in the installed app. It stands just above the bottom buttons; while a sheet or the
+     emergency alert is open it moves to the top, so that it never covers a button. */
+  .presenter-fab { display: inline-flex; position: absolute; z-index: 71; right: 12px; bottom: calc(var(--fab-bottom, 76px) + 12px); width: 48px; height: 48px; border-radius: 50%; border: 0; background: #14161B; color: #fff; font-size: 20px; align-items: center; justify-content: center; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+  .device-screen:has(.sheet.show, .emergency) .presenter-fab { bottom: auto; top: calc(8px + env(safe-area-inset-top, 0px)); }
+  .device-screen:has(.sheet.show) .presenter-fab { right: 68px; } /* left of the close button of a full sheet */
+  body:not(.demo-embedded) .toast { right: 72px; }
+  body:not(.demo-embedded) *:has(> .sheet.show) > .toast { right: 128px; }
+  body:not(.demo-embedded) #screen::after { content: ''; display: block; height: 64px; }
 }
 @media (min-width: 701px) { .presenter-scrim { display: none; } .pp-close { display: none !important; } }
 
@@ -957,4 +964,4 @@ button.pp-toggle { width: 100%; border: 0; background: none; font: inherit; font
 .demo-embedded .device-screen { width: 393px; height: 852px; border-radius: 48px; }
 .demo-embedded .statusbar { display: flex; }
 .demo-embedded .home-indicator { display: block; }
-.demo-embedded .presenter { display: none; }
+.demo-embedded :is(.presenter, .presenter-fab) { display: none; }

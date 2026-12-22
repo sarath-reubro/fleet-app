@@ -24,7 +24,7 @@ The demo page has a **story script** for stories 2, 3 and 6: choose a story, and
 
 Phone A uses `?slot=a`, Phone B `?slot=b` and the third phone `?slot=c`. An individual app tab defaults to `main`. Each slot has its own session, offline switch and outbox. The clock follows **admin → Prototype tools**. Reset restores the sample clock and records and signs the phones out. The Offline buttons above the phones are presenter controls.
 
-**On a desktop** (wider than 700 px) the app runs inside a phone frame (393 × 852) with the **presenter panel** on the right. **On a real phone** it runs full screen with no panel. Add `?presenter=1` to show a button that opens the panel as a drawer.
+**On a desktop** (wider than 700 px) the app runs inside a phone frame (393 × 852) with the **presenter panel** on the right. **On a real phone** it runs full screen, and the round black button opens the panel as a drawer. The button is always there, also in the installed app; no special link is needed (`?presenter=1` in an old link does nothing). On `demo.html` the phones have no button: the bar at the top does that work.
 
 ## Presenter panel
 - **Demo stories:** a quick switch between Shaji, Jayesh and Joshy; **Move Joshy near the next stop** shows "You are at Al Noor Tools, Al Quoz. Mark reached?" on his phone; **Pass 10 minutes** moves the demo clock, and a driver's change without an answer goes to the production managers.

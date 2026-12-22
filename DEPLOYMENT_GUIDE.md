@@ -33,14 +33,14 @@ v1.1 gets its **own folder, `/FDMS-v1.1/`**, next to v1.0. Nothing in `/FDMS/` i
 
 **Check after the upload**
 - The login page of the panel shows the tag **v1.1**, and the clock reads Thu 03 Dec 2026, 10:30.
-- On a phone, open the app address and log in as `jayesh@mspv.example` / `Demo@123`. Play story 1 of `DEMO_SCRIPT.md`.
+- On a phone, open the app address: the round black button is there, without any special link. Log in as `jayesh@mspv.example` / `Demo@123`. Play story 1 of `DEMO_SCRIPT.md`.
 - Open v1.0 in the same browser. It still works, with its own data and its own login.
 
 **To replace v1.1 later:** upload the new files over the old ones in `/FDMS-v1.1/` and reload with Ctrl + Shift + R. When the sample data has a new version, each browser loads it by itself; otherwise use **Reset to the sample data**.
 
 ## The app on a phone
 
-Open the app address in Chrome or Safari and log in with an app email and `Demo@123`. To get an icon, use **Add to Home Screen** in the browser menu. Each phone or computer keeps its own copy of the data. Only the demo page shows the panel and the phones working together.
+Open the app address in Chrome or Safari and log in with an app email and `Demo@123`. To get an icon, use **Add to Home Screen** in the browser menu. The round black button opens the presenter panel (other people, demo clock, reset), also from the icon. Each phone or computer keeps its own copy of the data. Only the demo page shows the panel and the phones working together.
 
 ## Sample data
 

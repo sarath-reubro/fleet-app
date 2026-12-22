@@ -2,7 +2,7 @@
   'use strict';
 
   // Presenter panel (bible Part 3.5, X01): personas, demo clock, reset, admin link, toggles, simulated-push caption.
-  // On a desktop it sits right of the phone frame; on a real phone it is a drawer (?presenter=1 shows a button for it).
+  // On a desktop it sits right of the phone frame; on a real phone it is a drawer behind the black button, which is always there (v1.1).
 
   const S = () => global.StorageService;
   const U = () => global.UI;
