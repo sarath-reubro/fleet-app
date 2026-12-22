@@ -127,7 +127,7 @@
       ['chat-square-text', r.approval_remarks, 'muted']
     ];
     return `<div class="screen-pad pm-screen${!mine && (pending || changed) ? ' has-pair' : ''}">
-      ${U().card(`${U().contactRow({ name: mine ? `${who(r)} (you)` : who(r), sub: `${user.role || ''} · ${depName(r.department_id)}` })}
+      ${U().card(`${U().contactRow({ name: mine ? `${who(r)} (you)` : who(r), sub: `${user.role || ''} · ${depName(r.department_id)}`, phone: mine ? '' : user.phone, telHref: global.Screens.telHref })}
         <div class="line-top"><div class="card-head"><span class="ic-pills">${U().priorityPill(r.priority)}${U().chip(r.status)}</span></div>
         <div class="cr-label">${esc(word)}</div><div class="big-when">${esc(time)}</div>${U().iconLine(global.Requests.catIcon(cat), cat ? cat.name : 'Request')}
         ${r.priority === 'Flexible' && r.window_from ? U().iconLine('hourglass', `Any time from ${global.Requests.fmtWhen(r.window_from)}`) : ''}${lines.map(l => U().iconLine(...l)).join('')}</div>`)}

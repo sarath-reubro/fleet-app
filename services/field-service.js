@@ -370,7 +370,7 @@
         pickup, drop, state, delay,
         absent: state.key === 'absent', absence_reason: plan && plan.absent ? plan.absence_reason : '',
         vehicle: vehicle ? { id: vehicle.id, registration_number: vehicle.registration_number, make: vehicle.make, model: vehicle.model, vehicle_type: vehicle.vehicle_type, vehicle_class: vehicle.vehicle_class, photo: vehicle.photo || null } : null,
-        driver: driver ? { id: driver.id, name: driver.full_name } : null
+        driver: driver ? { id: driver.id, name: driver.full_name, phone: driver.phone || '' } : null
       });
     });
     out.sort((a, b) => a.date.localeCompare(b.date) || String((a.pickup && a.pickup.planned_time) || a.planned_start).localeCompare(String((b.pickup && b.pickup.planned_time) || b.planned_start)));
@@ -525,7 +525,7 @@
 
   function personRow(userId) {
     const u = userById(userId);
-    return { id: userId, name: u ? fullName(u) : S().getUserFullName(userId), employee_id: u ? u.employee_id || '' : '' };
+    return { id: userId, name: u ? fullName(u) : S().getUserFullName(userId), phone: u ? u.phone || '' : '' };
   }
 
   function runStopsAndPax(run) {

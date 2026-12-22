@@ -177,7 +177,7 @@
       return U().card(`
         <div class="pm-fleet-head">${U().avatar(d.full_name)}<div class="cr-main">
           <h2>${esc(d.full_name)}</h2><div class="t-caption">${esc(d.driver_type)} · ${esc((d.licence_categories || []).join(', '))}<br>Duty ${esc(d.duty_start)}–${esc(d.duty_end)}</div>
-        </div></div>
+        </div>${!readOnly && d.phone ? `<a class="icon-btn call" href="${esc(global.Screens.telHref(d.phone))}" aria-label="Call ${esc(d.full_name)}">${U().icon('telephone-fill')}</a>` : ''}</div>
         ${statusLine(st)}
         ${dutyLine(st, 'driver', readOnly)}
         ${holdLines(hold, st.code === 'break' ? '' : hold && `Has ${hold.vehicle} at ${hold.place} since ${U().time(hold.from)}`)}

@@ -87,7 +87,7 @@
             const docs = S().peek('vehicleDocuments').filter(x => x.owner_type === 'Driver' && x.owner_id === d.id && x.is_current);
             const bad = docs.filter(x => S().getDocumentExpiryInfo(x).status !== 'Valid');
             return `<tr>
-              <td><a href="#/drivers/detail/${d.id}" class="fw-semibold text-decoration-none">${esc(d.full_name)}</a><div class="small text-muted">${esc(d.employee_id)}</div></td>
+              <td><a href="#/drivers/detail/${d.id}" class="fw-semibold text-decoration-none">${esc(d.full_name)}</a><div class="small text-muted">${esc(d.employee_id)}${d.phone ? ` · ${esc(d.phone)}` : ''}</div></td>
               <td>${esc(d.driver_type)}</td>
               <td>${esc((d.licence_categories || []).join(', '))}<div class="small text-muted">to ${V().formatDateDisplay(d.licence_expiry_date)}</div></td>
               <td class="tabular">${esc(d.duty_start)}–${esc(d.duty_end)}</td>

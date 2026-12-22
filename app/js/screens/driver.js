@@ -87,7 +87,7 @@
   }
 
   function personList(list) {
-    return list.map(p => `<div class="person-row">${U().avatar(p.name, { size: 'sm' })}<span class="pr-name">${esc(p.name)}</span>${p.employee_id ? `<span class="t-caption num">${esc(p.employee_id)}</span>` : ''}</div>`).join('');
+    return list.map(p => `<div class="person-row">${U().avatar(p.name, { size: 'sm' })}<span class="pr-name">${esc(p.name)}</span>${p.phone ? `<a class="icon-btn call" href="${esc(SC().telHref(p.phone))}" aria-label="Call ${esc(p.name)}">${U().icon('telephone-fill')}</a>` : ''}</div>`).join('');
   }
 
   // A field's error goes away as soon as the driver changes that field.
@@ -627,7 +627,7 @@
       if (v.isAirport && (j.flight_number || j.flight_datetime)) facts.push(['Flight', `${j.flight_number || ''}${j.flight_datetime ? ' · ' + U().time(j.flight_datetime) : ''}`.trim()]);
       if (j.contact_number) calls.push(contactRow('Contact', j.contact_number, j.contact_number, 'the contact'));
     }
-    v.requesters.forEach(r => calls.push(contactRow(`Asked by · ${r.department}`, r.name)));
+    v.requesters.forEach(r => calls.push(contactRow(`Asked by · ${r.department}`, r.name, r.phone, r.name)));
     const contactCard = facts.length || calls.length ? `${U().sectionTitle(v.isGoods ? 'Contact' : 'Passengers')}<div class="card">${facts.length ? U().keyValue(facts) : ''}${calls.join('')}</div>` : '';
     const goods = v.isGoods && (j.goods_items || []).length ? `${U().sectionTitle('Goods')}<div class="card flush">${(j.goods_items || []).map(g => `<div class="goods-row"><span class="gr-name">${esc(g.material === 'Other' ? g.custom_material : g.material)}</span><span class="gr-qty num">${esc(g.quantity)} ${esc(g.unit)}${g.weight_kg ? ` · ${esc(U().kg(g.weight_kg))}` : ''}</span></div>`).join('')}
       ${j.total_weight_kg ? `<div class="goods-row total"><span class="gr-name">Total</span><span class="gr-qty num">${esc(U().kg(j.total_weight_kg))}</span></div>` : ''}</div>` : '';

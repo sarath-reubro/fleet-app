@@ -713,7 +713,7 @@
         return !S().peek('employeeGroupMembers').some(m => m.user_id === u.id && E().membershipActive(m, ref) && mappedGroups.has(m.group_id));
       });
       if (unmapped.length && st.employees_on_no_run_check === true) {
-        add({ id: 'unmapped', category: 'Employees not on any run', severity: 'warning', date: ref, time: '', title: `${unmapped.length} staff need transport but are on no run`, detail: unmapped.slice(0, 4).map(u => `${S().getUserFullName(u.id)} (${u.employee_id}, ${S().getLocationName(u.accommodation_id)})`).join(', ') + (unmapped.length > 4 ? '…' : ''), action: { label: 'Review', hash: '#/users?transport=unmapped' } });
+        add({ id: 'unmapped', category: 'Employees not on any run', severity: 'warning', date: ref, time: '', title: `${unmapped.length} staff need transport but are on no run`, detail: unmapped.slice(0, 4).map(u => `${u.first_name} ${u.last_name} (${S().getLocationName(u.accommodation_id)})`).join(', ') + (unmapped.length > 4 ? '…' : ''), action: { label: 'Review', hash: '#/users?transport=unmapped' } });
       }
 
       // 6. Documents

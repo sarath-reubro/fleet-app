@@ -9,7 +9,7 @@
         </div>`}
         <h4 class="fw-bold mb-1">${global.UI.esc((global.StorageService.peekSettings().company || {}).name || 'MSPV')} Transport</h4>
         <div class="text-muted small">${global.UI.esc(subtitle)}</div>
-        <span class="proto-pill mt-2 d-inline-block">PROTOTYPE / DEMO</span> <span class="badge bg-primary mt-2 align-top" data-proto-version title="Prototype v1.1 (seed 3.2.1), after the 15 Dec client review">v1.1</span>
+        <span class="proto-pill mt-2 d-inline-block">PROTOTYPE / DEMO</span> <span class="badge bg-primary mt-2 align-top" data-proto-version title="Prototype v1.1 (seed 3.2.2), after the 15 Dec client review">v1.1</span>
       </div>
     `;
   }

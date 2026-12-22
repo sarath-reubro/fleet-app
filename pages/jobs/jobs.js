@@ -1357,7 +1357,7 @@
         const u = global.StorageService.getById('users', e.target.value);
         if (u) {
           trip.passenger_name = `${u.first_name} ${u.last_name}`.trim();
-          trip.contact_number = ''; // staff records have no phone number
+          trip.contact_number = u.phone || '';
         }
         renderForm();
       });
@@ -1885,7 +1885,7 @@
         <div class="row g-3 mb-3">
           <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Status</div>${global.UI.statusBadge(job.status)} ${global.UI.priorityBadge(job.priority)}${job.cancel_reason ? `<div class="small mt-1">${esc(job.cancel_reason)}</div>` : ''}<div class="small text-muted mt-1">Trip</div><div class="fw-semibold">${esc(tripNo)}</div><div class="small text-muted mt-1">Department</div><div class="fw-semibold">${esc(global.UI.departmentName(job.department_id))}</div></div></div>
           <div class="col-md-3"><div class="enterprise-card p-3 h-100 d-flex gap-2">${veh && veh.photo ? `<img src="${veh.photo}" alt="" class="veh-thumb">` : ''}<div><div class="small text-muted">Vehicle</div><div class="fw-bold">${esc(veh ? veh.make + ' ' + veh.model : (job.vehicle_mode === 'outside' ? 'Outside: ' + outsideTypeName(job) : '—'))}</div><div class="small text-muted">${esc(veh ? veh.registration_number : (job.vehicle_mode === 'outside' ? job.status : ''))}</div></div></div></div>
-          <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Driver</div><div class="fw-bold">${esc(drv ? drv.full_name : (hired && hired.driver_name) || (hired ? 'Outside driver' : 'Not assigned'))}</div><div class="small text-muted">${esc((!drv && hired && hired.driver_phone) || '')}${release ? ' · released from production' : ''}</div></div></div>
+          <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Driver</div><div class="fw-bold">${esc(drv ? drv.full_name : (hired && hired.driver_name) || (hired ? 'Outside driver' : 'Not assigned'))}</div><div class="small text-muted">${esc(drv ? drv.phone || '' : (hired && hired.driver_phone) || '')}${release ? ' · released from production' : ''}</div></div></div>
           <div class="col-md-3"><div class="enterprise-card p-3 h-100"><div class="small text-muted">Planned / actual</div><div class="fw-bold tabular">${esc((job.planned_start || '').slice(11, 16))}–${esc((job.revised_end || job.expected_end || '').slice(11, 16))}${job.revised_end ? ' <span class="small text-warning-emphasis">(revised)</span>' : ''}</div><div class="small text-muted">Actual: ${job.actual_start ? esc(job.actual_start.slice(11, 16)) + '–' + esc(job.actual_end ? job.actual_end.slice(11, 16) : '…') : '—'}</div></div></div>
         </div>
         ${noticeNow ? `<div class="alert alert-warning py-2">${esc(noticeNow)}</div>` : ''}

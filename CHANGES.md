@@ -325,17 +325,18 @@ Every row of the spec 13 mobile table now works in the app, on the same data and
 **Checks:** `verify.mjs app --session R8` (every app login, the states of every new screen, 393 and 360 px, and `--foldable`); `flows/r8-*.mjs`, with one flow for each of the nine stories; `tools/design-pairs.mjs` puts each screen next to its design.
 
 ### R9 (22 Dec 2026): QA, the demo script, the package
-No new screens. The ids and the rules did not change; the seed is 3.2.1 after the names and phones change below.
+No new screens. The ids and the rules did not change; the seed is 3.2.2 after the names and phones change below.
 
 - **`DEMO_SCRIPT.md`** is new: the nine stories played as one day on `app/demo.html`, with one reset, what to tap and what to say. A test plays it button by button (`flows/r9-demo-script.mjs`).
 - **Fixed**
   - A push or an emergency alert stayed on the screen for a few seconds when another person logged in on the same phone. It now goes away with the person it was for.
   - Request a vehicle: the hint under "Add a photo or a file" ran into the title.
 - **The black button is always there on a phone** (Sarath, 22 Dec). It opens the presenter panel: log in as another person, move Joshy, pass 10 minutes, reset. In v1.0 it needed the link `?presenter=1`, so the installed app never had it. It stands above the bottom buttons, and moves to the top while a sheet or the emergency alert is open, so it covers no button. Test: `flows/r9-black-button.mjs`.
-- **Names and phone numbers** (Sarath, 22 Dec; seed 3.2.1, so browsers load the new sample data by themselves)
-  - Employees (records without a login) have a first name only. The last name is gone from the sample data, the form, the export and the import; an old import sheet with a last name or phone still works, and those columns are ignored. Lists add the employee ID, because many first names are the same.
-  - No employee or app user has a phone number: not in the data, lists, forms, export or import, not on Me, and not in messages or in the text shared with a guest. The buttons to call a driver, a requester or the production manager are gone; a requester whose trip has started gets "Call the office" (the number behind Help).
-  - App users keep their last name. Phone numbers of stop contacts, visitors, outside drivers, a driver's emergency contact, the web administrators and the company stay.
+- **Names and phone numbers in the sample data** (Sarath, 22 Dec; seed 3.2.2, so browsers load the new sample data by themselves)
+  - Employees (records without a login): last name and phone are blank. App users: phone is blank. Staff phone numbers on trips and in one message are blank too.
+  - Every field, column, form and rule stays. A call button shows as soon as the person has a phone number; messages leave out the brackets when there is none.
+  - The phone numbers of stop contacts, visitors, outside drivers, a driver's emergency contact, the web administrators and the company stay.
+  - The first version of this change (commit 2d7212b, seed 3.2.1) removed the fields by mistake; they are back.
 - **Docs:** `README.md`, `SCREEN_COVERAGE.md` (every changed screen with its story and its test), `DEPLOYMENT_GUIDE.md` (the new folder `/FDMS-v1.1/` next to v1.0).
 - **Package:** `FDMS_Prototype_v1.1_Admin_and_App.zip`, made with `.app-verify-v1.1/package.sh`.
 
@@ -344,7 +345,7 @@ No new screens. The ids and the rules did not change; the seed is 3.2.1 after th
 | Check | Result |
 |---|---|
 | Flows, old and new | 90 of 90 pass, 1,880 checks (before the names and phones change) |
-| Flows after the names and phones change | all 91 pass: a full run in four lanes, then the flows touched by the last fixes again |
+| Flows after the names and phones change | 91 of 91 pass, run in four lanes |
 | Rule scripts | 11 of 11 pass |
 | App, every login and screen, 393 and 360 px | 370 screens, 0 problems |
 | App on the foldable | 377 screens, 0 problems |

@@ -376,7 +376,7 @@
       ${view.flag ? `<div class="form-alert">${esc(view.flag.reason)}</div>` : ''}
       ${changes.some(c => c.status === 'Waiting') ? changes.filter(c => c.status === 'Waiting').map(changeLine).join('') : ''}
       ${outside ? U().sectionTitle('Outside vehicle') + (booking ? global.Outside.card({ booking }, { href: `#/outside/${booking.id}`, action: booking.status === 'To arrange' ? 'Arrange it' : 'Open the booking' }) : '') :
-        `${U().sectionTitle('Driver and vehicle')}${U().card(`${driver ? U().contactRow({ name: driver.full_name, sub: O().getDriverStatusAt(driver.id).label }) : U().iconLine('person', 'No driver yet', 'warn')}
+        `${U().sectionTitle('Driver and vehicle')}${U().card(`${driver ? U().contactRow({ name: driver.full_name, sub: O().getDriverStatusAt(driver.id).label, phone: driver.phone, telHref: global.Screens.telHref }) : U().iconLine('person', 'No driver yet', 'warn')}
           ${vehicle ? `<div class="contact-row line-top">${U().vehicleThumb(vehicle)}<div class="cr-main"><div class="cr-val">${esc(vehicle.registration_number)} ${esc(vehicle.make)} ${esc(vehicle.model)}</div><div class="cr-label">${esc(capacity(vehicle))}</div></div></div>` : `<div class="line-top">${U().iconLine('truck', 'No vehicle yet', 'warn')}</div>`}
           ${can ? `<div class="card-btn">${U().btnSecondary(j.driver_id && j.vehicle_id ? 'Change driver or vehicle' : 'Assign a driver and a vehicle', { icon: 'arrow-left-right', attrs: { 'data-pm-reassign': true } })}</div>` : ''}`)}`}
       ${U().sectionTitle(stops.length > 1 ? 'Stops' : 'Stop')}

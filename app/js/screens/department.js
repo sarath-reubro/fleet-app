@@ -124,7 +124,7 @@
         <div class="line-top">${U().iconLine('circle', { html: `<span class="cr-label">${add ? 'The stop before it' : 'The stop now'}${t && t.gps_arrived_at && !add ? `, arrived ${esc(t.gps_arrived_at)}` : ''}</span><br><b>${esc(loc(oldPlaceId(c)) || 'The start of the trip')}</b>` }, 'muted')}
         ${U().iconLine('geo-alt-fill', { html: `<span class="cr-label">${add ? 'New stop' : 'New place'}</span><br><b>${esc(newPlaceName(c))}</b>${c.new_place && c.new_place.address ? `<br><span class="cr-label">${esc(c.new_place.address)}</span>` : ''}` })}</div>`)}
       ${U().card(`<h2 class="card-title">Why</h2>${c.note ? `<div class="ic-quote">“${esc(c.note)}”</div>` : ''}${U().iconLine('list-check', c.what_to_do)}
-        ${drv ? `<div class="line-top">${U().contactRow({ name, sub: 'Driver' })}</div>` : ''}`)}
+        ${drv && drv.phone ? `<div class="line-top">${U().contactRow({ name, sub: 'Driver', phone: drv.phone, telHref: SC().telHref })}</div>` : ''}`)}
       ${waiting ? '' : U().card(`<h2 class="card-title">${esc(c.status)}</h2>${U().keyValue([['By', c.decided_by], ['When', c.decided_at ? SC().whenText(c.decided_at) : '—'], c.reject_reason && ['Reason', c.reject_reason]])}
         ${req ? `<a class="ic-action" href="${user.role === 'Production Manager' ? `#/pm/trip/${esc(c.job_id)}` : `#/requests/${esc(req.id)}`}">${user.role === 'Production Manager' ? 'Open the trip' : 'Open the request'}</a>` : ''}`)}
       ${decide ? U().actionPair(U().btnDangerOutline('Reject', { attrs: { 'data-reject': true } }), U().btnPrimary('Approve', { attrs: { 'data-approve': true } })) : ''}

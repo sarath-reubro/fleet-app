@@ -90,7 +90,7 @@
       if (drv && newStatus !== 'Active') {
         flagFutureDriverDutiesUnassigned(drv.id, `User status: ${newStatus}`);
       }
-      global.ActivityLogService.log('Users', newStatus === 'Active' ? 'Activate' : 'Deactivate', `Changed ${global.StorageService.getUserFullName(user.id)} status to ${newStatus}`, 'user', user.id, [
+      global.ActivityLogService.log('Users', newStatus === 'Active' ? 'Activate' : 'Deactivate', `Changed ${user.first_name} ${user.last_name} status to ${newStatus}`, 'user', user.id, [
         { field: 'Status', previous: user.status, updated: newStatus },
         { field: 'Reason', previous: '—', updated: reason }
       ]);
@@ -159,7 +159,7 @@
       if (!f || !t || t < f || !why) { global.UI.toast('Enter the dates and a reason.', 'danger'); return; }
       global.StorageService.create('employeeAbsences', { user_id: user.id, from_date: f, to_date: t, reason: why, status: 'Active', created_by: 'Admin' }, 'ABS');
       global.DailyTransportEngine.syncFutureRuns();
-      global.ActivityLogService.log('Users', 'Update', `${global.StorageService.getUserFullName(user.id)} not travelling ${f} to ${t}: ${why}`, 'user', user.id, []);
+      global.ActivityLogService.log('Users', 'Update', `${user.first_name} ${user.last_name} not travelling ${f} to ${t}: ${why}`, 'user', user.id, []);
       viewM.modal.hide();
       global.UI.toast(absenceToast(user.first_name, f, t));
       if (onDone) onDone();
@@ -278,9 +278,9 @@
               <thead>
                 <tr>
                   ${mode === 'employees' ? `
-                    <th>Name</th><th>Employee ID</th><th>Department</th><th>Accommodation → site</th><th>Shift and group</th><th>Transport required</th><th>Not travelling</th><th></th>
+                    <th>Name</th><th>Employee ID</th><th>Department</th><th>Phone</th><th>Accommodation → site</th><th>Shift and group</th><th>Transport required</th><th>Not travelling</th><th></th>
                   ` : `
-                    <th>Employee ID</th><th>Name</th><th>Department</th><th>Role</th><th>Email</th><th>Status</th><th></th>
+                    <th>Employee ID</th><th>Name</th><th>Department</th><th>Role</th><th>Email</th><th>Phone</th><th>Status</th><th></th>
                   `}
                 </tr>
               </thead>
@@ -310,6 +310,7 @@
                       <td class="fw-semibold">${global.UI.esc(full)}</td>
                       <td class="r7-empid"><code>${global.UI.esc(u.employee_id || '—')}</code></td>
                       <td>${global.UI.esc(u.department || global.UI.departmentName(u.department_id))}</td>
+                      <td class="r7-phone">${global.UI.esc(u.phone || '—')}</td>
                       <td class="r7-route">${global.UI.esc(accom)} → ${global.UI.esc(site)}</td>
                       <td><div>${global.UI.esc(u.shift || '—')}</div><div class="r7-sub">${grp ? global.UI.esc(grp.name) : '—'}</div></td>
                       <td>${u.transport_required ? 'Yes' : 'No'}</td>
@@ -323,10 +324,11 @@
                     <td>${global.UI.esc(u.department || global.UI.departmentName(u.department_id))}</td>
                     <td>${global.UI.esc(u.role)}</td>
                     <td>${global.UI.esc(u.email || '—')}</td>
+                    <td>${global.UI.esc(u.phone || '—')}</td>
                     <td>${global.UI.statusBadge(u.status)}</td>
                     <td>${actions}</td>
                   </tr>`;
-                }).join('') : `<tr><td colspan="${mode === 'employees' ? 8 : 7}">${global.UI.emptyState(mode === 'employees' && employeeCount === 0 ? 'No employees added. Staff runs work without names.' : 'No records match the current filters.')}</td></tr>`}
+                }).join('') : `<tr><td colspan="${mode === 'employees' ? 11 : 8}">${global.UI.emptyState(mode === 'employees' && employeeCount === 0 ? 'No employees added. Staff runs work without names.' : 'No records match the current filters.')}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -346,10 +348,11 @@
         global.ExportService.exportToExcel('fdms_users.xlsx', 'Users', filtered, [
           { label: 'Employee ID', key: 'employee_id' },
           { label: 'First Name', key: 'first_name' },
-          ...(mode === 'employees' ? [] : [{ label: 'Last Name', key: 'last_name' }]),
+          { label: 'Last Name', key: 'last_name' },
           { label: 'Email', key: 'email' },
           { label: 'Role', key: 'role' },
           { label: 'Group', value: r => global.StorageService.getUserGroup(r.id)?.name || '' },
+          { label: 'Phone', key: 'phone' },
           { label: 'Status', key: 'status' }
         ]);
         global.ActivityLogService.log('Users', 'Export', `Exported ${filtered.length} user(s)`);
@@ -368,6 +371,7 @@
               <dl class="row small mb-0">
                 <dt class="col-sm-4">Employee ID</dt><dd class="col-sm-8">${global.UI.esc(u.employee_id || '—')}</dd>
                 <dt class="col-sm-4">Email</dt><dd class="col-sm-8">${global.UI.esc(u.email)}</dd>
+                <dt class="col-sm-4">Phone</dt><dd class="col-sm-8">${global.UI.esc(u.phone || '—')}</dd>
                 <dt class="col-sm-4">Department / Designation</dt><dd class="col-sm-8">${global.UI.esc(u.department || global.UI.departmentName(u.department_id))} / ${global.UI.esc(shownDesignation(u))}</dd>
                 <dt class="col-sm-4">Status</dt><dd class="col-sm-8">${global.UI.statusBadge(u.status)}</dd>
                 ${global.StorageService.roleCan(u.role, 'own_transport') ? `
@@ -404,7 +408,7 @@
             if (!f || !t || t < f || !why) { global.UI.toast('Enter the dates and a reason.', 'danger'); return; }
             global.StorageService.create('employeeAbsences', { user_id: u.id, from_date: f, to_date: t, reason: why, status: 'Active', created_by: 'Admin' }, 'ABS');
             global.DailyTransportEngine.syncFutureRuns();
-            global.ActivityLogService.log('Users', 'Update', `${global.StorageService.getUserFullName(u.id)} not travelling ${f} to ${t}: ${why}`, 'user', u.id, []);
+            global.ActivityLogService.log('Users', 'Update', `${u.first_name} ${u.last_name} not travelling ${f} to ${t}: ${why}`, 'user', u.id, []);
             viewM.modal.hide();
             global.UI.toast(absenceToast(u.first_name, f, t));
           });
@@ -476,7 +480,7 @@
     const defaultRole = asEmployee ? 'Employee' : ((query && query.get('role') && APP_ROLES.includes(query.get('role'))) ? query.get('role') : 'Production Manager');
     const usr = existing || {
       role: defaultRole,
-      first_name: '', last_name: '', employee_id: '', email: '',
+      first_name: '', last_name: '', employee_id: '', email: '', phone: '',
       department: '', designation: '', status: 'Active', photo: null,
       transport_required: true, accommodation_id: '', worksite_id: '', shift: 'Day',
       can_request_vehicle: false
@@ -519,8 +523,8 @@
               <label class="form-label fw-semibold">First name*</label>
               <input type="text" class="form-control" id="usrFirst" value="${global.UI.esc(usr.first_name)}" required>
             </div>
-            <div class="col-md-3" id="usrLastWrap">
-              <label class="form-label fw-semibold" for="usrLast">Last name</label>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold">Last name</label>
               <input type="text" class="form-control" id="usrLast" value="${global.UI.esc(usr.last_name)}">
             </div>
             <div class="col-md-3">
@@ -530,6 +534,10 @@
             <div class="col-md-4">
               <label class="form-label fw-semibold" for="usrEmail">Email <span class="small text-muted fw-normal">(needed for an app login; employees have none)</span></label>
               <input type="email" class="form-control" id="usrEmail" value="${global.UI.esc(usr.email)}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-semibold" id="phoneLabel">Phone</label>
+              <input type="text" class="form-control" id="usrPhone" value="${global.UI.esc(usr.phone)}">
             </div>
             <div class="col-md-3">
               <label class="form-label fw-semibold" for="usrDept" id="deptLabel">Department</label>
@@ -724,8 +732,7 @@
       const transReq = document.getElementById('usrTransReq').value === 'Yes';
 
       document.getElementById('empIdLabel').textContent = role === 'Employee' ? 'Employee ID*' : 'Employee ID';
-      // An employee record has a first name only; app users keep a last name.
-      document.getElementById('usrLastWrap').classList.toggle('d-none', role === 'Employee');
+      document.getElementById('phoneLabel').textContent = role === 'Driver' ? 'Phone*' : 'Phone';
       const deptLabel = document.getElementById('deptLabel');
       if (deptLabel) deptLabel.textContent = (role === 'Employee' || role === 'Department Head') ? 'Department*' : 'Department';
 
@@ -757,7 +764,7 @@
       if (convert === 'employee') { convert = null; document.getElementById('usrMakeEmpNote').classList.add('d-none'); syncVisibility(); return; }
       global.UI.confirmDialog({
         title: 'Turn into an employee record',
-        message: `${usr.first_name} will no longer sign in. The passenger record, department and transport details stay; the last name is removed. This is not undone by changing a role.`,
+        message: `${usr.first_name} will no longer sign in. The passenger record, department and transport details stay. This is not undone by changing a role.`,
         confirmLabel: 'Turn into an employee',
         confirmClass: 'btn-warning',
         onConfirm: () => {
@@ -774,10 +781,10 @@
       e.preventDefault();
       const role = currentRole();
       const first_name = document.getElementById('usrFirst').value.trim();
-      const last_name = role === 'Employee' ? '' : document.getElementById('usrLast').value.trim();
-      const shownName = [first_name, last_name].filter(Boolean).join(' ');
+      const last_name = document.getElementById('usrLast').value.trim();
       const employee_id = document.getElementById('usrEmpId').value.trim();
       const email = document.getElementById('usrEmail').value.trim();
+      const phone = document.getElementById('usrPhone').value.trim();
       const department = document.getElementById('usrDept').value.trim();
       const designation = document.getElementById('usrDesig').value.trim();
       const status = document.getElementById('usrStatusSel').value;
@@ -809,6 +816,11 @@
       }
       if (employee_id && !global.ValidationService.isUnique('users', 'employee_id', employee_id, existing?.id || null)) {
         errEl.textContent = 'Employee ID must be unique.';
+        errEl.classList.remove('d-none');
+        return;
+      }
+      if (role === 'Driver' && !phone) {
+        errEl.textContent = 'Phone is required for Driver role.';
         errEl.classList.remove('d-none');
         return;
       }
@@ -869,7 +881,7 @@
       }
 
       const userPayload = {
-        role, first_name, last_name, employee_id, email: email || null, department, designation, status,
+        role, first_name, last_name, employee_id, email: email || null, phone, department, designation, status,
         department_id: deptIdFor(department), app_access: role !== 'Employee',
         photo: selectedPhoto, transport_required, accommodation_id, worksite_id, shift, can_request_vehicle
       };
@@ -894,8 +906,8 @@
             }, 'DOC');
           }
         }
-        global.ActivityLogService.log('Users', 'Update', `Updated user ${shownName} (${role})`, 'user', existing.id, []);
-        global.UI.toast(`User ${shownName} updated.`);
+        global.ActivityLogService.log('Users', 'Update', `Updated user ${first_name} ${last_name} (${role})`, 'user', existing.id, []);
+        global.UI.toast(`User ${first_name} ${last_name} updated.`);
       } else {
         const createdUser = global.StorageService.create('users', {
           ...userPayload, must_change_password: role !== 'Employee', locked_until: null, failed_login_attempts: 0
@@ -911,9 +923,9 @@
           }, 'DOC');
         }
 
-        global.ActivityLogService.log('Users', 'Create', `Created ${role} account for ${shownName}`, 'user', createdUser.id, []);
-        global.NotificationService.notify('Account created', `${shownName} (${role}) created.`, 'user', createdUser.id);
-        global.UI.toast(role === 'Employee' ? `Employee ${shownName} created.` : `User ${shownName} created. Temporary credentials logged (demo).`);
+        global.ActivityLogService.log('Users', 'Create', `Created ${role} account for ${first_name} ${last_name}`, 'user', createdUser.id, []);
+        global.NotificationService.notify('Account created', `${first_name} ${last_name} (${role}) created.`, 'user', createdUser.id);
+        global.UI.toast(`User ${first_name} ${last_name} created. Temporary credentials logged (demo).`);
       }
 
       global.Router.navigate(role === 'Driver' && defaultRole === 'Driver' ? '/drivers' : (role === 'Employee' ? '/employees' : '/users'));
@@ -944,6 +956,7 @@
         <dt class="col-sm-3">Department</dt><dd class="col-sm-9">${global.UI.esc(u.department || global.UI.departmentName(u.department_id))}</dd>
         <dt class="col-sm-3">Designation</dt><dd class="col-sm-9">${global.UI.esc(shownDesignation(u))}</dd>
         <dt class="col-sm-3">Email</dt><dd class="col-sm-9">${global.UI.esc(u.email || '—')}</dd>
+        <dt class="col-sm-3">Phone</dt><dd class="col-sm-9">${global.UI.esc(u.phone || '—')}</dd>
         <dt class="col-sm-3">Status</dt><dd class="col-sm-9">${global.UI.statusBadge(u.status)}</dd>
         <dt class="col-sm-3">Transport required</dt><dd class="col-sm-9">${u.transport_required ? 'Yes' : 'No'}</dd>
         <dt class="col-sm-3">Accommodation</dt><dd class="col-sm-9">${global.UI.esc(global.StorageService.getLocationName(u.accommodation_id) || '—')}</dd>
@@ -1028,7 +1041,7 @@
                     <tr>
                       <td>${r.row}</td>
                       <td><code>${global.UI.esc(r.employee_id || '—')}</code></td>
-                      <td>${global.UI.esc([r.first_name, r.last_name].filter(Boolean).join(' '))}</td>
+                      <td>${global.UI.esc(r.first_name + ' ' + r.last_name)}</td>
                       <td>${global.UI.esc(r.email)}</td>
                       <td>${global.UI.statusBadge(r.valid ? 'Valid' : 'Error')}</td>
                       <td class="small ${r.valid ? 'text-muted' : 'text-danger'}">${global.UI.esc(r.message || '—')}</td>
@@ -1046,8 +1059,8 @@
 
       container.querySelector('#impDownloadTpl').addEventListener('click', () => {
         const sampleRow = selectedRole === 'Driver'
-          ? [{ employee_id: 'EMP-201', first_name: 'Suresh', last_name: 'R.', email: 'suresh.driver@example.com', driver_type: 'Permanent', nationality: 'India', passport_number: 'P9001122', emergency_contact_name: 'Latha R.', licence_number: 'LIC-90001', licence_expiry_date: '2027-10-15', licence_categories: 'Light' }]
-          : [{ employee_id: 'EMP-101', first_name: 'Vimal', ...(selectedRole === 'Employee' ? {} : { last_name: 'Raj' }), email: 'vimal@example.com', department: 'Production', designation: 'Technician', transport_required: 'Yes', accommodation: 'Jebel Ali', worksite: 'ARES', shift: 'Day', can_request_vehicle: 'No' }];
+          ? [{ employee_id: 'EMP-201', first_name: 'Suresh', last_name: 'R.', email: 'suresh.driver@example.com', phone: '+971500009001', driver_type: 'Permanent', nationality: 'India', passport_number: 'P9001122', emergency_contact_name: 'Latha R.', licence_number: 'LIC-90001', licence_expiry_date: '2027-10-15', licence_categories: 'Light' }]
+          : [{ employee_id: 'EMP-101', first_name: 'Vimal', last_name: selectedRole === 'Employee' ? '' : 'Raj', email: 'vimal@example.com', phone: '', department: 'Production', designation: 'Technician', transport_required: 'Yes', accommodation: 'Jebel Ali', worksite: 'ARES', shift: 'Day', can_request_vehicle: 'No' }];
         const cols = Object.keys(sampleRow[0]).map(k => ({ label: k, key: k }));
         global.ExportService.exportToExcel(`${selectedRole.toLowerCase().replace(/\s+/g, '_')}_import_template.xlsx`, 'Template', sampleRow, cols);
       });
@@ -1061,14 +1074,16 @@
         previewRows = rawRows.map((row, idx) => {
           const empId = String(row.employee_id || row['Employee ID'] || '').trim();
           const first = String(row.first_name || row['First name'] || '').trim();
-          const last = selectedRole === 'Employee' ? '' : String(row.last_name || row['Last name'] || '').trim(); // employees: first name only
+          const last = String(row.last_name || row['Last name'] || '').trim();
           const email = String(row.email || row['Email'] || '').trim();
+          const phone = String(row.phone || row['Phone'] || '').trim();
 
           let valid = true;
           const msgs = [];
           if (!first) { valid = false; msgs.push('First name required'); }
           if ((selectedRole !== 'Employee' || email) && !global.ValidationService.isEmail(email)) { valid = false; msgs.push('Invalid email format'); }
           if (selectedRole === 'Employee' && !empId) { valid = false; msgs.push('Employee ID required'); }
+          if (selectedRole === 'Driver' && !phone) { valid = false; msgs.push('Phone required for Driver'); }
           const deptName = String(row.department || row['Department'] || '').trim();
           const dep = deptName ? global.StorageService.peek('departments').find(d => !d.is_system && d.name.toLowerCase() === deptName.toLowerCase()) : null;
           if ((selectedRole === 'Employee' || selectedRole === 'Department Head') && !deptName) { valid = false; msgs.push(`Row ${idx + 2}: choose a department`); }
@@ -1092,6 +1107,7 @@
             first_name: first,
             last_name: last,
             email,
+            phone,
             department: dep ? dep.name : '',
             department_id: dep ? dep.id : null,
             designation: String(row.designation || '').trim(),
@@ -1120,12 +1136,13 @@
       });
 
       container.querySelector('#impLoadSampleBtn').addEventListener('click', () => {
+        // Examples follow the sample data: blank last name and phone for employees, blank phone for app users (a driver needs one).
         validateRows([
-          { employee_id: 'EMP-101', first_name: 'Vimal', last_name: 'Raj', email: 'vimal@example.com', department: 'Production', accommodation: 'Jebel Ali', worksite: 'ARES', shift: 'Day' },
-          { employee_id: 'EMP-102', first_name: 'Hari', last_name: 'Kumar', email: 'hari@example.com', department: 'Production', accommodation: 'LV-1', worksite: 'ARES', shift: 'Night' },
-          { employee_id: 'EMP-108', first_name: 'Jose', last_name: 'M.', email: 'jose.example.com', department: 'Narnia' },
-          { employee_id: 'EMP-001', first_name: 'Rajesh', last_name: 'Kumar', email: 'rajesh@example.com', department: 'Production' }
-        ]);
+          { employee_id: 'EMP-101', first_name: 'Vimal', last_name: 'Raj', email: 'vimal@example.com', phone: '+971 50 000 0201', department: 'Production', accommodation: 'Jebel Ali', worksite: 'ARES', shift: 'Day' },
+          { employee_id: 'EMP-102', first_name: 'Hari', last_name: 'Kumar', email: 'hari@example.com', phone: '+971 50 000 0202', department: 'Production', accommodation: 'LV-1', worksite: 'ARES', shift: 'Night' },
+          { employee_id: 'EMP-108', first_name: 'Jose', last_name: 'M.', email: 'jose.example.com', phone: '+971 50 000 0208', department: 'Narnia' },
+          { employee_id: 'EMP-001', first_name: 'Rajesh', last_name: 'Kumar', email: 'rajesh@example.com', phone: '+971 50 000 0101', department: 'Production' }
+        ].map(r => ({ ...r, last_name: selectedRole === 'Employee' ? '' : r.last_name, phone: selectedRole === 'Driver' ? r.phone : '' })));
       });
 
       container.querySelector('#impErrReportBtn')?.addEventListener('click', () => {
@@ -1146,6 +1163,7 @@
             first_name: v.first_name,
             last_name: v.last_name,
             email: v.email || null,
+            phone: v.phone,
             role: selectedRole,
             department: v.department || '',
             department_id: v.department_id || null, app_access: selectedRole !== 'Employee',

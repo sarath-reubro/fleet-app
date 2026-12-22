@@ -1,8 +1,8 @@
-# Demo data v3.2 (seed 3.2.1)
+# Demo data v3.2 (seed 3.2.2)
 
-The sample data of the v1.1 prototype, fixed for every rollout session (bible Part 2.5) so the API examples, the DB design, the Stitch screens and the prototype all use the same names and ids. Built by `Deliverables/.build-prototype-seed-v1.1.js` into `data/seed-data.js` (`meta.prototype_version` 3.2.1, `meta.data_model` 3.2). Every field is described in `app/DATA_CONTRACT.md`, "Collections and fields".
+The sample data of the v1.1 prototype, fixed for every rollout session (bible Part 2.5) so the API examples, the DB design, the Stitch screens and the prototype all use the same names and ids. Built by `Deliverables/.build-prototype-seed-v1.1.js` into `data/seed-data.js` (`meta.prototype_version` 3.2.2, `meta.data_model` 3.2). Every field is described in `app/DATA_CONTRACT.md`, "Collections and fields".
 
-All names, emails and phone numbers are invented demo values. Employees have a first name and an employee ID only, and no employee or app user has a phone number (seed 3.2.1, 22 Dec 2026). Map coordinates are approximate demo values (`meta.coordinates_note`).
+All names, emails and phone numbers are invented demo values. In the sample data the last name and phone of every employee, and the phone of every app user, are blank (seed 3.2.2, 22 Dec 2026). The fields are still there. Map coordinates are approximate demo values (`meta.coordinates_note`).
 
 ## The demo clock
 

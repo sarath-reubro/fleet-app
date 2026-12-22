@@ -306,7 +306,7 @@
     if (before.driver_id && before.driver_id !== job.driver_id) notifyDriver('trip_changed', before.driver_id, `${no} reassigned`, `${no} was reassigned${reason ? `: ${reason}` : ''}`, rel);
     const v = S().getById('vehicles', job.vehicle_id);
     const d = S().getDriverWithUser(job.driver_id);
-    notifyTripRequesters(job, 'trip_changed', `${no} changed`, `${no} on ${when(job.planned_start)} is now with ${d ? d.full_name : 'no driver yet'}${v ? `, ${v.registration_number}` : ''}.`, rel);
+    notifyTripRequesters(job, 'trip_changed', `${no} changed`, `${no} on ${when(job.planned_start)} is now with ${d ? `${d.full_name}${d.phone ? ` (${d.phone})` : ''}` : 'no driver yet'}${v ? `, ${v.registration_number}` : ''}.`, rel);
   }
 
   function requestEvent(requestId, at, status, event, by) {
@@ -885,7 +885,7 @@
       vehicle_type_id: res.v.vehicle_type_id || null, source_type: 'Vehicle Request', vehicle_request_id: fresh[0].id, date: f.date, planned_start: plannedStart, expected_end: endTime,
       revised_end: null, actual_start: null, actual_end: null, vehicle_id: f.vehicle_id, driver_id: f.driver_id, start_location_id: startLoc, end_location_id: endLoc,
       destination_action: 'Complete at Destination', return_location_id: null, status: 'Assigned', passenger_count: fresh.length > 1 || anyGoods || askedPax === null || Number.isNaN(askedPax) ? pax : askedPax,
-      passenger_name: names || (legacyEnd && emp ? fullName(emp) : ''), contact_number: '',
+      passenger_name: names || (legacyEnd && emp ? fullName(emp) : ''), contact_number: legacyEnd && emp ? (emp.phone || '') : '',
       instructions: legacyEnd ? (fresh[0].instructions || fresh[0].purpose || '') : [fresh.map(r => r.instructions).filter(Boolean).join(' '), norm(f.remarks)].filter(Boolean).join(' '),
       attachment: null, created_by: actor.name, cancel_reason: '', vehicle_class: anyGoods ? 'Goods' : (cat ? cat.classification : 'Passenger'),
       flight_number: flightNo, flight_datetime: flightDt, goods_items: goods,
@@ -906,8 +906,8 @@
         requestEvent(r.id, at, 'Approved', `Planned on ${no} for ${when(plannedStart)} (${driver.full_name}, ${res.v.registration_number}) by ${actor.name}`, actor.name);
         const title = `Request ${r.request_number || r.id} approved`;
         const message = legacyEnd
-          ? `Your request ${r.request_number || r.id} is approved. Driver ${driver.full_name}, vehicle ${res.v.registration_number} ${res.v.make} ${res.v.model}. You can share these details with your guest.`
-          : `Planned for ${when(plannedStart)} on ${no}${fresh.length > 1 && departmentsOf(fresh).length > 1 ? combinedTxt : ''}: ${driver.full_name}, ${res.v.registration_number} ${res.v.make} ${res.v.model}.`;
+          ? `Your request ${r.request_number || r.id} is approved. Driver ${driver.full_name}${driver.phone ? ` (${driver.phone})` : ''}, vehicle ${res.v.registration_number} ${res.v.make} ${res.v.model}. You can share these details with your guest.`
+          : `Planned for ${when(plannedStart)} on ${no}${fresh.length > 1 && departmentsOf(fresh).length > 1 ? combinedTxt : ''}: ${driver.full_name}${driver.phone ? ` (${driver.phone})` : ''}, ${res.v.registration_number} ${res.v.make} ${res.v.model}.`;
         notifyUser('request_approved', r.requester_id, title, message, { type: 'vehicleRequest', id: r.id });
       });
       if (legacyEnd) {
