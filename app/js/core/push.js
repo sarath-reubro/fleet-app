@@ -11,7 +11,11 @@
 
   function load() { try { return JSON.parse(global.sessionStorage.getItem(KEY()) || 'null'); } catch (e) { return null; } }
   function save(v) { global.sessionStorage.setItem(KEY(), JSON.stringify(v)); }
-  function reset() { global.sessionStorage.removeItem(KEY()); }
+  // Another person on this phone, or nobody: the messages on the screen were for the person before.
+  function reset() {
+    global.sessionStorage.removeItem(KEY());
+    document.querySelectorAll('.push, .emergency').forEach(e => e.remove());
+  }
 
   // Where a message leads: its related record, else a TRP-/REQ-/RUN- number in the text, else Alerts.
   function findRequest(ref) {

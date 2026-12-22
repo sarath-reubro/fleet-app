@@ -1,3 +1,5 @@
+> **This is the v1.0 report of 3 and 4 Dec.** The results of v1.1 are in `CHANGES.md`, "R9".
+
 # Test report: final prototype, 3 Dec 2026
 
 The tests ran in headless Chrome against `index.html`, with the sample data reset before each group. They ran twice: once with the browser in **Asia/Dubai** and once in **UTC**. Result: **40 of 40 passed** in both timezones, and no script errors on any of the 59 screens.
@@ -27,7 +29,7 @@ The tests ran in headless Chrome against `index.html`, with the sample data rese
 | Transport per role (4 Dec) | Section 02 shows transport and vehicle request for Production Manager and Management, and transport only for Driver (with a hint). Editing Anil keeps his request access; giving Anil and Anandu transport puts them in the timetable passenger picker; a driver listed on the run they drive is left off it. All 78 screens load with no errors |
 
 ## Still to confirm with the client
-See the list at the end of `DEMO_SCRIPT.md`:
+These were open for v1.0. The questions for v1.1 are at the end of `DEMO_SCRIPT.md`.
 - Driver duty hours and weekly off days.
 - On-call shift hours and rota.
 - Who drives the Saturday evening bus.

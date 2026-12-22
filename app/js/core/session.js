@@ -21,10 +21,15 @@
     return u ? global.FieldService.myDriver(u.id) : null;
   }
 
+  function newPerson(id) {
+    if (global.AppPush && (global.AppAuth.read() || {}).user_id !== id) global.AppPush.reset();
+  }
+
   // Presenter panel: one click logs in as that person (no password; the demo password is Demo@123).
   function loginAs(userId, via) {
     const u = S().getById('users', userId);
     if (!u || u.status !== 'Active' || u.app_access === false || !APP_ROLES.includes(u.role)) return false;
+    newPerson(u.id);
     global.AppAuth.write({ user_id: u.id, via: via || 'presenter', at: S().nowTimestamp() });
     return true;
   }
@@ -33,6 +38,7 @@
   function loginWithPassword(email, password) {
     const res = global.FieldService.login(email, password);
     if (!res.ok) return res;
+    newPerson(res.user.id);
     global.AppAuth.write({ user_id: res.user.id, via: 'password', at: S().nowTimestamp() });
     return res;
   }

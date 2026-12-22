@@ -1,17 +1,18 @@
 # MSPV Transport: Fleet & Driver Management, prototype v1.1 (admin panel and app)
 
-**Version 1.1.** A separate copy of the v1.0 prototype that follows the final spec v1.1: data model 3.2, seed 3.2.0 and the shared rules (R1), the web admin panel (R7) and the mobile app (R8). The client demo script and the package come next (R9). See `CHANGES.md` → "Version 1.1", `DEMO_DATA_v3.2.md` (logins, ids, the nine stories) and `app/DATA_CONTRACT.md`. Its browser data is separate from v1.0 (`fdms11_…` keys).
+**Version 1.1.** A separate copy of the v1.0 prototype that follows the final spec v1.1: data model 3.2, seed 3.2.0 and the shared rules (R1), the web admin panel (R7) and the mobile app (R8). R9 checked everything from start to end, wrote the demo script and made the package. See `CHANGES.md` → "Version 1.1", `DEMO_DATA_v3.2.md` (logins, ids, the nine stories) and `app/DATA_CONTRACT.md`. Its browser data is separate from v1.0 (`fdms11_…` keys).
 
 A clickable prototype of the web admin panel with the client's real operation loaded. It runs entirely in the browser: there is no server or database, and changes are kept in this browser only.
 
 - **Built from:** Athulya's prototype of 3 Dec 2026, with the review of 3 Dec applied. See `CHANGES.md`.
-- **Panel and phones side by side:** `app/demo.html`, with a script for stories 2, 3 and 6.
-- **Demo walkthrough for the client meeting:** `DEMO_SCRIPT.md` (v1.0 text; rewritten for the nine stories in R9).
+- **Panel and phones side by side:** `app/demo.html`, with a script on the page for stories 2, 3 and 6.
+- **Demo walkthrough for the client meeting:** `DEMO_SCRIPT.md`, the nine stories played as one day, about 35 minutes.
+- **Online:** https://html.reubro.com/FDMS-v1.1/ (panel) and https://html.reubro.com/FDMS-v1.1/app/ (app). v1.0 stays at /FDMS/. How to upload: `DEPLOYMENT_GUIDE.md`.
 
 ## Open it
 Open `index.html` in Chrome or Edge. For hosting or sharing, serve the folder with any static web server, for example `python -m http.server 8080`.
 
-Demo login: `admin@fdms-demo.example` / `Demo@123`.
+Demo login: `admin@fdms-demo.example` / `Demo@123`. App logins, for example `jayesh@mspv.example`, `shaji@mspv.example` and `joshy@mspv.example`, have the same password; the full list is in `DEMO_DATA_v3.2.md`.
 
 ## The demo clock
 Every screen uses one date and time: **Thu 03 Dec 2026, 10:30**. This keeps statuses such as "Free until 11:00" consistent. Change the date and time, or switch to the computer's clock, in **Prototype tools** (top bar). The same place can:

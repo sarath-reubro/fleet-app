@@ -1,124 +1,176 @@
-# Client demo script
+# Client demo script, v1.1
 
-> **This is the v1.0 script.** It is rewritten for the nine v1.1 stories in session R9. Employees such as Sudheesh Das and Thomas Mendoza no longer log in, so the steps of Part B that use them do not work any more. To show v1.1 now, open `app/demo.html` and play stories 2, 3 and 6 with its story script. All nine stories are described in `DEMO_DATA_v3.2.md`.
+Nine stories in one working day, about 35 minutes. You reset once at the start and then play straight through: each story continues from the one before. Words in **bold** are what you tap. "Say" is what to tell the client.
 
-## Part A: The admin panel (about 20 min)
+| # | Story | Who | Time |
+|---|---|---|---|
+| | Opening: the morning on the web panel | Admin | 2 min |
+| 1 | Two departments, one trip | Jayesh, Priya | 4 min |
+| 4 | Store arranges its own trailer | Jayesh, Shaji | 4 min |
+| 5 | Accounts cancels, the driver is told | Priya, Joshy | 2 min |
+| 7 | The live map | Jayesh, Shaji | 2 min |
+| 2 | The purchase moves to the main store | Shaji, Joshy | 5 min |
+| 6 | Lunch with the vehicle, "bring it back" | Joshy, Jayesh | 3 min |
+| 3 | Nine of ten items, request again | Shaji, Jayesh | 3 min |
+| 8 | An emergency from Production | Suresh, Jayesh, Mansoor | 4 min |
+| 9 | A staff run without names | Jayesh, Anandu | 3 min |
+| | Closing: settings and questions | Admin | 3 min |
 
-**Before you start:**
-- Open Prototype tools and click **Reset to the sample data**.
-- Check that the clock in the top bar reads **Thu 03 Dec 2026, 10:30**.
-- Log in with `admin@fdms-demo.example` / `Demo@123`.
+The numbers are those of the specification and of the story buttons on the demo page. The order here is different on purpose: the stories follow the clock.
 
-The sample data is the client's own operation from Jayesh's schedule of 16 Nov:
-- The Ashok Leyland morning chain (05:10–09:10) and evening chain (18:00–21:10).
-- The HiAce office runs and the MSPV night-shift pick-up.
-- Their 5 drivers and 6 vehicles, with the photos from their own wireframe.
+**Only 10 minutes?** Play stories 2, 6 and 3 with the **Stories** buttons on the demo page. They show the steps on the screen. Buttons 2 and 3 reset the sample first.
 
-## 1. The morning view (Dashboard)
-- The top tiles show what is free now: vehicles, drivers, runs done, and trips on the road.
-- **Needs attention** is the administrator's list for the morning:
-  - The Saturday evening bus has no driver yet.
-  - Nobody is on night call on Saturday.
-  - The Hilux insurance expires in 12 days.
-  - The bus service is due.
-  - Two new joiners are not on any run.
-- Each item has one button that fixes it.
+## Before you start
 
-## 2. The chart Benzine asked for (Daily Transport Chart)
-- Show the bus morning chain: every stop, the time, and who gets on and off.
-- Two employees are marked "not travelling today" (one on home leave, one sick).
-- Show **Print / PDF** and **Copy as text (Teams)**. Anil can follow this sheet.
+1. Open **https://html.reubro.com/FDMS-v1.1/app/demo.html** in Chrome on the laptop. Without internet: unzip the package, run `python3 -m http.server 8080` in the folder, and open `http://localhost:8080/app/demo.html`. Everything works except the map pictures.
+2. Tap **Reset to the sample data** twice. The clock at the top must read **Thu 03 Dec 2026 · 10:30**.
+3. In the panel on the left: **Fill in demo login**, then **Sign in**. On a small screen the menu is behind the button at the top left.
+4. Choose who is on each phone with the list above it. The buttons Shaji, Jayesh and Joshy are shortcuts.
+5. Set Chrome's language to **English (United Kingdom)** the day before, for 24-hour times and day/month dates in the date fields.
 
-## 3. Who is free, and until when (Fleet Board → Drivers, then Dispatch Calendar)
-- **Sreejith P.C.** is driving to DXB until 11:55. The flight landed late and the driver reported the delay.
-- **Sreejith K.V.** and **Mansoor** are part-time drivers. They are *in production* now and are suggested last.
-- **Anandu** is off duty until 12:30. **Joshy** is free until 11:00.
-- **Dispatch Calendar:** the whole day for every vehicle and driver. Click an empty space on the Canter's row at 14:00 and the trip form opens with the time and vehicle filled in.
+**During the demo**
+- A detail page has no tabs at the bottom. Tap the arrow at the top left first, then the tab.
+- Do not use the story buttons 2 and 3 in the full demo: they reset the day.
+- A push stays on the phone for a few seconds. If you miss it, the message is under the bell.
+- If something goes wrong, reset and start the story you want. Only story 6 needs an earlier one (story 2, played to the end). After a reset the new trip and request numbers start again, so they can differ from the ones below.
 
-## 4. A request from production (Trip Requests)
-- Open REQ-0031: Anil asks for 3 bundles of bending steel (1,500 kg) to go to ARES tomorrow at 14:00.
-- Click **Approve**:
-  - Only goods vehicles that can carry the load and are free are offered.
-  - Drivers are listed best first.
-- The trip sheet is created, and Anil is told who is coming and in which vehicle.
-- Passenger example: open Sudheesh Das's REQ-0030 for **Mon 07 Dec 09:00–10:30**. In **Approve**, first change **Expected end** to **10:00**. The requested window clashes with vehicle availability and offers no free vehicle. The shorter window makes the Hyundai Accent available.
+## Opening: the morning on the web panel
 
-## 5. Emergency (Create trip → Emergency Hospital Drop and Pick-up, now)
-- The form shows who is on call. Sreejith P.C. is on day call but busy at the airport, so the system points to the driver who is free.
-- On save, the call-out is logged in the on-call record and the driver gets an emergency alert.
+1. The **Dashboard** shows what is free now, the open requests by priority, one driver's change waiting, and one outside vehicle to arrange.
+2. **Needs attention** lists what the office must solve, each with a button. For example, the Saturday evening bus has no driver.
 
-## 6. A driver calls in sick (this is the key story)
-1. Dashboard → **Report driver absence** → Sreejith K.V., Emergency, Fri 4 to Sat 5 Dec.
-2. The form already lists what he would have done: Friday's morning bus and Friday night on-call.
-3. **Save and plan cover.** The system suggests a cover for each duty:
-   - It needs a heavy licence for the bus.
-   - It checks the driver is free and not on leave or weekly off.
-   - Overtime is marked.
-4. **Save cover.** Open the Daily Transport Chart for Friday: the bus shows the cover driver.
-5. He comes back early: open the leave → **Cancel leave**. Friday's bus goes back to him by itself.
+> Say: "This is your own operation from Jayesh's schedule: five drivers, six vehicles, the bus and HiAce runs. New since our last meeting: the requests come from your departments."
 
-## 7. A vehicle breaks down (Issues & Service → Report an issue)
-- Report the HiAce as *not motorable*. The replacement planner opens with every run and trip on the HiAce.
-- No other vehicle has 10 seats free at that time, so the system says so. It does not hide the problem.
-- Close the issue: the HiAce is back in service and its runs return to it.
+## Story 1: two departments, one trip
 
-## 8. One trip, three jobs (Trip Sheets → TRP-1024, tomorrow)
-- Mr. Varma's example: deliver steel to ARES, drop a welding machine for repair, and collect cut parts.
-- The driver does them in any order and taps Job Done after each.
-- TRP-1020 (this morning) shows the **proof of delivery** photo.
+*Phone A: Jayesh, production manager. Phone B: Priya Menon, head of Accounts.*
 
-## 9. Utilisation and hours (Reports)
-- **Vehicle utilisation:** hours on the road against the 05:00–22:00 day. The bus is used about a third of the day; the cars much less.
-- **Driver hours:** driving, production hours of the part-time drivers, and overtime.
+1. **Panel:** open **Trip Requests**. Accounts wants cheques deposited in Al Quoz on Friday at 10:00 (REQ-0041, Fixed time). Store needs gloves and welding rods from Al Quoz by Friday 17:00 (REQ-0042, Flexible).
+2. **Phone A:** **Requests**, then **Review** on REQ-0041. Under **Can go with** the app shows REQ-0042, 1.2 km away.
+3. Tap **Combine**. Set the planned start to **09:15** and the end to **12:00**. Choose **DXB 10005** and **Anandu V.S.** The app plans the bank for its fixed time.
+4. Tap **Combine 2 requests into one trip**.
+5. **Phone B:** Priya gets the push. **Requests**, **Approved**, REQ-0041: vehicle, driver and time. Of the Store's job she sees only the place.
+6. **Panel:** **Trip Sheets**, the new trip **TRP-1044**: both requests are on it, and the department is General (company).
 
-## 10. Their own settings (Settings)
-- Trip categories (and what each one asks), materials, location types, document types, on-call shift times and permissions per role.
-- "No software change needed when you add a hospital, a supplier or a new trip category."
+> Say: "You told us: it is really one trip. The app finds what fits together. The production manager still decides."
 
-## Questions to confirm with the client at the end
-1. **Part-time drivers:** they can be given trips between bus runs only as a last resort, with production's agreement. Is that right?
-2. **Duty hours and weekly off:** the prototype assumes Sreejith K.V. and Mansoor work 05:00–14:00, Anandu 12:30–21:30, Sreejith P.C. 06:30–15:30 and Joshy 10:30–19:30, with weekly off on Sunday, except Mansoor and Joshy on Friday.
-3. **On-call shifts:** day 06:00–18:00 and night 18:00–06:00. Who is on call on which days?
-4. **Saturday evening bus:** who drives it?
-5. **"Trip sheet":** do they mean one trip, or the driver's daily sheet? Both are in the system.
-6. **Ramadan timings** for the bus (the prototype shows an example 30 minutes later).
-7. **Transport for managers and drivers:** do Jayesh, Anil or management need the staff bus? Which drivers ride the bus on days they are not driving? (Set per person; on/off per role in Settings.)
-8. **Data to load:** the employee list with accommodation, site, shift and group; the hospitals and suppliers they use; vehicle documents and service history.
+*Why Anandu: on Friday Joshy and Mansoor are off, and Sreejith P.C. already has a trip at 10:00. Anandu is marked Overtime.*
 
+## Story 4: Store arranges its own trailer
 
-## Part B: The mobile app (about 15 min)
+*Phone A: Jayesh. Phone B: Shaji Thomas, head of Store.*
 
-Serve the whole prototype folder with `python3 -m http.server 8080` and open `http://localhost:8080/app/demo.html` in Chrome. For UK-style date and 24-hour time controls, set the demo laptop and Chrome's preferred language to **English (United Kingdom)** ahead of rehearsal. Restart Chrome and check the pickers. Their appearance follows the browser and operating system.
+1. **Phone B:** Shaji's Home shows the trailer for Friday 10:00: "Waiting for the production manager".
+2. **Phone A:** **Requests**, **Review** on REQ-0040. "Store asks to arrange the trailer itself." Tap **Approve**, then **Approve: Store arranges it**.
+3. **Phone B:** the push says that Shaji can book. On Home, tap **Book the vehicle** and enter a supplier (Emirates Trailer Hire LLC), a vehicle number, a driver name and a phone. Tap **Record booking**.
+4. **Panel:** **Outside Vehicles**, **Booked**: the supplier, the driver and who arranged it.
+5. **Phone B:** **Mark done**, choose **Done**, **Mark done**. The request is closed.
 
-The left panel is the admin. Sign in with **Fill in demo login → Sign in** or use `admin@fdms-demo.example` / `Demo@123`. At 1366 × 768, open the admin navigation with the top-left menu and use the sliders button for **Prototype tools**. Change the **Demo date** and **Demo time**, then click **Apply date and time**. The top clock and both phones follow the admin. The demo page's **Reset to the sample data** takes two clicks and signs out both phones. Reset before each story and choose the personas again. The sample starts on **Thu 03 Dec 2026 at 10:30**.
+> Say: "Sometimes you arrange it, sometimes Store does. Either way nothing is booked before the production manager has approved it, and everybody sees the state. An outside vehicle has no tracking and no driver app."
 
-### 1. Request, approve and drive (4 min)
+## Story 5: Accounts cancels, the driver is told
 
-1. Pick **Sudheesh Das** on Phone A and **Anil** on Phone B. In admin, open **Trip Requests**. On A, tap **Requests → Request a vehicle → Airport Drop**. Choose **MSPV** to **Dubai International Airport (DXB)**, **Thu 03 Dec 2026**, **12:00**, one passenger, **No** return. Type **Airport drop** as the purpose. Tap **Send request**, then confirm with **Send request**. The new request is **REQ-0032**, Pending in the admin. B receives the request banner.
-2. On B, open the banner or **Requests → To approve → REQ-0032 → Approve**. Keep **12:00–13:30**. Choose **DXB 10004 Hyundai Accent** and **Sreejith P.C.** Pause on the approval sheet. To show the assignment arriving live, change A to **Sreejith P.C.**, then tap **Approve and create trip** on B. A receives the **TRP-1030** banner. The admin shows REQ-0032 Approved with its linked trip. Switch B to **Sudheesh Das** and open **Alerts** to see the approval details.
-3. Sreejith P.C. already has **TRP-1021** on the road. Set the clock to **11:58**. On A, open **Trips → TRP-1021** and confirm **Job Done → Returning to Fortune Park → Finish trip**, one action at a time. The admin's TRP-1021 detail shows completion.
-4. Set the clock to **12:00**. On A, open **Today** and the **TRP-1030** duty. Tap **Start trip** and confirm. Check **On Trip** and **Driver tapped Start** on the admin trip detail. Set the clock to **12:45**, then on A tap **Finish trip** and confirm. The admin sees **Completed** and the finish log. B receives the completion banner and can open the request timeline.
+*Phone A: Priya. Phone B: Joshy, driver.*
 
-### 2. Staff run and passenger delay (3 min)
+1. **Phone B:** open the 14:35 **Office Duty** on Today. It has two stops: the bank for Accounts and the laptops for IT.
+2. **Phone A:** **Requests**, **Approved**, REQ-0033, **Cancel request**. The sheet says what happens: the trip goes on for the other departments. Choose **Not needed any more** and tap **Cancel request**.
+3. **Phone B:** Joshy gets "Accounts cancelled REQ-0033: skip the stop at Karama Bank Branch". The IT stop stays.
 
-1. Reset. Pick **Joshy** on A and **Thomas Mendoza** on B. On B open **My transport**. In admin set **Thu 03 Dec 2026 at 18:25** and open **Staff Runs → HiAce evening – office staff & MSPV night shift** (RUN-0040, shown in admin as RUN-20261203-04).
-2. On A open the HiAce evening duty on **Today**. Tap **Start run**, enter **97110** in the odometer sheet, then **Save and start run**. The admin run shows **On Trip** and actual start **18:25**. Thomas sees **On the way**.
-3. Leave **Dugasta** as the next stop. Tap **Report a delay → Heavy traffic → 10 min → Send**. The admin **Delays** tab shows the entry. Thomas sees **Delayed ~10 min** and the banner gives his revised LV-2 pick-up, about **19:30**.
-4. Return to **Stops & progress** in admin. Advance the clock before each driver tap. Confirm **Reached Dugasta** at **18:55**, **Reached Al Ghadeer** at **19:08**, **Reached LV-2** at **19:30**, then **Reached MSPV** at **19:40**. The admin shows every actual time and the completed run. Thomas sees **Arrived**.
+> Say: "The person who asked cancels it. Nobody has to phone, and the vehicle does not go for nothing."
 
-### 3. Breakdown and return to service (2 min)
+## Story 7: the live map
 
-1. Reset. On A pick **Joshy → Vehicle → DXB 10002 → Report an issue**. Choose **Breakdown**, **No, it can't be driven**, **Major** and type **Engine warning light**. Tap **Send to the office → Yes, report it**.
-2. In admin open **Issues & Service → ISS-005 → Plan replacement** and show the affected evening run. Go back to the issue and click **Close Issue**. Enter **Inspected and cleared the engine warning**, tick **Confirm Vehicle Is Motorable**, then **Confirm & Close Issue**. The issue is Closed, A shows the HiAce as Motorable and the evening run is assigned to DXB 10002.
+*Phone A: Jayesh. Phone B: Shaji.*
 
-### 4. Emergency call-out (3 min)
+1. **Phone A:** **Fleet**, **Map**: the two vehicles on a trip now, each with the time it was last seen.
+2. **Phone B:** on Home, tap **View live map** at REQ-0032. Shaji sees only the trip that works for Store.
+3. **Panel:** **Fleet Board**, **Map** shows the same vehicles.
 
-1. Reset. On A pick **Anil** and on B pick **Sreejith P.C.** Leave the clock at **10:30**. On A tap **New trip → Emergency Hospital Drop and Pick-up**. Continue through the passenger details with one passenger. Confirm **10:30–11:00**, **MSPV** to **City Care Hospital**.
-2. The assignment step shows **Sreejith P.C.** on call, **TRP-1021** as his conflict and **Joshy** as the best free driver. Tap **Use on-call driver and vehicle → Review trip → Create trip**. Type **Urgent hospital transfer** and tap **Confirm emergency**.
-3. B receives the full-screen emergency alert. Tap **Open trip**. In admin, open **On-call Roster → Call-outs** and show the trip, driver, time and PM. The earlier TRP-1021 appears as **Pending Assignment** in Trip Sheets.
+> Say: "The position comes from the driver's phone, only from Start to Finish. Not on a break, not off duty. No GPS tracker is needed."
 
-### 5. Offline driver and later delivery (3 min)
+*The positions in the prototype are simulated.*
 
-1. Reset. Pick **Joshy** on A and set **Thu 03 Dec 2026 at 18:25**. Open the HiAce evening duty on the phone and its **Staff Runs** detail in admin. Click **Offline** above Phone A. Tap **Start run**, enter **97110** and tap **Save and start run**. The phone shows **Waiting to send** while the admin run remains Assigned.
-2. Set the clock to **18:44** and confirm **Reached Dugasta**. Set it to **18:58** and confirm **Reached Al Ghadeer**. Tap the grey offline bar on the phone to show four queued updates. Close the sheet. The admin still shows an unstarted run.
-3. Set **19:06**. Click **Offline** above A again. The toast says **4 updates sent**. The admin shows **18:25**, **18:44** and **18:58** in the run detail, and the vehicle's odometer tab shows the original **18:25** reading. Reset at the end of rehearsal.
+## Story 2: the purchase moves to the main store
+
+*Phone A: Shaji. Phone B: Joshy.*
+
+1. **Phone B:** Joshy is at Al Noor Tools. The shop says the grinders are at the main store. He has asked to move the stop, and his phone says "Waiting for Shaji Thomas until 10:36".
+2. **Phone A:** **Needs your answer** on Home. Open the card: the old and the new place on a map, and the reason. Tap **Approve**.
+3. **Phone B:** the answer arrives at once. Open **TRP-1040** under "On the road now": the stop is now the main store in Ras Al Khor.
+4. **Top bar:** **Move Joshy near the next stop**. Phone B asks "You are at Al Noor Tools main store… Mark reached?" Tap **Yes**.
+5. **Phone B:** **Job Done**, choose **Done**, **Save**. Then tap the blue button until the finish sheet opens, enter who received the goods (Store counter), and tap **Finish trip**.
+6. **Phone A:** the request is Completed.
+
+> Say: "The person who asked approves the new place, on the phone, with the map. If there is no answer in ten minutes, the production manager decides. You can change the ten minutes in Settings."
+
+## Story 6: lunch with the vehicle, "bring it back"
+
+*Phone A: Jayesh. Phone B: Joshy. This story needs story 2 played to the end.*
+
+1. **Top bar:** **Pass 10 minutes**, twice. It is 10:50.
+2. **Phone B:** go back to **Today** and tap **Take a break**. Lunch, the Hilux and LV-2 are chosen already. Tap **Start break**.
+3. **Phone A:** **Fleet**. DXB 10005 shows "With Joshy at LV-2 (break) since 10:50". Tap **Ask to bring it back**, and confirm.
+4. **Phone B:** "Please bring DXB 10005 to MSPV now". Tap **On my way**. Jayesh sees the answer on the fleet board, and so does the panel.
+5. **Phone B:** **It's back**, then **End break** and confirm. Joshy is free for the 11:00 trip.
+
+> Say: "This was your real problem: an emergency comes, and nobody knows where the vehicle is. Now the board says who has it and where, and one tap asks for it."
+
+## Story 3: nine of ten items, request again
+
+*Phone A: Shaji. Phone B: Jayesh.*
+
+1. **Phone A:** **Requests**, **Past**, REQ-0026. It is **Partly done**: "9 of 10 items; the cutter is out of stock". The driver wrote this at Job Done.
+2. Tap **Request again**. The form is filled in with the stop that was left. Choose tomorrow 08:00 to 17:00, change the quantity to **1**, and tap **Send request** twice.
+3. **Phone B:** **Requests**, **Review** on REQ-0043: "Again for REQ-0026". Under **Can go with**, tomorrow's trip from story 1 (TRP-1044) already goes to the same market.
+
+> Say: "The driver can close the job honestly, and the last item is not forgotten. It can even ride along on a trip that is already planned."
+
+## Story 8: an emergency from Production
+
+*Phone A: Suresh Babu, head of Production, then Mansoor, driver. Phone B: Jayesh.*
+
+1. **Phone A (Suresh):** **Request a vehicle**, **Emergency Hospital Drop and Pick-up**. The priority is Emergency already. Set the time to **10:55**, search **City Care** as the place, write "Hand injury in the press shop". Tap **Send request** twice.
+2. **Phone B:** Jayesh gets a loud alert. In **Requests** the emergency is first in the list.
+3. **Phone A:** change to **Mansoor**.
+4. **Phone B:** **Review**, **Approve**. Choose **DXB 10002** and **Mansoor**. Tap **Approve and create trip**. Mansoor is working in production, so the app asks for the release: **Confirm release**.
+5. **Phone A:** the whole screen is red. Tap **Open trip**, then the blue button: **Start trip** (with the odometer reading), and **Finish trip**. The request is Completed, and Suresh is told.
+
+> Say: "Only trip types that you mark as emergency can be sent like this. A part-time driver is taken out of production only after someone confirms it."
+
+## Story 9: a staff run without names
+
+*Phone A: Jayesh. Phone B: Anandu V.S., driver.*
+
+1. **Panel:** **Daily Transport Chart**. The 12:40 HiAce run says "12 expected" and has no names. The other runs still have names: both ways work.
+2. **Phone A:** **Fleet**, **Daily chart**, the 12:40 run. **Copy for Teams** and **Print or PDF** are at the bottom.
+3. **Top bar:** **Pass 10 minutes**, eleven times, until 12:40.
+4. **Phone B:** open **HiAce midday**, and drive it with the blue button: start with the odometer reading, then **Reached** at each stop. Nobody is asked for a name.
+
+> Say: "You do not have to enter your employees at all. An expected number per run is enough. You can add names later."
+
+## Closing: settings, more to show, questions
+
+**Settings, one minute:** departments (add your own), trip categories, break types, vehicle types, and who may do what under Roles & permissions. "No software change is needed when you add a department."
+
+**If they ask for more, on the web panel:**
+- **Report driver absence** on the Dashboard: the affected runs and trips are listed, and a cover is suggested for each.
+- **Issues & Service**, **Report an issue**, not motorable: the replacement planner opens.
+- **Dispatch Calendar:** the whole day per vehicle and driver.
+- **Reports:** utilisation, punctuality, driver hours with breaks, and outside vehicles, all by department.
+- **Offline**, above a phone: the driver keeps working, and everything is sent with the original times afterwards.
+
+**Questions for the client**
+1. Who is the head, and who is the deputy, of each department? Name, email and phone.
+2. Which departments may arrange outside vehicles themselves?
+3. Which break types do you want?
+4. Will you enter employee names, or work with expected numbers only?
+5. The production head: a planner (production manager) or a requester (head of Production)?
+6. Can Intune allow location and the Google Maps app on the drivers' phones? Who opens the Google Maps Platform account?
+7. Will you tell the drivers that the app shares their location during trips and runs?
+8. Who drives the Saturday evening bus, and who is on call at night on Saturdays?
+
+## Good to know
+
+- The department heads' names, the vehicle positions and the Google search results are examples. The bus, HiAce and driver data comes from the client's schedules.
+- One browser is one demo. Your phone and your laptop do not share data. On the demo page the panel and the phones do.
+- All logins, ids and starting states: `DEMO_DATA_v3.2.md`. This script is played button by button by the test `r9-demo-script`, so it matches the screens.

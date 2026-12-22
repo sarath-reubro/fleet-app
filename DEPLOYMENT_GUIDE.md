@@ -1,68 +1,52 @@
-# FDMS Admin Panel Prototype — Deployment & Execution Guide
+# How to run and host the prototype, v1.1
 
-## 1. Running Locally
+The prototype is a folder of static files. It needs no PHP, no database and no server rules. All paths are relative, so it works in any folder of any web server.
 
-Extract `FDMS_Prototype_Final_Admin_and_App.zip` to any folder and serve it using any static HTTP server (recommended):
+## Run it on a computer
 
-### Python
 ```bash
-cd FDMS_Admin_Panel_Prototype_Final
+unzip FDMS_Prototype_v1.1_Admin_and_App.zip
+cd FDMS_Prototype_v1.1
 python3 -m http.server 8080
 ```
-Open `http://localhost:8080` in Chrome, Edge, Firefox, or Safari.
 
-### VS Code Live Server
-1. Open the `FDMS_Admin_Panel_Prototype_Final` folder in VS Code.
-2. Right-click `index.html` and choose **Open with Live Server**.
+- Admin panel: `http://localhost:8080/`
+- Mobile app: `http://localhost:8080/app/`
+- Panel and phones side by side: `http://localhost:8080/app/demo.html`
 
----
+## Put it on html.reubro.com
 
-## 2. Deploying Online (Static Hosting)
+v1.1 gets its **own folder, `/FDMS-v1.1/`**, next to v1.0. Nothing in `/FDMS/` is replaced, changed or deleted.
 
-Because the prototype uses relative paths (`./assets/...`, `./services/...`) and hash-based routing (`#/dashboard`, `#/trip-sheets`, etc.), it works on **any** static host—including subdirectories—without server rewrite rules.
+1. Unzip `FDMS_Prototype_v1.1_Admin_and_App.zip` on your computer. Upload from this copy, not from the working folder: the working folder has a hidden `.git` folder.
+2. Delete the `.md` files from the unzipped copy, here and in `app/`. The site does not need them, and they are internal notes that anybody with the address could read.
+3. On the server, next to the folder `FDMS`, make a new folder with the exact name `FDMS-v1.1` (capitals count).
+4. Upload the **contents** of `FDMS_Prototype_v1.1` into it: `index.html`, `dashboard.html`, `app`, `assets`, `components`, `data`, `pages`, `services`. `index.html` must lie directly in `FDMS-v1.1`.
+5. Open the addresses below, each once in a private window.
 
-### Option A: Netlify (Drag & Drop or CLI)
-1. Go to [app.netlify.com](https://app.netlify.com) and log in.
-2. Drag and drop the `FDMS_Admin_Panel_Prototype_Final` folder onto the **Sites** dropzone (or run `netlify deploy --prod --dir=FDMS_Admin_Panel_Prototype_Final`).
-3. Share the generated `https://<site-name>.netlify.app` URL.
+| What | Address |
+|---|---|
+| Admin panel | https://html.reubro.com/FDMS-v1.1/ |
+| Mobile app | https://html.reubro.com/FDMS-v1.1/app/ |
+| Demo page (for the presenter) | https://html.reubro.com/FDMS-v1.1/app/demo.html |
+| v1.0, unchanged | https://html.reubro.com/FDMS/ |
 
-### Option B: GitHub Pages
-1. Push the contents of `FDMS_Admin_Panel_Prototype_Final` to a GitHub repository (e.g., `main` branch root or `/docs` folder).
-2. Open **Settings → Pages**, choose **Deploy from a branch**, select the branch/folder, and save.
-3. Share the resulting `https://<username>.github.io/<repo>/` URL.
+**Check after the upload**
+- The login page of the panel shows the tag **v1.1**, and the clock reads Thu 03 Dec 2026, 10:30.
+- On a phone, open the app address and log in as `jayesh@mspv.example` / `Demo@123`. Play story 1 of `DEMO_SCRIPT.md`.
+- Open v1.0 in the same browser. It still works, with its own data and its own login.
 
-### Option C: Vercel
-1. Run `vercel --prod` inside `FDMS_Admin_Panel_Prototype_Final` (or import the repository on vercel.com with Framework Preset: **Other**).
-2. Share the generated HTTPS URL.
+**To replace v1.1 later:** upload the new files over the old ones in `/FDMS-v1.1/` and reload with Ctrl + Shift + R. When the sample data has a new version, each browser loads it by itself; otherwise use **Reset to the sample data**.
 
-### Option D: Existing Company Web Server (Apache / Nginx / IIS)
-1. Upload the `FDMS_Admin_Panel_Prototype_Final` folder via SFTP/SSH to your web root (e.g., `/var/www/html/fdms-prototype/`).
-2. Access `https://your-company-domain.com/fdms-prototype/`. No PHP or MySQL setup is needed.
+## The app on a phone
 
----
+Open the app address in Chrome or Safari and log in with an app email and `Demo@123`. To get an icon, use **Add to Home Screen** in the browser menu. Each phone or computer keeps its own copy of the data. Only the demo page shows the panel and the phones working together.
 
-## Open the app on a phone
+## Sample data
 
-1. Extract `FDMS_Prototype_Final_Admin_and_App.zip` and upload the entire `FDMS_Admin_Panel_Prototype_Final` folder to a static host. In Netlify, you can drag the folder to the site drop area. The app and admin load the same services, assets and seed from that folder.
-2. Open `https://<site>/app/` on the phone and log in with a sample app user's email and `Demo@123`. To add it to the home screen, use **Share → Add to Home Screen** in Safari or the corresponding menu action in Chrome.
-3. Open `https://<site>/app/demo.html` on the presenter laptop for the admin and two synced sample phones. Data changes sync within that browser and origin. Each separate phone or laptop starts with its own copy.
+In the panel, **Prototype tools** (top bar) can:
+- reset to the sample data (Thu 03 Dec 2026, 10:30);
+- change the demo date and time;
+- save the data to a JSON file and load it in another browser.
 
-## 3. Updating the Prototype
-
-- Edit page logic in `pages/<module>/*.js` or services in `services/*.js`.
-- To update the initial sample dataset, edit the JSON files in `data/` and regenerate `data/seed-data.js` (or update `data/seed-data.js` directly).
-- Re-upload or redeploy the folder. Visitors with existing LocalStorage state can click **Prototype Tools → Reset Demo Data** to load updated seed data.
-
----
-
-## 4. Resetting, Exporting, and Importing Demo Data
-
-1. Sign in with `admin@fdms-demo.example` / `Demo@123`.
-2. Click **Prototype Tools** in the top bar (or footer).
-3. **Reset to the sample data:** restores the client's sample operation (3 Dec 2026).
-4. **Export Demo Data as JSON:** Downloads a complete JSON snapshot of your current test data.
-5. **Import Demo Data from JSON:** Loads a previously exported JSON snapshot into another browser or device (validates required collections before saving).
-6. **Demo date and time:** defaults to Thu 03 Dec 2026, 10:30, so every status and alert matches the demo script. Change it or use the computer's clock in Prototype tools.
-
-
-> **Privacy:** the sample data uses the client's driver names and staff first names. Before hosting it on a public address (Netlify, GitHub Pages), share the link only with the client, or ask the client first.
+> **Privacy:** the sample has the client's driver names and vehicle photos. Share the address with the client only.

@@ -323,3 +323,23 @@ Every row of the spec 13 mobile table now works in the app, on the same data and
 - The reports keep the v1.0 bars, with From, To and Department; the ring, the daily trend and the "By driver" list of the designs are not built.
 
 **Checks:** `verify.mjs app --session R8` (every app login, the states of every new screen, 393 and 360 px, and `--foldable`); `flows/r8-*.mjs`, with one flow for each of the nine stories; `tools/design-pairs.mjs` puts each screen next to its design.
+
+### R9 (22 Dec 2026): QA, the demo script, the package
+No new screens. The seed (3.2.0), the ids and the rules did not change.
+
+- **`DEMO_SCRIPT.md`** is new: the nine stories played as one day on `app/demo.html`, with one reset, what to tap and what to say. A test plays it button by button (`flows/r9-demo-script.mjs`).
+- **Fixed**
+  - A push or an emergency alert stayed on the screen for a few seconds when another person logged in on the same phone. It now goes away with the person it was for.
+  - Request a vehicle: the hint under "Add a photo or a file" ran into the title.
+- **Docs:** `README.md`, `SCREEN_COVERAGE.md` (every changed screen with its story and its test), `DEPLOYMENT_GUIDE.md` (the new folder `/FDMS-v1.1/` next to v1.0).
+- **Package:** `FDMS_Prototype_v1.1_Admin_and_App.zip`, made with `.app-verify-v1.1/package.sh`.
+
+**Checks:** `run-flows.mjs` runs every flow one at a time and prints one line per flow. The results are below.
+
+| Check | Result |
+|---|---|
+| Flows, old and new | 89 of 89 pass, 1,842 checks |
+| Rule scripts | 11 of 11 pass |
+| App, every login and screen, 393 and 360 px | 370 screens, 0 problems |
+| App on the foldable | 377 screens, 0 problems |
+| Web panel, 1440 and 1100 px | 85 screens, 0 problems |

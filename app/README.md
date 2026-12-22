@@ -4,7 +4,7 @@ A clickable HTML prototype of the MSPV Transport mobile app, for the client demo
 
 It has no backend. It reads and writes the **same browser data as the admin panel** (`localStorage['fdms11_prototype_db']`), so a tap on the phone shows in the admin panel within about a second, and the reverse.
 
-**Status R8 (v1.1).** The app follows the final spec v1.1 (spec 13, mobile table) on the data and rules of `../DEMO_DATA_v3.2.md` and `DATA_CONTRACT.md`. In short:
+**Status v1.1 (R8, checked in R9).** The app follows the final spec v1.1 (spec 13, mobile table) on the data and rules of `../DEMO_DATA_v3.2.md` and `DATA_CONTRACT.md`. In short:
 - **Department heads** ask for a vehicle for their department, follow it, change or cancel it, answer a driver's change request, arrange an outside vehicle, and see the fleet (view only).
 - **Drivers** run staff runs (with or without names) and trips, say how each stop ended, ask for a change at the site, take breaks, say where the vehicle is, report delays and issues, enter odometer readings, and work offline.
 - **Production managers** plan requests (new trip, add to a trip, combine, outside vehicle), create trips, set the stop order, ask for a vehicle back and follow the live map.
@@ -147,14 +147,15 @@ Codes are those of the screen list (v1.0 bible and spec 13). A10 (Not travelling
 From the workspace root. Each flow starts with a fresh Chrome profile.
 
 ```bash
-node Deliverables/.app-verify-v1.1/verify.mjs app --session R8
-node Deliverables/.app-verify-v1.1/verify.mjs app --session R8 --foldable
-node Deliverables/.app-verify-v1.1/verify.mjs admin --session R8
+node Deliverables/.app-verify-v1.1/verify.mjs app --session R9
+node Deliverables/.app-verify-v1.1/verify.mjs app --session R9 --foldable
+node Deliverables/.app-verify-v1.1/verify.mjs admin --session R9
 node Deliverables/.app-verify-v1.1/rules/run-all.mjs
-for flow in Deliverables/.app-verify-v1.1/flows/r8-story-*.mjs; do node "$flow" || exit; done   # the nine demo stories
-for flow in Deliverables/.app-verify-v1.1/flows/*.mjs; do node "$flow" || exit; done             # everything
+node Deliverables/.app-verify-v1.1/run-flows.mjs story            # the nine demo stories
+node Deliverables/.app-verify-v1.1/run-flows.mjs r9-demo-script   # DEMO_SCRIPT.md, played as one day
+node Deliverables/.app-verify-v1.1/run-flows.mjs                  # every flow, one at a time
 ```
 
 `--part personas|states|shell` and `--persona USR-126,USR-128` check a part only. `tools/design-pairs.mjs` puts every v1.1 screen next to its Stitch design.
 
-Use `--root <unpacked-folder>` to sweep an extracted prototype, and `--no-shots` for reports only. The demo flow starts a Python static server on a free local port, then checks desktop Chrome over HTTP and from disk. Screenshots and reports are under `Internal/mobile-shots/R8/`. The test tools and the evidence are outside the distribution.
+Use `--root <unpacked-folder>` to sweep an extracted prototype, and `--no-shots` for reports only. The demo flow starts a Python static server on a free local port, then checks desktop Chrome over HTTP and from disk. Screenshots and reports are under `Internal/mobile-shots/R9/`. The test tools and the evidence are outside the distribution.
